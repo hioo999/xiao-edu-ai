@@ -78,21 +78,33 @@ class HtmlWorkspaceService:
     def _persist(self, project: HtmlProject) -> None:
         if not self._storage_path:
             return
+        current_ids = {version.version_id for version in project.versions}
         with self._connect() as connection:
             connection.execute("insert into html_projects values (?, ?, ?, ?) on conflict(project_id) do update set owner_user_id=excluded.owner_user_id, current_version_id=excluded.current_version_id, active_version_id=excluded.active_version_id", (project.project_id, project.owner_user_id, project.current_version_id, project.active_version_id))
-            connection.execute("delete from html_versions where project_id = ?", (project.project_id,))
-            # 显式列出全部 15 列：新增的审核/序号列给安全默认值（空串 / 0），
-            # 不表示已审 / 已提交。版本审核（S4）会按 version_id 回填这些列。
-            connection.executemany(
-                "insert into html_versions ("
-                "version_id, project_id, title, html, teaching_steps, position, "
-                "review_state, created_at, created_by, submitted_at, reviewed_at, "
-                "reviewed_by, review_note, version_number, content_hash"
-                ") values (?, ?, ?, ?, ?, ?, '', '', '', '', '', '', '', ?, '')",
-                [(version.version_id, project.project_id, version.title, version.html,
-                  json.dumps(version.teaching_steps, ensure_ascii=False), index, index + 1)
-                 for index, version in enumerate(project.versions)],
-            )
+            # 版本审核（S4）：增量 upsert——每个版本按 version_id 单独写入，已存在的版本
+            # 只刷新 title/html/teaching_steps/position/version_number，**保留其审核态列**
+            # （review_state/submitted_at/reviewed_at/reviewed_by/review_note），避免重新生成
+            # 网页时把已审核通过的旧版本结论抹掉（I7：审核通过后继续生成草稿，下载仍指向已审版本）。
+            for position, version in enumerate(project.versions):
+                connection.execute(
+                    "insert into html_versions ("
+                    "version_id, project_id, title, html, teaching_steps, position, "
+                    "review_state, created_at, created_by, submitted_at, reviewed_at, "
+                    "reviewed_by, review_note, version_number, content_hash"
+                    ") values (?, ?, ?, ?, ?, ?, '', '', '', '', '', '', '', ?, '') "
+                    "on conflict(version_id) do update set "
+                    "title=excluded.title, html=excluded.html, teaching_steps=excluded.teaching_steps, "
+                    "position=excluded.position, version_number=excluded.version_number",
+                    (version.version_id, project.project_id, version.title, version.html,
+                     json.dumps(version.teaching_steps, ensure_ascii=False), position, position + 1),
+                )
+            # 清理数据库中存在但当前项目已不再持有的孤儿版本（正常情况下不会发生，作为兜底）。
+            if current_ids:
+                placeholders = ",".join("?" * len(current_ids))
+                connection.execute(
+                    f"delete from html_versions where project_id = ? and version_id not in ({placeholders})",
+                    (project.project_id, *current_ids),
+                )
 
     def generate(
         self,
@@ -210,17 +222,26 @@ class PostgresHtmlWorkspaceService(HtmlWorkspaceService):
     def _persist(self, project: HtmlProject) -> None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
             cursor.execute("insert into runtime_html_projects values (%s,%s,%s,%s) on conflict(project_id) do update set owner_user_id=excluded.owner_user_id,current_version_id=excluded.current_version_id,active_version_id=excluded.active_version_id", (project.project_id, project.owner_user_id, project.current_version_id, project.active_version_id))
-            cursor.execute("delete from runtime_html_versions where project_id = %s", (project.project_id,))
+            # 版本审核（S4）：增量 upsert，保留已审版本的审核态列（与 SQLite 侧同语义）。
             for position, version in enumerate(project.versions):
-                # 显式列出全部 15 列：新增审核/序号列给安全默认值（空串 / 0）。
                 cursor.execute(
                     "insert into runtime_html_versions ("
                     "version_id, project_id, title, html, teaching_steps, position, "
                     "review_state, created_at, created_by, submitted_at, reviewed_at, "
                     "reviewed_by, review_note, version_number, content_hash"
-                    ") values (%s,%s,%s,%s,%s,%s,'','','','','','','','',%s,'')",
+                    ") values (%s,%s,%s,%s,%s,%s,'','','','','','','','',%s,'') "
+                    "on conflict(version_id) do update set "
+                    "title=excluded.title, html=excluded.html, teaching_steps=excluded.teaching_steps, "
+                    "position=excluded.position, version_number=excluded.version_number",
                     (version.version_id, project.project_id, version.title, version.html,
                      json.dumps(version.teaching_steps, ensure_ascii=False), position, position + 1),
+                )
+            current_ids = [version.version_id for version in project.versions]
+            if current_ids:
+                placeholders = ",".join(["%s"] * len(current_ids))
+                cursor.execute(
+                    f"delete from runtime_html_versions where project_id = %s and version_id not in ({placeholders})",
+                    (project.project_id, *current_ids),
                 )
 
     def get(self, project_id: str, owner_user_id: str) -> HtmlProject:

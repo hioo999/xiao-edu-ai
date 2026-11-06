@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -27,8 +28,10 @@ class HtmlProject:
 
 
 def create_version(project: HtmlProject, *, title: str, html: str, teaching_steps: list[str], interactive: bool = False) -> HtmlVersion:
+    # 版本主键用 uuid（S4）：每次生成都是独立不可预测的版本实体，避免顺序号被猜解，
+    # 也保证「重新生成」产生新版本而不会覆盖已审版本的审核态（见 html_service._persist 增量 upsert）。
     version = HtmlVersion(
-        version_id=f"{project.project_id}-v{len(project.versions) + 1}",
+        version_id=f"ver-{uuid.uuid4().hex[:12]}",
         title=title,
         html=prepare_interactive_html(html) if interactive else sanitize_html(html),
         teaching_steps=list(teaching_steps),

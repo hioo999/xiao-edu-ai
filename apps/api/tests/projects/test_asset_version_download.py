@@ -38,8 +38,9 @@ def test_download_returns_the_reviewed_version_even_when_a_newer_version_shares_
     first_work = client.get(f"/works/{first['assetId']}", headers=headers).json()
     second_work = client.get(f"/works/{second['assetId']}", headers=headers).json()
     assert first_work["title"] == second_work["title"]
-    assert first_work["versionId"] == "project-001-v1"
-    assert second_work["versionId"] == "project-001-v2"
+    assert first_work["versionId"].startswith("ver-")
+    assert second_work["versionId"].startswith("ver-")
+    assert first_work["versionId"] != second_work["versionId"]
 
     # Losing the artifact must not silently upgrade the reviewed work to v2.
     WorkArtifactStore(tmp_path / "artifacts").delete(first["assetId"], "org-001")

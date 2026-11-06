@@ -50,6 +50,42 @@ def test_html_service_dispatches_and_saves_sanitized_version() -> None:
         ),
     )
 
-    assert project.current_version_id == "project-001-v1"
+    assert project.current_version_id == project.versions[0].version_id
     assert project.versions[0].html == "<main>做一个海底世界网页</main>"
     assert project.versions[0].teaching_steps[0] == "先确定页面主题"
+
+
+def test_regenerating_preserves_review_state_of_earlier_versions(tmp_path) -> None:
+    """S4 增量 upsert 守卫（I7）：审核通过版本 A 后继续生成草稿版本 B，A 的审核态不被抹掉。"""
+    import sqlite3
+
+    from apps.api.app.projects.html_service import HtmlWorkspaceService
+
+    storage = tmp_path / "html.sqlite3"
+    policy = AgentDispatchRequest(
+        agent_kind="html", capability="text", classroom_open=True, feature_enabled=True,
+        quota_available=True, model_available=True, allow_foreign=False, model_region="domestic", mcp_approved=True,
+    )
+
+    # 第一次生成 -> 版本 A
+    service = HtmlWorkspaceService(FakeDispatcher(), storage)
+    project = service.generate(project_id="p-regen", owner_user_id="student-001", organization_id="org-001", prompt="第一版", policy=policy)
+    version_a = project.versions[0].version_id
+
+    # 模拟审核通过：直接在库里把 A 标记为 approved
+    with sqlite3.connect(storage) as connection:
+        connection.execute("update html_versions set review_state='approved', reviewed_at='2026-11-07T00:00:00+00:00' where version_id=?", (version_a,))
+
+    # 第二次生成 -> 版本 B（草稿），触发增量 upsert
+    service2 = HtmlWorkspaceService(FakeDispatcher(), storage)
+    project2 = service2.generate(project_id="p-regen", owner_user_id="student-001", organization_id="org-001", prompt="第二版", policy=policy)
+
+    # 重新加载，校验 A 的审核态仍在、B 为新增且未审
+    with sqlite3.connect(storage) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = {row["version_id"]: row for row in connection.execute("select * from html_versions").fetchall()}
+    assert version_a in rows
+    assert rows[version_a]["review_state"] == "approved"
+    version_b = project2.versions[-1].version_id
+    assert version_b != version_a
+    assert rows[version_b]["review_state"] == ""

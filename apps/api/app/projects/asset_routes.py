@@ -602,14 +602,15 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
 
 
 def reviewed_version(asset: CreativeAsset, project):
-    """Returns the project version this work was created from.
+    """Returns the project version this work should be served from.
 
-    Works created after the version_id column exists point at an exact version,
-    so a re-generated prompt with the same title can never masquerade as the
-    reviewed one. Legacy rows fall back to the last version with the same title.
+    三态分离 / 版本审核（S4）：优先指向「被审核通过的版本」(``reviewed_version_id``)，
+    其次退回创作时关联的 ``version_id``；二者都缺失再按标题兜底（兼容无版本实体存量）。
+    这样审核通过后，即使学生继续生成新版本（草稿），对外下载/预览仍锁定在已审版本（I7/I8）。
     """
-    if asset.version_id:
-        matched = next((version for version in project.versions if version.version_id == asset.version_id), None)
+    target_id = asset.reviewed_version_id or asset.version_id
+    if target_id:
+        matched = next((version for version in project.versions if version.version_id == target_id), None)
         if matched is None:
             raise HTTPException(status_code=404, detail="作品文件缺失且版本已不存在")
         return matched

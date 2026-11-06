@@ -41,7 +41,7 @@ def test_authenticated_student_can_generate_html_version(tmp_path, monkeypatch) 
 
     assert response.status_code == 200
     assert response.json()["assetId"].startswith("asset-")
-    assert response.json()["currentVersion"]["versionId"] == "project-001-v1"
+    assert response.json()["currentVersion"]["versionId"].startswith("ver-")
     assert response.json()["currentVersion"]["html"] == "<main>做一个海底世界网页</main>"
     downloaded = client.get(f"/works/{response.json()['assetId']}/download", headers=headers)
     assert downloaded.status_code == 200
@@ -76,11 +76,13 @@ def test_student_can_list_restore_and_download_own_html_versions() -> None:
     client.post("/projects/project-001/html/generate", headers=headers, json={"prompt": "第二版"})
 
     versions = client.get("/projects/project-001/html", headers=headers)
-    restore = client.post("/projects/project-001/html/versions/project-001-v1/restore", headers=headers)
+    version_ids = [item["versionId"] for item in versions.json()["versions"]]
+    assert len(version_ids) == 2
+    first_version_id = version_ids[0]
+    restore = client.post(f"/projects/project-001/html/versions/{first_version_id}/restore", headers=headers)
     downloaded = client.get("/projects/project-001/html/download", headers=headers)
 
-    assert [item["versionId"] for item in versions.json()["versions"]] == ["project-001-v1", "project-001-v2"]
-    assert restore.json()["currentVersionId"] == "project-001-v1"
+    assert restore.json()["currentVersionId"] == first_version_id
     assert downloaded.text == "<main>第一版</main>"
     reopened = client.get("/projects/project-001/html", headers=headers)
     assert reopened.json()["currentVersion"]["html"] == "<main>第一版</main>"
