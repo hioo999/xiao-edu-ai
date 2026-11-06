@@ -449,6 +449,53 @@ def create_usage_router(
             "before": {"committed": committed, "entriesNet": entries_net},
         }
 
+    @router.post("/admin/backfill-initial-grants")
+    def backfill_initial_grants(session: SessionContext = Depends(platform_dependency)) -> dict[str, int]:
+        """Backfill the initial-grant audit line for legacy students.
+
+        Storefront students created before the ledger started recording the
+        initial allowance carry a ``usage_limits`` row — the allowance already
+        issued — but no ``usage_entries`` line, so the "issued" total is
+        unreconciled. This walks every student and, for each one that is
+        configured with a positive credits allowance but has no entry yet, writes
+        a single ``kind="grant"`` line equal to their current limit.
+
+        The allowance itself is never touched — ``record_initial_grant`` only
+        appends the audit line and never accumulates, so a student that already
+        has an entry is skipped by its own dedup guard and nothing is ever
+        double-counted. The run is manual by design: it is a platform-admin
+        action and is deliberately not wired to API start-up, so production books
+        are never mutated automatically.
+        """
+        created = 0
+        skipped = 0
+        for student_id in auth_service.student_user_ids():
+            if not ledger.is_configured("student", student_id, "credits"):
+                # Not yet given an allowance; nothing to record.
+                skipped += 1
+                continue
+            credits = next((item for item in ledger.summary("student", student_id) if item["metric"] == "credits"), None)
+            limit_value = int(credits["limit"]) if credits else 0
+            if limit_value <= 0:
+                # A zero allowance means there is nothing to issue.
+                skipped += 1
+                continue
+            entry = ledger.record_initial_grant("student", student_id, "credits", limit_value, actor_id=session.user_id)
+            if entry is None:
+                # Already has an entry; the dedup guard skipped it.
+                skipped += 1
+            else:
+                created += 1
+        if audit_log:
+            audit_log.record(
+                organization_id=session.organization_id,
+                actor_id=session.user_id,
+                action="credits.initial_grants_backfilled",
+                target_type="platform",
+                target_id="students",
+            )
+        return {"created": created, "skipped": skipped}
+
     @router.post("/entries/{entry_id}/refund")
     def refund_entry(entry_id: str, request: CreditRefundRequest, session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
         """Compensate one settled charge; the reason is required by the schema."""
