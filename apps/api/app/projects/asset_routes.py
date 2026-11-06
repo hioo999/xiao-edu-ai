@@ -15,6 +15,7 @@ from apps.api.app.settings.service import SettingsStore
 from apps.api.app.classrooms.assistance import AssistanceManager
 from apps.api.app.core.scanning import UnsafeUploadError, build_upload_scanner, scan_upload
 from .catalog import CreativeAsset, CreativeAssetCatalog
+from .state_machine import AssetStateMachine, IllegalTransition
 from .artifact_storage import WorkArtifactStore
 from .interactions import WorkInteractionStore
 from .deployments import DeploymentService, ZipProjectAnalyzer, deployment_payload
@@ -33,8 +34,13 @@ class CreateAssetRequest(BaseModel):
 
 
 class ReviewAssetRequest(BaseModel):
-    state: str = Field(pattern="^(pending|approved|rejected)$")
+    # 审核入口只允许「通过 / 驳回」两值；移除单条入口的 ``pending`` 能力（设计 N2/I4）。
+    state: str = Field(pattern="^(approved|rejected)$")
     featured: bool = False
+    # 被审核通过的那一版 ``HtmlVersion.version_id``；留空则沿用 asset 既有值（S4 版本审核）。
+    reviewedVersionId: str = ""
+    # 审核意见（驳回时建议必填）。
+    reviewNote: str = ""
 
 
 class UpdateAssetMetadataRequest(BaseModel):
@@ -101,6 +107,7 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
     analyzer = ZipProjectAnalyzer()
     upload_scanner = build_upload_scanner()
     access = TeachingAccess(auth_service, classrooms)
+    machine = AssetStateMachine(catalog)
 
     def can_manage_work(asset: CreativeAsset, session: SessionContext) -> bool:
         return session.role in {"organization_admin", "platform_admin"} or asset.owner_user_id == session.user_id or access.can_manage_student(session, asset.owner_user_id)
@@ -124,6 +131,7 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         file: UploadFile = File(...),
         title: str = Form(""),
         ownerUserId: str = Form(""),
+        publishAsExample: bool = Form(False),
         session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin")),
     ) -> dict[str, object]:
         filename = file.filename or "uploaded-work"
@@ -155,6 +163,12 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             # origin 明确写成 teacher_upload：这不是学生自己创作的，展示墙不能标成「同学作品」。
             origin="teacher_upload", origin_ref=filename,
         )
+        # D4：平台作品（不归属具体学生）导入后由服务端在一次处理内完成
+        # create→submit→approve，不再依赖前端二次 review 调用，从源头消除
+        # 「上传成功但审核请求失败」遗留的 pending 孤儿（设计 3.5 B1）。
+        if publishAsExample and not ownerUserId.strip():
+            submitted = machine.submit(work, actor_id=session.user_id)
+            work = machine.approve(submitted, reviewed_version_id=work.version_id, featured=True, actor_id=session.user_id)
         artifact = uploads.save(work.asset_id, session.organization_id, filename, file.content_type or ("text/html" if is_static_html else "application/zip"), content)
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.uploaded", target_type="creative_asset", target_id=work.asset_id)
@@ -216,13 +230,53 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
     @router.post("/{asset_id}/review")
     def review_asset(asset_id: str, request: ReviewAssetRequest, session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
         try:
-            checked_work(asset_id, session, manage=True)
-            asset = catalog.review(asset_id, session.organization_id, request.state, request.featured)
+            asset = checked_work(asset_id, session, manage=True)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="work not found") from exc
+        try:
+            if request.state == "approved":
+                asset = machine.approve(asset, reviewed_version_id=request.reviewedVersionId, review_note=request.reviewNote, featured=request.featured, actor_id=session.user_id)
+            else:
+                asset = machine.reject(asset, review_note=request.reviewNote, featured=request.featured, actor_id=session.user_id)
+        except IllegalTransition as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.reviewed", target_type="creative_asset", target_id=asset_id)
         return asset_payload(asset)
+
+    @router.post("/{asset_id}/submit")
+    def submit_work(asset_id: str, session: SessionContext = Depends(require_role(session_dependency, "student", "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
+        """M2：draft → submitted。学生提交审核，或教师代交。"""
+        try:
+            asset = catalog.get(asset_id, session.organization_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        if not can_manage_work(asset, session):
+            raise HTTPException(status_code=403, detail="work access denied")
+        try:
+            submitted = machine.submit(asset, actor_id=session.user_id)
+        except IllegalTransition as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.submitted", target_type="creative_asset", target_id=asset_id)
+        return asset_payload(submitted)
+
+    @router.post("/{asset_id}/withdraw")
+    def withdraw_work(asset_id: str, session: SessionContext = Depends(require_role(session_dependency, "student", "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
+        """M3：submitted/pending → draft。仅当审核态仍为 pending 才允许（已出结果不可无声打回）。"""
+        try:
+            asset = catalog.get(asset_id, session.organization_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        if not can_manage_work(asset, session):
+            raise HTTPException(status_code=403, detail="work access denied")
+        try:
+            withdrawn = machine.withdraw(asset)
+        except IllegalTransition as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.withdrawn", target_type="creative_asset", target_id=asset_id)
+        return asset_payload(withdrawn)
 
     @router.put("/{asset_id}/metadata")
     def update_asset_metadata(asset_id: str, request: UpdateAssetMetadataRequest, session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
@@ -417,9 +471,16 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         reviewed = []
         for asset_id in dict.fromkeys(request.assetIds):
             try:
-                asset = catalog.review(asset_id, session.organization_id, request.state, request.featured)
+                asset = checked_work(asset_id, session, manage=True)
+                if request.state == "approved":
+                    asset = machine.approve(asset, reviewed_version_id="", review_note="", featured=request.featured, actor_id=session.user_id)
+                else:
+                    asset = machine.reject(asset, review_note="", featured=request.featured, actor_id=session.user_id)
                 reviewed.append(asset_payload(asset))
             except KeyError:
+                continue
+            except IllegalTransition:
+                # 非法的批量项（如已驳回直接通过 N3、已通过重复审 N2 变体）跳过，不阻断其余
                 continue
         if audit_log:
             for asset in reviewed:
@@ -555,11 +616,11 @@ def asset_payload(asset: CreativeAsset) -> dict[str, object]:
     return {
         "assetId": asset.asset_id, "projectId": asset.project_id, "ownerUserId": asset.owner_user_id,
         "kind": asset.kind, "title": asset.title, "previewUrl": asset.preview_url, "prompt": asset.prompt,
-        "reviewState": asset.review_state, "featured": asset.featured, "coverUrl": asset.cover_url,
+        "reviewState": asset.review_state, "workState": asset.work_state, "featured": asset.featured, "coverUrl": asset.cover_url,
         "processSteps": list(asset.process_steps), "gradeMin": asset.grade_min, "gradeMax": asset.grade_max,
         "visibility": asset.visibility, "isExample": asset.is_example,
         "lyrics": asset.lyrics, "durationSeconds": asset.duration_seconds,
-        "content": asset.content, "versionId": asset.version_id,
+        "content": asset.content, "versionId": asset.version_id, "reviewedVersionId": asset.reviewed_version_id,
         "deletedAt": asset.deleted_at, "deletedBy": asset.deleted_by, "deletedReason": asset.deleted_reason,
         # 来源出处，与「是否作为示例展示」的 isExample 是两个独立维度。
         "origin": asset.origin, "originRef": asset.origin_ref,

@@ -21,15 +21,16 @@ def test_teacher_uploads_a_static_html_work_then_admin_approves_it_for_students(
     client = TestClient(create_app(auth_service=auth))
     headers = {role: {"Authorization": f"Bearer {client.post('/auth/admin/login' if role == 'admin' else '/auth/login', json={'username': role, 'password': 'password'}).json()['accessToken']}"} for role in ("teacher", "admin", "student")}
 
-    uploaded = client.post("/works/upload", headers=headers["teacher"], data={"title": "太阳系小网站"}, files={"file": ("solar.html", b"<h1>solar</h1>", "text/html")})
+    uploaded = client.post("/works/upload", headers=headers["teacher"], data={"title": "太阳系小网站", "publishAsExample": "true"}, files={"file": ("solar.html", b"<h1>solar</h1>", "text/html")})
 
     assert uploaded.status_code == 200
     work = uploaded.json()
     assert work["uploadMode"] == "static_html"
     assert work["artifact"]["filename"] == "solar.html"
+    assert work["reviewState"] == "approved"
+    assert work["featured"] is True
     assert client.get(f"/works/{work['assetId']}/download", headers=headers["teacher"]).content == b"<h1>solar</h1>"
 
-    assert client.post(f"/works/{work['assetId']}/review", headers=headers["admin"], json={"state": "approved", "featured": True}).status_code == 200
     showcase = client.get("/works/showcase", headers=headers["student"])
     assert [item["assetId"] for item in showcase.json()["works"]] == [work["assetId"]]
 
@@ -73,6 +74,7 @@ def test_showcase_popular_order_prefers_favorites_then_likes() -> None:
     works = []
     for title in ("星空城堡", "魔法书", "彩虹小龙"):
         item = client.post("/works", headers=headers["student-a"], json={"projectId": title, "kind": "text", "title": title, "prompt": title}).json()
+        client.post(f"/works/{item['assetId']}/submit", headers=headers["student-a"])
         client.post(f"/works/{item['assetId']}/review", headers=headers["teacher"], json={"state": "approved", "featured": False})
         works.append(item)
 

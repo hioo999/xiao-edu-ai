@@ -95,7 +95,7 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
     )]
 
     asset = catalog.get("asset-1", "org-001")
-    reviewed = catalog.review("asset-1", "org-001", "approved", True)
+    reviewed = catalog._review("asset-1", "org-001", "approved", True)
 
     create_statement = database.statements("create")[0][0]
     select_statement = database.statements("select")[0][0]

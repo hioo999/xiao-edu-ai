@@ -65,7 +65,7 @@ def build(tmp_path: Path, monkeypatch) -> tuple[TestClient, CreativeAssetCatalog
 
 def approved_work(catalog: CreativeAssetCatalog, *, owner: str = "student-001", organization: str = "org-001", title: str = "星空网页"):
     asset = catalog.create(project_id=f"project-{title}", organization_id=organization, owner_user_id=owner, kind="webpage", title=title, preview_url="", prompt=title)
-    return catalog.review(asset.asset_id, organization, "approved", False)
+    return catalog._review(asset.asset_id, organization, "approved", False)
 
 
 def zip_package() -> bytes:
@@ -152,9 +152,8 @@ def test_trashing_a_work_revokes_its_public_share_links(tmp_path: Path, monkeypa
 
 def test_trashing_keeps_the_artifact_media_and_interactions_for_restore(tmp_path: Path, monkeypatch) -> None:
     client, catalog, _links, headers = build(tmp_path, monkeypatch)
-    uploaded = client.post("/works/upload", headers=headers["teacher"], data={"title": "太阳系小网站"}, files={"file": ("solar.html", b"<h1>solar</h1>", "text/html")}).json()
+    uploaded = client.post("/works/upload", headers=headers["teacher"], data={"title": "太阳系小网站", "publishAsExample": "true"}, files={"file": ("solar.html", b"<h1>solar</h1>", "text/html")}).json()
     asset_id = uploaded["assetId"]
-    client.post(f"/works/{asset_id}/review", headers=headers["admin"], json={"state": "approved", "featured": False})
     client.post(f"/works/{asset_id}/media/cover", headers=headers["admin"], files={"file": ("cover.png", b"\x89PNG\r\n\x1a\ncover", "image/png")})
     client.post(f"/works/{asset_id}/like", headers=headers["viewer"], json={"enabled": True})
     artifacts = WorkArtifactStore(os.environ["WORK_ARTIFACT_STORAGE_PATH"])
@@ -179,10 +178,9 @@ def test_trashing_keeps_the_artifact_media_and_interactions_for_restore(tmp_path
 
 def test_purge_removes_every_related_record_permanently(tmp_path: Path, monkeypatch) -> None:
     client, catalog, links, headers = build(tmp_path, monkeypatch)
-    uploaded = client.post("/works/upload", headers=headers["teacher"], data={"title": "全栈小站"}, files={"file": ("site.zip", zip_package(), "application/zip")}).json()
+    uploaded = client.post("/works/upload", headers=headers["teacher"], data={"title": "全栈小站", "publishAsExample": "true"}, files={"file": ("site.zip", zip_package(), "application/zip")}).json()
     asset_id = uploaded["assetId"]
     assert uploaded["deployment"]["deploymentId"]
-    client.post(f"/works/{asset_id}/review", headers=headers["admin"], json={"state": "approved", "featured": False})
     client.post(f"/works/{asset_id}/media/cover", headers=headers["admin"], files={"file": ("cover.png", b"\x89PNG\r\n\x1a\ncover", "image/png")})
     client.post(f"/works/{asset_id}/like", headers=headers["viewer"], json={"enabled": True})
     client.post(f"/works/{asset_id}/favorite", headers=headers["viewer"], json={"enabled": True})

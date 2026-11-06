@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { AdminShell } from "../components/admin-shell";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
-import { CreativeWork, currentSession, deleteWork, listReviewWorks, listStudents, ManagedStudent, listWorkDeployments, listTrashedWorks, publishWorkDeployment, purgeWork, restoreWork, reviewWork, uploadExternalWork, WorkDeployment, WorkOrigin } from "../../../src/api-client";
+import { CreativeWork, currentSession, deleteWork, listReviewWorks, listStudents, ManagedStudent, listWorkDeployments, listTrashedWorks, publishWorkDeployment, purgeWork, restoreWork, uploadExternalWork, WorkDeployment, WorkOrigin } from "../../../src/api-client";
 
 /** 「来源」列的展示文案：先说清出处，再补归属人。 */
 const ORIGIN_LABELS: Record<string, string> = { student: "学生创作", teacher_upload: "教师上传", platform: "平台示例" };
@@ -116,9 +116,8 @@ export default function AssetsAdminPage() {
       let firstUploaded: { assetId: string; title: string } | null = null;
       const prepared: WorkDeployment[] = [];
       for (const file of files) {
-        const result = await uploadExternalWork(session.accessToken, file, uploadTitle, targetStudentId);
+        const result = await uploadExternalWork(session.accessToken, file, uploadTitle, targetStudentId, publishExample && !targetStudentId);
         if (!firstUploaded) firstUploaded = { assetId: result.assetId, title: result.title || file.name };
-        if (publishExample && !targetStudentId) await reviewWork(session.accessToken, result.assetId, "approved", true);
         if (result.deployment) prepared.push(result.deployment);
         done += 1;
       }

@@ -297,7 +297,13 @@ class CreativeAssetCatalog:
         assets.sort(key=lambda asset: (asset.deleted_at, asset.asset_id))
         return assets[:max(0, limit)]
 
-    def review(self, asset_id: str, organization_id: str, state: str, featured: bool) -> CreativeAsset:
+    def _review(self, asset_id: str, organization_id: str, state: str, featured: bool) -> CreativeAsset:
+        """低层写入：直接设置 ``review_state`` / ``featured``，**不做迁移合法性校验**。
+
+        仅供测试夹具与内部使用；生产写入口一律经 ``AssetStateMachine``
+        （``apps/api/app/projects/state_machine.py``），以杜绝绕过迁移合法性的
+        直写路径（设计文档 3.4 / 3.5）。2026-11-06 由公开 ``review`` 收窄为私有。
+        """
         asset = self.get(asset_id, organization_id)
         reviewed = replace(asset, review_state=state, featured=featured)
         self._assets[asset_id] = reviewed

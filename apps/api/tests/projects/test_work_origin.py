@@ -174,8 +174,8 @@ def test_showcase_can_filter_by_origin_and_defaults_to_everything(tmp_path, monk
     client, headers, catalog = build(tmp_path, monkeypatch)
     uploaded = upload_html(client, headers["teacher"], "校外参赛作品.html", "校外参赛作品")
     student_work = catalog.create(project_id="project-001", organization_id="org-001", owner_user_id="student-001", kind="image", title="同学的水彩", preview_url="", prompt="水彩")
-    catalog.review(uploaded["assetId"], "org-001", "approved", False)
-    catalog.review(student_work.asset_id, "org-001", "approved", False)
+    catalog._review(uploaded["assetId"], "org-001", "approved", False)
+    catalog._review(student_work.asset_id, "org-001", "approved", False)
 
     everything = client.get("/works/showcase", headers=headers["student"]).json()["works"]
     teacher_only = client.get("/works/showcase?origin=teacher_upload", headers=headers["student"]).json()["works"]

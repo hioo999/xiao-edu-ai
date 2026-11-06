@@ -44,7 +44,7 @@ def approved_work(catalog: CreativeAssetCatalog, *, visibility: str = "organizat
     work = catalog.create(project_id="p-1", organization_id="org-001", owner_user_id="student-001", kind="image", title=title, preview_url="", prompt=title)
     if visibility != "organization":
         catalog.update_metadata(work.asset_id, "org-001", visibility=visibility)
-    return catalog.review(work.asset_id, "org-001", "approved", False)
+    return catalog._review(work.asset_id, "org-001", "approved", False)
 
 
 def test_private_approved_work_cannot_be_shared_publicly() -> None:

@@ -23,7 +23,7 @@ def test_teacher_can_filter_review_queue_and_students_only_see_approved_showcase
     catalog = CreativeAssetCatalog()
     pending = catalog.create(project_id="p-1", organization_id="org-001", owner_user_id="student-001", kind="image", title="海洋小屋", preview_url="", prompt="海洋")
     approved = catalog.create(project_id="p-2", organization_id="org-001", owner_user_id="student-001", kind="webpage", title="星空网页", preview_url="", prompt="星空")
-    catalog.review(approved.asset_id, "org-001", "approved", True)
+    catalog._review(approved.asset_id, "org-001", "approved", True)
     client = TestClient(create_app(auth_service=auth, creative_asset_catalog=catalog, assistance_manager=classroom_manager()))
     teacher_login = client.post("/auth/login", json={"username": "teacher", "password": "password"})
     student_login = client.post("/auth/login", json={"username": "student", "password": "password"})
@@ -40,6 +40,11 @@ def test_teacher_can_filter_review_queue_and_students_only_see_approved_showcase
     assert pending.asset_id not in [work["assetId"] for work in showcase.json()["works"]]
     assert client.get(f"/works/{approved.asset_id}", headers=viewer_headers).status_code == 200
     assert client.get(f"/works/{pending.asset_id}", headers=viewer_headers).status_code == 403
+
+    # 三态分离：草稿不能直接审（N1），学生必须先提交才能进入审核队列
+    submit = client.post(f"/works/{pending.asset_id}/submit", headers=student_headers)
+    assert submit.status_code == 200
+    assert submit.json()["workState"] == "submitted"
 
     batch = client.post("/works/review/batch", headers=teacher_headers, json={"assetIds": [pending.asset_id], "state": "approved", "featured": False})
     assert batch.status_code == 200
@@ -61,7 +66,7 @@ def test_share_revoke_cannot_cross_organization_boundary() -> None:
     })
     catalog = CreativeAssetCatalog()
     asset = catalog.create(project_id="p-1", organization_id="org-001", owner_user_id="owner-001", kind="image", title="作品", preview_url="", prompt="作品")
-    catalog.review(asset.asset_id, "org-001", "approved", False)
+    catalog._review(asset.asset_id, "org-001", "approved", False)
     client = TestClient(create_app(auth_service=auth, creative_asset_catalog=catalog))
     owner_login = client.post("/auth/login", json={"username": "owner", "password": "password"})
     owner_headers = {"Authorization": f"Bearer {owner_login.json()['accessToken']}"}
@@ -82,7 +87,7 @@ def test_staff_can_edit_persisted_work_metadata_and_private_work_stays_hidden(tm
     catalog_path = tmp_path / "assets.sqlite3"
     catalog = CreativeAssetCatalog(catalog_path)
     work = catalog.create(project_id="p-1", organization_id="org-001", owner_user_id="student-001", kind="video", title="魔法书", preview_url="/samples/magic-book.mp4", prompt="翻开魔法书")
-    catalog.review(work.asset_id, "org-001", "approved", True)
+    catalog._review(work.asset_id, "org-001", "approved", True)
     client = TestClient(create_app(auth_service=auth, creative_asset_catalog=catalog, assistance_manager=classroom_manager()))
     teacher_token = client.post("/auth/login", json={"username": "teacher", "password": "password"}).json()["accessToken"]
     student_token = client.post("/auth/login", json={"username": "student", "password": "password"}).json()["accessToken"]
@@ -130,7 +135,7 @@ def test_staff_can_upload_cover_and_preview_media_for_an_approved_work(tmp_path:
     })
     catalog = CreativeAssetCatalog()
     work = catalog.create(project_id="p-1", organization_id="org-001", owner_user_id="student-001", kind="video", title="魔法城堡", preview_url="", prompt="城堡")
-    catalog.review(work.asset_id, "org-001", "approved", True)
+    catalog._review(work.asset_id, "org-001", "approved", True)
     client = TestClient(create_app(auth_service=auth, creative_asset_catalog=catalog, assistance_manager=classroom_manager()))
     teacher_token = client.post("/auth/login", json={"username": "teacher", "password": "password"}).json()["accessToken"]
     student_token = client.post("/auth/login", json={"username": "student", "password": "password"}).json()["accessToken"]

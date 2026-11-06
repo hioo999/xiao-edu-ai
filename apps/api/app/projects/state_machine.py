@@ -93,8 +93,11 @@ class AssetStateMachine:
         self._persist(withdrawn)
         return withdrawn
 
-    def approve(self, asset: CreativeAsset, *, reviewed_version_id: str = "", review_note: str = "", actor_id: str = "") -> CreativeAsset:
-        """M4：submitted/pending → submitted/approved。必须已提交且仍待审。"""
+    def approve(self, asset: CreativeAsset, *, reviewed_version_id: str = "", review_note: str = "", featured: bool | None = None, actor_id: str = "") -> CreativeAsset:
+        """M4：submitted/pending → submitted/approved。必须已提交且仍待审。
+
+        ``featured`` 是展示精选标记，与审核态正交；传 ``None`` 表示不改（默认不碰）。
+        """
         if asset.deleted_at:
             raise IllegalTransition("deleted asset cannot be reviewed (N6)")
         if asset.work_state != "submitted" or asset.review_state != "pending":
@@ -106,16 +109,20 @@ class AssetStateMachine:
             reviewed_version_id=reviewed_version_id or asset.reviewed_version_id,
             review_note=review_note,
         )
+        if featured is not None:
+            approved = replace(approved, featured=featured)
         self._persist(approved)
         return approved
 
-    def reject(self, asset: CreativeAsset, *, review_note: str = "", actor_id: str = "") -> CreativeAsset:
+    def reject(self, asset: CreativeAsset, *, review_note: str = "", featured: bool | None = None, actor_id: str = "") -> CreativeAsset:
         """M5：submitted/pending → submitted/rejected。建议必填 review_note。"""
         if asset.deleted_at:
             raise IllegalTransition("deleted asset cannot be reviewed (N6)")
         if asset.work_state != "submitted" or asset.review_state != "pending":
             raise IllegalTransition("only a submitted & pending work can be rejected (N1)")
         rejected = replace(asset, review_state="rejected", review_note=review_note)
+        if featured is not None:
+            rejected = replace(rejected, featured=featured)
         self._persist(rejected)
         return rejected
 
