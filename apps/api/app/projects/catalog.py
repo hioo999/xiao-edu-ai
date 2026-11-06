@@ -102,6 +102,38 @@ class CreativeAsset:
         return bool(self.deleted_at)
 
 
+# ---------------------------------------------------------------------------
+# 三态分离复合判定（2026-11-06 拍板，见 docs/plans/2026-11-06-asset-tri-state-and-version-review-design.md 3.6）。
+# 把散落的 ``review_state == "approved"`` 判定收敛为两个可复用谓词，避免 12 处各写一遍且口径漂移。
+#
+# 说明：``is_published`` 不强制 ``reviewed_version_id`` 非空——真实库 50 件存量经 D3 回填后
+# ``reviewed_version_id`` 全部留空（html_versions 0 行），强制非空会让展示墙整体变空，违背 D3
+# 「保持可见性不变」。版本有效性由下游 R23（reviewed_version）的 5.5 兜底（文件即版本 / title 兜底）
+# 把关，不在此处硬拦。
+# ---------------------------------------------------------------------------
+
+def is_published(asset: "CreativeAsset") -> bool:
+    """对外可公开访问 / 可展示 / 可分享 / 可下载（非作者会话）的复合判定。
+
+    等价于：未软删 且 已提交 且 审核通过 且 机构可见。
+    """
+    return (
+        not asset.deleted_at
+        and asset.work_state == "submitted"
+        and asset.review_state == "approved"
+        and asset.visibility == "organization"
+    )
+
+
+def is_in_review_queue(asset: "CreativeAsset") -> bool:
+    """是否处于教师审核队列（已提交且待审）。"""
+    return (
+        not asset.deleted_at
+        and asset.work_state == "submitted"
+        and asset.review_state == "pending"
+    )
+
+
 class CreativeAssetCatalog:
     def __init__(self, storage_path: str | Path | None = None) -> None:
         self._assets: dict[str, CreativeAsset] = {}
@@ -263,6 +295,10 @@ class CreativeAssetCatalog:
         for asset in self._assets.values():
             if asset.organization_id != organization_id or asset.deleted_at:
                 continue
+            # 三态分离（R45/R05）：审核队列只收「已提交」作品，草稿（work_state=draft）
+            # 不得进入审核列表，否则教师会看到未交的作业、学生也能绕过审核。
+            if asset.work_state != "submitted":
+                continue
             if kind and asset.kind != kind:
                 continue
             if review_state and asset.review_state != review_state:
@@ -278,7 +314,12 @@ class CreativeAssetCatalog:
 
     def list_showcase(self, organization_id: str, *, kind: str | None = None, limit: int = 24, sort: str = "featured", origin: str | None = None) -> list[CreativeAsset]:
         wanted_origin = normalize_origin_filter(origin)
-        assets = [asset for asset in self._assets.values() if asset.organization_id == organization_id and not asset.deleted_at and asset.review_state == "approved" and (kind is None or kind == "all" or asset.kind == kind) and (wanted_origin is None or normalize_origin(asset.origin) == wanted_origin)]
+        assets = [
+            asset for asset in self._assets.values()
+            if asset.organization_id == organization_id and is_published(asset)
+            and (kind is None or kind == "all" or asset.kind == kind)
+            and (wanted_origin is None or normalize_origin(asset.origin) == wanted_origin)
+        ]
         if sort == "newest":
             assets.sort(key=lambda asset: asset.asset_id, reverse=True)
         else:
@@ -303,9 +344,18 @@ class CreativeAssetCatalog:
         仅供测试夹具与内部使用；生产写入口一律经 ``AssetStateMachine``
         （``apps/api/app/projects/state_machine.py``），以杜绝绕过迁移合法性的
         直写路径（设计文档 3.4 / 3.5）。2026-11-06 由公开 ``review`` 收窄为私有。
+
+        三态分离（2026-11-06）：``state == "approved"`` 时同步置 ``work_state = "submitted"``，
+        因为「已审核通过」逻辑上必然经过「已提交」；测试夹具借此直接得到可被
+        ``is_published`` 判定为对外的作品，无需逐个测试手动 submit。
         """
         asset = self.get(asset_id, organization_id)
-        reviewed = replace(asset, review_state=state, featured=featured)
+        changes = {"review_state": state, "featured": featured}
+        if state == "approved":
+            changes["work_state"] = "submitted"
+            if not asset.submitted_at:
+                changes["submitted_at"] = _now()
+        reviewed = replace(asset, **changes)
         self._assets[asset_id] = reviewed
         self._persist(reviewed)
         return reviewed

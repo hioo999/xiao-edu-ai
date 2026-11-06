@@ -195,6 +195,12 @@ def test_review_queue_can_filter_by_origin(tmp_path, monkeypatch) -> None:
     uploaded = upload_html(client, headers["teacher"], "校外参赛作品.html", "校外参赛作品")
     student_work = catalog.create(project_id="project-001", organization_id="org-001", owner_user_id="student-001", kind="image", title="同学的水彩", preview_url="", prompt="水彩")
 
+    # 三态分离（R05）：审核队列只收「已提交」作品，草稿不得进入。先提交再查。
+    for asset_id in (uploaded["assetId"], student_work.asset_id):
+        submitted = client.post(f"/works/{asset_id}/submit", headers=headers["teacher"])
+        assert submitted.status_code == 200
+        assert submitted.json()["workState"] == "submitted"
+
     everything = client.get("/works/review", headers=headers["teacher"]).json()["works"]
     teacher_only = client.get("/works/review?origin=teacher_upload", headers=headers["teacher"]).json()["works"]
     student_only = client.get("/works/review?origin=student", headers=headers["teacher"]).json()["works"]

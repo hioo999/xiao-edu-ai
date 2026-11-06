@@ -9,7 +9,7 @@ from apps.api.app.auth.access import TeachingAccess
 from apps.api.app.classrooms.assistance import AssistanceManager
 from apps.api.app.auth.service import AuthService, SessionContext
 from apps.api.app.audit.service import AuditLog
-from apps.api.app.projects.catalog import CreativeAssetCatalog
+from apps.api.app.projects.catalog import CreativeAssetCatalog, is_published
 from apps.api.app.projects.asset_routes import asset_payload
 from apps.api.app.projects.showcase_media import ShowcaseMediaStore
 from apps.api.app.projects.artifact_storage import WorkArtifactStore
@@ -24,8 +24,12 @@ class CreateShareRequest(BaseModel):
 
 
 def share_is_publishable(asset) -> bool:
-    """A work may be shared publicly only when approved and organization visible."""
-    return asset.review_state == "approved" and asset.visibility == "organization"
+    """三态分离（R24）：对外公开可分享的复合判定——已提交 + 审核通过 + 机构可见。
+
+    取代原先仅看 ``review_state == "approved"`` 的写法：草稿（work_state=draft）
+    即使带着 approved 这类非法组合也不对外可见，从源头堵住分享外泄（设计 3.5 B5）。
+    """
+    return is_published(asset)
 
 
 def create_share_router(auth_service: AuthService, links: ShareLinkService, assets: CreativeAssetCatalog, media_store: ShowcaseMediaStore | None = None, artifact_store: WorkArtifactStore | None = None, classrooms: AssistanceManager | None = None, generated_files: GeneratedFileAccess | None = None, audit_log: AuditLog | None = None) -> APIRouter:
@@ -44,8 +48,10 @@ def create_share_router(auth_service: AuthService, links: ShareLinkService, asse
             raise HTTPException(status_code=403, detail="work access denied")
         if session.role == "teacher" and asset.owner_user_id != session.user_id:
             access.require_student(session, asset.owner_user_id)
-        if asset.review_state != "approved":
-            raise HTTPException(status_code=409, detail="work must be approved before sharing")
+        # 三态分离（R25）：草稿（work_state=draft）或未通过审核的作品都不得生成公开链接，
+        # 否则「上传即 approved」之外又多一条绕过审核的外泄路径。
+        if asset.work_state != "submitted" or asset.review_state != "approved":
+            raise HTTPException(status_code=409, detail="work must be submitted and approved before sharing")
         # A private work is explicitly "not for outsiders": it must never gain a
         # public link, otherwise the visibility flag would be meaningless.
         if asset.visibility != "organization":

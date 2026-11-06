@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from apps.api.app.auth.access import TeachingAccess
 from apps.api.app.auth.dependencies import require_session
 from apps.api.app.auth.service import SessionContext
+from apps.api.app.projects.catalog import is_published
 
 
 MEDIA_TYPES = {
@@ -73,7 +74,9 @@ class GeneratedFileAccess:
             return path
         if job.asset_id:
             asset = self.assets.get(job.asset_id, session.organization_id)
-            if asset.review_state == "approved" and asset.visibility == "organization" and self.asset_file(asset, asset.preview_url) == path:
+            # 三态分离（R29）：生成媒体直链的最易漏读取点，必须用 is_published 复合判定，
+            # 不能只看 review_state。草稿图片对外可读即外泄（设计 3.5 B4）。
+            if is_published(asset) and self.asset_file(asset, asset.preview_url) == path:
                 return path
         raise HTTPException(status_code=403, detail="generated file access denied")
 

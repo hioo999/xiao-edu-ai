@@ -14,7 +14,7 @@ from apps.api.app.settings.dependencies import require_student_creative_access
 from apps.api.app.settings.service import SettingsStore
 from apps.api.app.classrooms.assistance import AssistanceManager
 from apps.api.app.core.scanning import UnsafeUploadError, build_upload_scanner, scan_upload
-from .catalog import CreativeAsset, CreativeAssetCatalog
+from .catalog import CreativeAsset, CreativeAssetCatalog, is_published
 from .state_machine import AssetStateMachine, IllegalTransition
 from .artifact_storage import WorkArtifactStore
 from .interactions import WorkInteractionStore
@@ -116,7 +116,9 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         asset = catalog.get(asset_id, session.organization_id)
         if can_manage_work(asset, session):
             return asset
-        if not manage and asset.review_state == "approved" and asset.visibility == "organization":
+        # 三态分离（R01）：非管理者只能访问「已发布」作品（已提交 + 审核通过 + 机构可见）。
+        # 草稿（work_state=draft）即使带着 approved 这类非法组合也不对外可见，从源头堵住外泄。
+        if not manage and is_published(asset):
             return asset
         raise HTTPException(status_code=403, detail="work access denied")
 
@@ -349,7 +351,10 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
     def get_showcase_media(asset_id: str, slot: str, session: SessionContext = Depends(session_dependency)) -> Response:
         try:
             asset = checked_work(asset_id, session)
-            if session.role == "student" and asset.owner_user_id != session.user_id and (asset.review_state != "approved" or asset.visibility == "private"):
+            # 三态分离（R11/R15/R20）：非作者学生只能访问「已发布」作品。
+            # 改用 is_published 复合判定，覆盖 work_state==submitted 这一维度，
+            # 避免 draft+approved 非法组合的遗留数据被外泄（设计 3.6）。
+            if session.role == "student" and asset.owner_user_id != session.user_id and not is_published(asset):
                 raise HTTPException(status_code=403, detail="work access denied")
             media = showcase_media_store.get(asset_id, session.organization_id, slot)
         except KeyError as exc:
@@ -424,7 +429,8 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             asset = checked_work(asset_id, session)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="work not found") from exc
-        if session.role == "student" and asset.owner_user_id != session.user_id and (asset.review_state != "approved" or asset.visibility == "private"):
+        # 三态分离（R15）：非作者学生只能下载「已发布」作品。
+        if session.role == "student" and asset.owner_user_id != session.user_id and not is_published(asset):
             raise HTTPException(status_code=403, detail="work access denied")
         try:
             artifact = uploads.get(asset_id, session.organization_id)
@@ -587,7 +593,8 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             asset = checked_work(asset_id, session)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="work not found") from exc
-        if session.role == "student" and asset.owner_user_id != session.user_id and (asset.review_state != "approved" or asset.visibility == "private"):
+        # 三态分离（R20）：非作者学生只能查看「已发布」作品。
+        if session.role == "student" and asset.owner_user_id != session.user_id and not is_published(asset):
             raise HTTPException(status_code=403, detail="work access denied")
         return asset_payload(asset)
 
