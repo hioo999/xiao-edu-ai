@@ -13,7 +13,7 @@
 | S0 决策前置 | ✅ 完成 | `97dcc29`（拍板锁定） | 8 项 D1–D8 + 底账口径 | 不写代码 |
 | S1 写入口统一 + 状态机内核 | ✅ 完成 | `2c20c15`（内核+双份存储地基）+ `14467bf`（写入口统一） | U1/U2/U6/U9 + 新 U2 路由守卫；projects 98 passed、API 408 passed | `catalog.review` 收私有 `_review`；新增 submit/withdraw 端点；W07 publishAsExample 单次事务 |
 | S2 数据层 + 双份迁移 + 回填 | ✅ 完成 | `2c20c15`（creative_assets 30 列双份存储 + 状态机内核）；`56ea6ac`（html_versions/html_projects 加列双份迁移 + HtmlProject.active_version_id + migrate 元组补齐）；`c418f80`（存量 50 件回填脚本 + 守卫测试 U5/U7/U8，CLI dry-run 默认） | U5/U6/U7/U8、V15–V18 | 回填脚本按 D3 全 submitted，纯 UPDATE 幂等、不造版本行；真实库触发需人工 `--confirm` |
-| S3 三态分离读取点改造 | 🟡 后端闸门完成（前端 R53–R68 控件待续） | 本提交（后端闸门）+ 前端控件续批 | I1/I2/I6、V6/V7 全绿；projects+sharing+media 136 passed | 后端外泄闸门 R01/R05/R06/R11/R15/R18/R20/R24/R25/R27/R28/R29 全部改用 `is_published`/`is_in_review_queue` 复合判定；R09/R10 经复核由既有 `require_role(teacher/admin)` manager-only 角色闸满足（学生本就调不到元数据/媒体编辑端点），设计原标「待拍板」维持；前端 R53–R68 控件（统计四态、审核筛选、提交撤回按钮）另起续批 |
+| S3 三态分离读取点改造 | ✅ 读取侧 + 展示层完成（交互式提交/撤回按钮 R63/R66 待续批） | `f20b027`（后端闸门）+ `465bf10`（前端契约/统计/标签） | I1/I2/I6、V6/V7 全绿；projects+sharing+media 136 passed；tsc 改动文件零错 | 后端外泄闸门 R01/R05/R06/R11/R15/R18/R20/R24/R25/R27/R28/R29 全部改用 `is_published`/`is_in_review_queue` 复合判定；R09/R10 经复核由既有 `require_role(teacher/admin)` manager-only 角色闸满足（学生本就调不到元数据/媒体编辑端点），设计原标「待拍板」维持；前端 R68 契约 + R61 四态统计 + R60 素材标签已落地；R55/R56/R57 经核查服务端口径已正确无需改；交互式「提交审核 / 撤回提交」按钮（R63 详情页、R66 工作台 W01）另起续批 |
 | S4 版本审核 | ⬜ 未开始 | — | U3/U4、I3/I7/I8/I10、E2/E5 + V10–V14 | versioning.py uuid 主键；html_service._persist 增量 upsert；三通道指向 |
 | S5 集成、E2E 与回归 | ⬜ 未开始 | — | E6 + 三件套绿 | 收尾，含反向验证 V1–V18 |
 
