@@ -154,7 +154,8 @@ def test_every_write_path_stamps_an_explicit_origin() -> None:
     root = Path(__file__).resolve().parents[4]
     expectations = {
         "apps/api/app/projects/asset_routes.py": ['origin="student"', 'origin="teacher_upload"'],
-        "apps/api/app/projects/routes.py": ['origin="student"'],
+        "apps/api/app/projects/catalog.py": ['origin="student"'],
+        "apps/api/app/projects/routes.py": ['upsert_student_webpage('],
         "apps/api/app/media/routes.py": ['origin="student"'],
         "apps/api/app/media/worker.py": ['origin="student"'],
         "apps/api/app/agents/student_routes.py": ['origin="student"'],

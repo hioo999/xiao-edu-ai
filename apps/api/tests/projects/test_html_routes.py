@@ -54,8 +54,40 @@ def test_authenticated_student_can_generate_html_version(tmp_path, monkeypatch) 
     assert legacy_download.status_code == 200
     assert legacy_download.text == "<main>做一个海底世界网页</main>"
     client.post("/projects/project-001/html/generate", headers=headers, json={"prompt": "把网页改成星空主题"})
-    original_snapshot = client.get(f"/works/{response.json()['assetId']}/download", headers=headers)
-    assert original_snapshot.text == "<main>做一个海底世界网页</main>"
+    # 问题 B 修复后，同一作品实体被复用（assetId 不变），下载反映最新版本内容。
+    updated_snapshot = client.get(f"/works/{response.json()['assetId']}/download", headers=headers)
+    assert updated_snapshot.text == "<main>把网页改成星空主题</main>"
+
+
+def test_regenerating_a_webpage_reuses_the_same_asset(tmp_path, monkeypatch) -> None:
+    """问题 B 根因回归：同一 project 多次生成不应在审核队列堆多个 asset 副本。"""
+    monkeypatch.setenv("WORK_ARTIFACT_STORAGE_PATH", str(tmp_path / "artifacts"))
+    auth = AuthService(
+        users={
+            "student-001": UserRecord(
+                user_id="student-001",
+                organization_id="org-001",
+                role="student",
+                password_hash=hash_password("student-password"),
+            ),
+        }
+    )
+    client = TestClient(create_app(auth_service=auth, html_service=HtmlWorkspaceService(FakeDispatcher())))
+    login = client.post("/auth/login", json={"username": "student-001", "password": "student-password"})
+    headers = {"Authorization": f"Bearer {login.json()['accessToken']}"}
+
+    first = client.post("/projects/project-001/html/generate", headers=headers, json={"prompt": "第一版"})
+    second = client.post("/projects/project-001/html/generate", headers=headers, json={"prompt": "第二版"})
+
+    assert first.status_code == 200 and second.status_code == 200
+    # 同一作品实体被复用：assetId 不变，仅版本推进。
+    assert second.json()["assetId"] == first.json()["assetId"]
+    assert second.json()["currentVersion"]["versionId"] != first.json()["currentVersion"]["versionId"]
+    # 作品库 / 审核队列只应出现一条该 project 的作品。
+    mine = client.get("/works/mine", headers=headers).json()["works"]
+    matching = [work for work in mine if work["projectId"] == "project-001"]
+    assert len(matching) == 1
+    assert matching[0]["assetId"] == first.json()["assetId"]
 
 
 def test_html_generation_requires_authenticated_student() -> None:

@@ -125,19 +125,16 @@ def create_project_router(
         version = current_version(project)
         asset_id = None
         if asset_catalog is not None:
-            asset = asset_catalog.create(
+            # 问题 B 修复（设计 1.1）：同一 project 反复生成只复用一条作品，
+            # 不再新建 asset 副本，避免审核队列堆同一作品的多个副本。
+            asset = asset_catalog.upsert_student_webpage(
                 project_id=project.project_id,
                 organization_id=session.organization_id,
                 owner_user_id=session.user_id,
-                kind="webpage",
                 title=version.title,
-                preview_url="",
                 prompt=request.prompt,
                 # 记住作品对应哪个版本，下载时按版本精确取回被审核的内容。
                 version_id=version.version_id,
-                # 学生本人在网页工作台生成的作品。
-                origin="student",
-                origin_ref="",
             )
             asset_id = asset.asset_id
             if artifact_store is not None:

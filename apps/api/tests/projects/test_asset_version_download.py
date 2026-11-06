@@ -5,6 +5,7 @@ from apps.api.app.main import create_app
 from apps.api.app.projects.artifact_storage import WorkArtifactStore
 from apps.api.app.projects.catalog import CreativeAssetCatalog
 from apps.api.app.projects.html_service import HtmlWorkspaceService
+from apps.api.app.projects.state_machine import AssetStateMachine
 from packages.agent_runtime.src.dispatcher import AgentExecutionResult
 
 
@@ -26,29 +27,31 @@ def build_client(catalog: CreativeAssetCatalog):
     return client, {"Authorization": f"Bearer {token}"}
 
 
-def test_download_returns_the_reviewed_version_even_when_a_newer_version_shares_the_title(tmp_path, monkeypatch) -> None:
+def test_download_returns_the_reviewed_version_even_when_a_newer_version_exists(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("WORK_ARTIFACT_STORAGE_PATH", str(tmp_path / "artifacts"))
     catalog = CreativeAssetCatalog()
     client, headers = build_client(catalog)
 
+    # 同一 project 生成 v1（单条作品），提交并审核通过，锁定被审版本为 v1。
     first = client.post("/projects/project-001/html/generate", headers=headers, json={"prompt": "同一个标题的网页"}).json()
+    assert first["currentVersion"]["html"] == "<main>第1版</main>"
+    asset_id = first["assetId"]
+    machine = AssetStateMachine(catalog)
+    asset = machine.submit(catalog.get(asset_id, "org-001"), actor_id="student-001")
+    machine.approve(asset, reviewed_version_id=first["currentVersion"]["versionId"], actor_id="teacher-001")
+
+    # 审核通过后学生继续生成 v2（新版）：同一作品实体被复用，仅当前版本推进。
     second = client.post("/projects/project-001/html/generate", headers=headers, json={"prompt": "同一个标题的网页"}).json()
+    assert second["assetId"] == asset_id
+    assert second["currentVersion"]["html"] == "<main>第2版</main>"
 
-    # Both works carry the identical title (both titles come from prompt[:60]).
-    first_work = client.get(f"/works/{first['assetId']}", headers=headers).json()
-    second_work = client.get(f"/works/{second['assetId']}", headers=headers).json()
-    assert first_work["title"] == second_work["title"]
-    assert first_work["versionId"].startswith("ver-")
-    assert second_work["versionId"].startswith("ver-")
-    assert first_work["versionId"] != second_work["versionId"]
-
-    # Losing the artifact must not silently upgrade the reviewed work to v2.
-    WorkArtifactStore(tmp_path / "artifacts").delete(first["assetId"], "org-001")
-    downloaded = client.get(f"/works/{first['assetId']}/download", headers=headers)
+    # 丢失制品文件时，下载应重建「被审核通过的 v1」，而非偷偷升到 v2（I7/I8）。
+    WorkArtifactStore(tmp_path / "artifacts").delete(asset_id, "org-001")
+    downloaded = client.get(f"/works/{asset_id}/download", headers=headers)
 
     assert downloaded.status_code == 200
-    assert downloaded.text == first["currentVersion"]["html"]
-    assert downloaded.text != second["currentVersion"]["html"]
+    assert downloaded.text == "<main>第1版</main>"
+    assert downloaded.text != "<main>第2版</main>"
 
 
 def test_missing_version_is_reported_instead_of_serving_another_version(tmp_path, monkeypatch) -> None:

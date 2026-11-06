@@ -270,6 +270,31 @@ class CreativeAssetCatalog:
         self._persist(asset)
         return asset
 
+    def upsert_student_webpage(self, *, project_id: str, organization_id: str, owner_user_id: str, title: str, prompt: str, version_id: str) -> CreativeAsset:
+        """生成网页时复用单一作品，避免同一 project 反复生成产生多个 asset 副本。
+
+        问题 B 根因修复（设计文档 1.1）：``POST /projects/{id}/html/generate`` 每次调用
+        都会新建一条 ``CreativeAsset``，导致审核队列堆同一作品的多个副本。这里改为：
+        同一 ``(project_id, owner_user_id, organization)`` 下若已存在 ``student`` 来源的作品，
+        就地更新其标题 / 提示词 / 版本号（保留 ``asset_id`` 与既有审核态），否则新建。
+        经 ``list_for_owner`` 取现存实体，SQLite 与 PostgreSQL 双份存储路径均可正确刷新与落库。
+        """
+        existing = next(
+            (asset for asset in self.list_for_owner(owner_user_id, organization_id)
+             if asset.project_id == project_id and asset.origin == "student"),
+            None,
+        )
+        if existing is None:
+            return self.create(
+                project_id=project_id, organization_id=organization_id, owner_user_id=owner_user_id,
+                kind="webpage", title=title, preview_url="", prompt=prompt, version_id=version_id,
+                origin="student",
+            )
+        updated = replace(existing, title=title, prompt=prompt, version_id=version_id)
+        self._assets[existing.asset_id] = updated
+        self._persist(updated)
+        return updated
+
     def get(self, asset_id: str, organization_id: str, *, include_deleted: bool = False) -> CreativeAsset:
         """Returns one work of the organization.
 
