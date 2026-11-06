@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI 图像识别展台</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📷</text></svg>" />
+  <link rel="stylesheet" href="css/style.css?v=20261029c" />
+</head>
+<body>
+  <!-- 防御：ES 模块在 file:// 下被 CORS 拦截 → 整页脚本不执行 → 按钮点击无反应。
+       检测到双击打开（file://）时，弹出明确指引，避免"打开没反应"的困惑。 -->
+  <script>
+    if (location.protocol === 'file:') {
+      document.addEventListener('DOMContentLoaded', function () {
+        var box = document.createElement('div');
+        box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;background:#FAF8F4;color:#1C1A17;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif';
+        box.innerHTML =
+          '<div style="font-size:46px;margin-bottom:10px">📷</div>' +
+          '<h1 style="font-size:24px;margin:0 0 10px">需要本地服务器打开</h1>' +
+          '<p style="font-size:16px;max-width:540px;line-height:1.8;color:#5b554c;margin:0 0 16px">' +
+          '直接双击打开（file://）时，浏览器会拦截 AI 模型脚本，导致按钮点了没反应。<br>请用本地服务器访问本页面：</p>' +
+          '<code style="background:#1C1A17;color:#F8F1E4;padding:11px 18px;border-radius:10px;font-size:14px;white-space:nowrap">python3 -m http.server 8080</code>' +
+          '<p style="font-size:15px;color:#5b554c;margin:16px 0 0">然后在浏览器打开 <b style="color:#B23A2E">http://localhost:8080</b></p>';
+        document.body.appendChild(box);
+      });
+    }
+  </script>
+  <!-- 防御：页面被嵌在预览面板 / iframe 里时，多数宿主环境不会授予摄像头权限。
+       与其等用户点了模式才报「被拒绝」，不如一进来就先说清楚（可关闭，不阻塞）。 -->
+  <script>
+    (function () {
+      var framed = false;
+      try { framed = window.top !== window.self; } catch (e) { framed = true; }
+      if (!framed) return;
+      document.addEventListener('DOMContentLoaded', function () {
+        var bar = document.createElement('div');
+        bar.id = 'frame-warn';
+        bar.style.cssText =
+          'position:fixed;left:0;right:0;top:0;z-index:9998;display:flex;align-items:center;gap:10px;' +
+          'padding:10px 14px;background:#FFF4D6;color:#7A4E00;font-size:15px;line-height:1.5;' +
+          'border-bottom:2px solid #E8C877;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif';
+        bar.innerHTML =
+          '<span style="font-size:18px">⚠️</span>' +
+          '<span style="flex:1">当前页面嵌在预览窗口里，摄像头可能拿不到授权。' +
+          '建议在浏览器地址栏直接输入网址打开' +
+          (location.protocol === 'https:' ? '（' + location.host + '）' : '') + '。</span>' +
+          '<button type="button" style="flex:0 0 auto;border:0;background:transparent;color:#7A4E00;' +
+          'font-size:20px;cursor:pointer;line-height:1;padding:0 4px" aria-label="关闭">×</button>';
+        bar.querySelector('button').addEventListener('click', function () { bar.remove(); });
+        document.body.appendChild(bar);
+      });
+    })();
+  </script>
+  <!-- 自诊断：主脚本（app.js，ES module）若 3 秒内没初始化完成，明确提示「脚本没加载」，
+       而不是让用户对着一个点了没反应的页面瞎猜（历史上 file:// 与缓存问题各踩过一次）。 -->
+  <script>
+    (function () {
+      if (location.protocol === 'file:') return; // file:// 已有专门引导页，不重复提示
+      document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(function () {
+          if (window.__APP_READY) return;
+          var bar = document.createElement('div');
+          bar.id = 'js-warn';
+          bar.style.cssText =
+            'position:fixed;left:0;right:0;top:0;z-index:9997;display:flex;align-items:center;gap:10px;' +
+            'padding:10px 14px;background:#FDE8E8;color:#7A1F1F;font-size:15px;line-height:1.5;' +
+            'border-bottom:2px solid #E8A0A0;font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif';
+          bar.innerHTML =
+            '<span style="font-size:18px">⚠️</span>' +
+            '<span style="flex:1">页面脚本没有加载成功，所以点了没反应。请尝试：' +
+            '<b>电脑按 Cmd+Shift+R 强制刷新</b>；手机请清一下浏览器缓存，或用无痕/隐私窗口重新打开本页。</span>' +
+            '<button type="button" style="flex:0 0 auto;border:0;background:transparent;color:#7A1F1F;' +
+            'font-size:20px;cursor:pointer;line-height:1;padding:0 4px" aria-label="关闭">×</button>';
+          bar.querySelector('button').addEventListener('click', function () { bar.remove(); });
+          document.body.appendChild(bar);
+        }, 3000);
+      });
+    })();
+  </script>
+  <!-- 顶部状态栏 -->
+  <header id="topbar" class="topbar hidden">
+    <button id="btn-back" class="icon-btn" aria-label="返回">‹ 返回</button>
+    <div class="topbar-title">AI 图像识别展台</div>
+    <div class="privacy-badge" id="privacy-badge">🔒 本地实时 · 不存储</div>
+  </header>
+
+  <main id="stage">
+    <!-- 摄像头画面（所有模式共用） -->
+    <div id="cam-wrap" class="cam-wrap hidden">
+      <video id="video" playsinline autoplay muted></video>
+      <canvas id="overlay" class="overlay"></canvas>
+      <!-- 出拳瞬间定格帧：抓当前画面盖住视频，制造「咔嚓」停顿感 -->
+      <canvas id="freeze" class="freeze hidden"></canvas>
+      <div id="live-label" class="live-label hidden"></div>
+    </div>
+
+    <!-- 加载徽标（非阻塞：镜子照常显示） -->
+    <div id="badge" class="badge hidden">
+      <span id="badge-spin" class="badge-spin"></span>
+      <span id="badge-text" class="badge-text">加载中…</span>
+      <button id="badge-back" class="badge-back hidden">返回</button>
+    </div>
+
+    <!-- 1) 吸引屏 -->
+    <section id="screen-attract" class="screen active">
+      <div class="attract-bg">
+        <span class="float-emoji" style="--d:0s">✋</span>
+        <span class="float-emoji" style="--d:1.2s">✊</span>
+        <span class="float-emoji" style="--d:2.1s">👌</span>
+        <span class="float-emoji" style="--d:0.6s">✌️</span>
+        <span class="float-emoji" style="--d:1.8s">🙋</span>
+        <span class="float-emoji" style="--d:2.6s">👋</span>
+      </div>
+      <h1 class="attract-title">AI 图像识别展台</h1>
+      <p class="attract-sub">挥一挥手，或点这里开始体验</p>
+      <button id="btn-start" class="big-btn primary">▶ 开始体验</button>
+      <p class="attract-hint">出手势 · 跟电脑玩石头剪刀布，10 秒上手</p>
+    </section>
+
+    <!-- 2) 模式菜单 -->
+    <section id="screen-menu" class="screen">
+      <h2 class="menu-title">选择玩法</h2>
+      <div class="menu-grid">
+        <button class="mode-card" data-mode="gesture">
+          <div class="mode-emoji">✋</div>
+          <div class="mode-name">手势识别</div>
+          <div class="mode-desc">举手 · OK · 石头剪刀布</div>
+        </button>
+        <!-- 暂时下架：物品识别 / 人脸打卡（只摘掉首页入口；功能代码、页面 section、模型文件全部保留，恢复时把这段注释解开即可）
+        <button class="mode-card" data-mode="object">
+          <div class="mode-emoji">🍎</div>
+          <div class="mode-name">物品识别</div>
+          <div class="mode-desc">拍照识别文具/水果/动物</div>
+        </button>
+        <button class="mode-card" data-mode="face">
+          <div class="mode-emoji">😊</div>
+          <div class="mode-name">人脸打卡</div>
+          <div class="mode-desc">现场实时演示 · 不存储</div>
+        </button>
+        -->
+      </div>
+    </section>
+
+    <!-- 3) 手势模式 -->
+    <section id="screen-gesture" class="screen">
+      <div class="mode-head">
+        <h2>手势识别</h2>
+        <p class="mode-tip">对着镜头做动作；出 ✊✌️✋（石头剪刀布）就跟电脑对战！</p>
+      </div>
+      <!-- 跟学手势引导 -->
+      <div class="gesture-guide">
+        <div class="gg-item"><div class="gg-emoji">🙋</div><div class="gg-name">举手</div></div>
+        <div class="gg-item"><div class="gg-emoji">👌</div><div class="gg-name">OK</div></div>
+        <div class="gg-item"><div class="gg-emoji">✊</div><div class="gg-name">石头</div></div>
+        <div class="gg-item"><div class="gg-emoji">✌️</div><div class="gg-name">剪刀</div></div>
+        <div class="gg-item"><div class="gg-emoji">✋</div><div class="gg-name">布</div></div>
+      </div>
+      <div id="gesture-result" class="result-banner hidden"></div>
+      <div id="rps-panel" class="rps-panel hidden">
+        <div class="rps-side you" id="rps-side-you">
+          <div class="rps-trophy" aria-hidden="true">🏆</div>
+          <div class="rps-who">你</div><div id="rps-you" class="rps-hand">❔</div>
+        </div>
+        <div class="rps-side cpu" id="rps-side-cpu">
+          <div class="rps-trophy" aria-hidden="true">🤖</div>
+          <div class="rps-who">电脑</div><div id="rps-cpu" class="rps-hand">❔</div>
+          <div id="rps-talk" class="rps-talk"></div>
+        </div>
+        <div id="rps-outcome" class="rps-outcome"></div>
+        <div class="rps-hud">
+          <div id="rps-score" class="rps-score">你 0 : 0 电脑</div>
+          <div id="rps-round" class="rps-round">∞ 练手模式</div>
+        </div>
+        <div id="rps-boom" class="rps-boom"></div>
+      </div>
+      <!-- 下一步提示胶囊：一把打完立刻提示开下一把；久不出拳逐级催促 -->
+      <div id="rps-next" class="rps-next hidden">✊✌️✋ 比个手势，开始对战</div>
+      <!-- 局数档位（全单数 + ∞ 练手）：点「🎯 局数」弹出 -->
+      <div id="rps-picks" class="rps-picks hidden">
+        <button class="pick" data-n="3">3 局</button>
+        <button class="pick" data-n="5">5 局</button>
+        <button class="pick" data-n="7">7 局</button>
+        <button class="pick" data-n="9">9 局</button>
+        <button class="pick" data-n="11">11 局</button>
+        <button class="pick" data-n="0">∞ 练手</button>
+      </div>
+      <!-- 明确节奏：开始按钮（第一局由它启动；之后每局前弹“预备”再开始） -->
+      <button id="rps-start" class="big-btn primary rps-start-btn">▶ 开始</button>
+      <!-- 常驻控制条：一进手势模式就能设局数/节奏，对战中也随时可改 -->
+      <div class="rps-controls">
+        <button id="btn-rps-best" class="big-btn ghost">🎯 局数：∞</button>
+        <button id="btn-rps-speed" class="big-btn ghost">⚙ 节奏：标准</button>
+        <button id="btn-rps-again" class="big-btn ghost hidden">✋ 结束对战</button>
+      </div>
+      <!-- 一轮结束的结算横幅 -->
+      <div id="rps-final" class="rps-final hidden">
+        <div class="rf-rays" aria-hidden="true"></div>
+        <div id="rf-emoji" class="rf-emoji">🎉</div>
+        <div id="rf-title" class="rf-title">你赢啦！</div>
+        <div id="rf-sub" class="rf-sub">3 : 1</div>
+        <div id="rf-stats" class="rf-stats"></div>
+        <div id="rf-note" class="rf-note">五局三胜 · 拿下这一轮</div>
+        <div class="rf-btns">
+          <button id="btn-rf-again" class="big-btn primary">🔄 再来一轮</button>
+          <button id="btn-rf-end" class="big-btn ghost">✋ 结束对战</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4) 物品模式 -->
+    <section id="screen-object" class="screen">
+      <div class="mode-head">
+        <h2>物品识别</h2>
+        <p class="mode-tip">把物品放进取景框，镜头会实时识别</p>
+      </div>
+      <!-- 取景框（仅视觉引导，不挡画面；四角括号提示对准） -->
+      <div id="object-frame" class="obj-frame" aria-hidden="true">
+        <span class="obj-corner tl"></span><span class="obj-corner tr"></span>
+        <span class="obj-corner bl"></span><span class="obj-corner br"></span>
+      </div>
+      <div id="object-result" class="result-banner object-live hidden"></div>
+      <div id="object-hint" class="obj-hint hidden">把物品放进框内，靠近一点 🔍</div>
+      <div class="object-controls">
+        <button id="btn-shoot" class="big-btn primary">📸 拍照留念</button>
+      </div>
+      <p class="object-note">识别常见水果 / 动物 / 文具（通用模型，离线可用）</p>
+    </section>
+
+    <!-- 5) 人脸模式 -->
+    <section id="screen-face" class="screen">
+      <div class="mode-head">
+        <h2>人脸打卡</h2>
+        <p class="mode-tip">站到镜头前，把脸对准圆圈即可打卡</p>
+      </div>
+      <!-- 人脸圆圈（入框引导，不挡画面） -->
+      <div id="face-frame" class="face-frame" aria-hidden="true"></div>
+      <div id="face-guide" class="face-guide">站到镜头前，把脸对准圆圈 😊</div>
+      <!-- 打卡纪念卡（纯浏览器生成，不存储，可截图带走） -->
+      <div id="face-card" class="face-card hidden">
+        <div class="fc-stamp">已打卡</div>
+        <div class="fc-head">✅ 打卡成功</div>
+        <div class="fc-title" id="fc-title">探索小达人</div>
+        <div class="fc-meta" id="fc-meta"></div>
+        <div class="fc-foot">AI 图像识别展台 · 科技节</div>
+      </div>
+      <div id="face-counter" class="face-counter">今日已打卡：0 次</div>
+      <p class="face-privacy">🔒 画面只在你本机处理，不拍摄、不存储、不上传任何数据。</p>
+    </section>
+
+    <!-- 全屏遮罩（兜底，一般不用） -->
+    <div id="mask" class="mask hidden">
+      <div class="mask-box">
+        <div id="mask-spinner" class="spinner"></div>
+        <div id="mask-text" class="mask-text">正在加载 AI 模型…</div>
+      </div>
+    </div>
+
+    <!-- 撒花画布 -->
+    <canvas id="confetti" class="confetti"></canvas>
+  </main>
+
+  <script type="module" src="js/app.js?v=20261029j"></script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>语音试听 · 猜拳口令</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0; min-height: 100vh;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at 50% 15%, #2b2118, #15100a);
+    color: #f3ead9; padding: 36px 18px 60px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  h1 { font-size: 25px; margin: 0 0 4px; letter-spacing: 1px; }
+  .sub { color: #c8b79a; font-size: 13.5px; margin-bottom: 24px; text-align: center; line-height: 1.7; }
+  .panel {
+    width: 100%; max-width: 860px; background: linear-gradient(160deg, #2c2015, #1d1610);
+    border: 1px solid #4a3a26; border-radius: 16px; padding: 18px 20px; margin-bottom: 22px;
+  }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 8px 0; }
+  .row label { font-size: 13px; color: #cbb896; min-width: 72px; }
+  select {
+    flex: 1; min-width: 200px; padding: 9px 10px; border-radius: 9px; font-size: 13px;
+    background: #241a11; color: #f3ead9; border: 1px solid #5a4629;
+  }
+  input[type=range] { flex: 1; min-width: 140px; accent-color: #f0a441; }
+  .val { font-size: 13px; color: #ffd58a; min-width: 46px; text-align: right; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; max-width: 860px; width: 100%; }
+  .card {
+    background: linear-gradient(160deg, #32261a, #1f1810);
+    border: 1px solid #4a3a26; border-radius: 15px; padding: 18px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .card h3 { margin: 0; font-size: 15px; color: #f6c97a; }
+  .card .txt { font-size: 16px; color: #fff3dd; font-weight: 600; }
+  .card .note { font-size: 12px; color: #a08c6c; }
+  button.play {
+    margin-top: 4px; border: none; border-radius: 10px; cursor: pointer;
+    padding: 11px 0; font-size: 14.5px; font-weight: 700; color: #1c140c;
+    background: linear-gradient(135deg, #ffcf6e, #f0a441); transition: transform .08s;
+  }
+  button.play:active { transform: scale(0.96); }
+  .alt-title { max-width: 860px; width: 100%; font-size: 13px; color: #cbb896; margin: 26px 0 12px; }
+  .sim {
+    max-width: 860px; width: 100%; margin-top: 8px;
+    border: 1px dashed #6b5330; border-radius: 14px; padding: 16px; text-align: center;
+  }
+  .sim button {
+    border: none; border-radius: 10px; cursor: pointer; padding: 13px 28px;
+    font-size: 15px; font-weight: 700; color: #1c140c;
+    background: linear-gradient(135deg, #ffd98a, #e8983a);
+  }
+  .sim button:active { transform: scale(0.97); }
+  .foot { margin-top: 30px; font-size: 12.5px; color: #9c8a6e; text-align: center; max-width: 760px; line-height: 1.8; }
+  .warn { color: #ffb4a0; display: none; margin-top: 8px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+  <h1>🗣️ 猜拳语音试听</h1>
+  <div class="sub">
+    下面是猜拳真实的 4 句语音，用你设备自带的中文语音朗读。<br/>
+    先调好「语速 / 音高」听听气势，再告诉我措辞要不要改。
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <label>语音</label>
+      <select id="voice"></select>
+    </div>
+    <div class="row">
+      <label>语速</label>
+      <input id="rate" type="range" min="0.7" max="1.3" step="0.01" value="0.98" />
+      <span class="val" id="rateVal">0.98</span>
+    </div>
+    <div class="row">
+      <label>音高</label>
+      <input id="pitch" type="range" min="0.5" max="1.5" step="0.01" value="0.92" />
+      <span class="val" id="pitchVal">0.92</span>
+    </div>
+    <div class="warn" id="warn">⚠️ 没检测到中文语音，可能会用英文音色或无声。换用 Chrome / Edge，或先在系统里安装中文语音。</div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="alt-title">— 开局念法的两种备选（听哪个更顺）—</div>
+  <div class="cards" id="altCards"></div>
+
+  <div class="sim">
+    <div style="font-size:13px;color:#cbb896;margin-bottom:12px">🎬 一键模拟一整局（开局 → 随机出胜负）</div>
+    <button id="simBtn">模拟一局</button>
+  </div>
+
+  <div class="foot">
+    音色由「你当前设备 + 浏览器」的语音库决定，手机 / 电脑听起来会不一样——正式上线前请用现场那台设备听。<br/>
+    此页只做试听，不改动展台逻辑。
+  </div>
+
+<script>
+  const synth = window.speechSynthesis;
+  const sel = document.getElementById('voice');
+  const rateEl = document.getElementById('rate');
+  const pitchEl = document.getElementById('pitch');
+  const rateVal = document.getElementById('rateVal');
+  const pitchVal = document.getElementById('pitchVal');
+  const warn = document.getElementById('warn');
+
+  let voices = [];
+  let chosen = null;
+
+  function pickZh() {
+    if (chosen) return chosen;
+    const zh = voices.filter(v => /^zh/i.test(v.lang || ''));
+    const cn = zh.find(v => /^zh[-_]?CN/i.test(v.lang || ''));
+    const named = zh.find(v => /Tingting|Meijia|Huihui|Yaoyao|Xiaoxiao|Xiaoyi|中文|Mandarin/i.test(v.name || ''));
+    return cn || named || zh[0] || null;
+  }
+
+  function refreshVoices() {
+    voices = synth.getVoices() || [];
+    sel.innerHTML = '';
+    if (!voices.length) {
+      warn.style.display = 'block';
+      return;
+    }
+    voices.forEach((v, i) => {
+      const o = document.createElement('option');
+      o.value = i;
+      o.textContent = `${v.name} (${v.lang})${/^zh/i.test(v.lang||'') ? ' ★中文' : ''}`;
+      sel.appendChild(o);
+    });
+    const p = pickZh();
+    const idx = p ? voices.indexOf(p) : 0;
+    sel.value = idx;
+    chosen = voices[idx];
+    warn.style.display = /^zh/i.test(chosen && chosen.lang || '') ? 'none' : 'block';
+  }
+
+  sel.addEventListener('change', () => {
+    chosen = voices[+sel.value];
+    warn.style.display = /^zh/i.test(chosen && chosen.lang || '') ? 'none' : 'block';
+  });
+  rateEl.addEventListener('input', () => rateVal.textContent = (+rateEl.value).toFixed(2));
+  pitchEl.addEventListener('input', () => pitchVal.textContent = (+pitchEl.value).toFixed(2));
+
+  function speakAsync(text) {
+    return new Promise((res) => {
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'zh-CN';
+        u.rate = +rateEl.value;
+        u.pitch = +pitchEl.value;
+        u.volume = 1;
+        const v = chosen || pickZh();
+        if (v) u.voice = v;
+        u.onend = () => res(true);
+        u.onerror = () => res(false);
+        synth.cancel();
+        synth.speak(u);
+        if (!voices.length) setTimeout(() => res(true), 1800);
+      } catch (e) { res(false); }
+    });
+  }
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+  const LINES = [
+    { title: '第一局开局', text: '石头剪刀布，Ready Go！', note: '只在第一次开局说这一句' },
+    { title: '第二局起开局', text: '预备——', note: '后续每局只催这一句' },
+    { title: '你赢了', text: '耶，你赢了！', note: '玩家获胜时' },
+    { title: '电脑赢了', text: '电脑赢了', note: '电脑获胜时' },
+  ];
+  const ALTS = [
+    { title: '开局备选 ①', text: '石头剪刀布，预备，开始！' },
+    { title: '开局备选 ②', text: '石头剪刀布！Ready？Go！' },
+  ];
+
+  function makeCard(item, isAlt) {
+    const c = document.createElement('div');
+    c.className = 'card';
+    c.innerHTML = `<h3>${item.title}</h3><div class="txt">“${item.text}”</div>` +
+      (item.note ? `<div class="note">${item.note}</div>` : '');
+    const b = document.createElement('button');
+    b.className = 'play';
+    b.textContent = '🔊 试听';
+    b.onclick = () => speakAsync(item.text);
+    c.appendChild(b);
+    return c;
+  }
+  const cards = document.getElementById('cards');
+  LINES.forEach(it => cards.appendChild(makeCard(it)));
+  const altCards = document.getElementById('altCards');
+  ALTS.forEach(it => altCards.appendChild(makeCard(it, true)));
+
+  document.getElementById('simBtn').onclick = async () => {
+    const btn = document.getElementById('simBtn');
+    btn.disabled = true; btn.textContent = '播放中…';
+    await speakAsync('石头剪刀布，Ready Go！');
+    await wait(1100);
+    const win = Math.random() < 0.5;
+    await speakAsync(win ? '耶，你赢了！' : '电脑赢了');
+    btn.disabled = false; btn.textContent = '模拟一局';
+  };
+
+  if (synth) {
+    refreshVoices();
+    synth.onvoiceschanged = refreshVoices;
+    setTimeout(refreshVoices, 300);
+    setTimeout(refreshVoices, 1200);
+  } else {
+    warn.style.display = 'block';
+    warn.textContent = '⚠️ 当前浏览器不支持语音合成（speechSynthesis）。';
+  }
+</script>
+</body>
+</html>

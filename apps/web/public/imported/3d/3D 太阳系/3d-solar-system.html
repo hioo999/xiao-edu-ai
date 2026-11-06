@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>3D 太阳系模型 - 小学科学课演示</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  #app { width: 100vw; height: 100vh; display: block; }
+  #info {
+    position: fixed; top: 16px; left: 16px; z-index: 10;
+    background: rgba(20, 28, 50, 0.55);
+    color: #e8eefc;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 13px; line-height: 1.7;
+    padding: 12px 16px; border-radius: 10px;
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255,255,255,0.15);
+    user-select: none;
+    max-width: 240px;
+  }
+  #info h1 { margin: 0 0 6px 0; font-size: 14px; color: #ffd87a; font-weight: 600; }
+  #info .row { display: flex; justify-content: space-between; gap: 10px; }
+  #info .k { color: #9fb4d8; }
+  #info .v { color: #fff; }
+</style>
+</head>
+<body>
+<div id="info">
+  <h1>🪐 操作说明</h1>
+  <div class="row"><span class="k">左键拖动</span><span class="v">旋转视角</span></div>
+  <div class="row"><span class="k">滚轮</span><span class="v">拉近 / 拉远</span></div>
+  <div class="row"><span class="k">右键拖动</span><span class="v">平移画面</span></div>
+</div>
+<canvas id="app"></canvas>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- 基础场景 ----------
+const canvas = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000008);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 2000);
+camera.position.set(0, 35, 80);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 8;
+controls.maxDistance = 300;
+// 左键旋转、滚轮缩放、右键平移（默认就是这样，这里显式声明）
+controls.mouseButtons = {
+  LEFT: THREE.MOUSE.ROTATE,
+  MIDDLE: THREE.MOUSE.DOLLY,
+  RIGHT: THREE.MOUSE.PAN
+};
+
+// ---------- 灯光 ----------
+// 太阳自发光作为点光源
+const sunLight = new THREE.PointLight(0xffffff, 2.2, 0, 0);
+scene.add(sunLight);
+scene.add(new THREE.AmbientLight(0x334466, 0.25));
+
+// ---------- 星空背景 ----------
+function makeStars(count = 2500) {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    // 在大球壳上均匀分布
+    const r = 400 + Math.random() * 400;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    pos[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+    pos[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+    pos[i*3+2] = r * Math.cos(phi);
+    // 星星颜色：白、淡蓝、淡黄
+    const t = Math.random();
+    if (t < 0.7)      { col[i*3]=1;   col[i*3+1]=1;   col[i*3+2]=1; }
+    else if (t < 0.85){ col[i*3]=0.7; col[i*3+1]=0.85;col[i*3+2]=1; }
+    else              { col[i*3]=1;   col[i*3+1]=0.95;col[i*3+2]=0.75; }
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color',    new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 1.2, vertexColors: true, transparent: true, opacity: 0.9,
+    sizeAttenuation: true, depthWrite: false
+  });
+  return new THREE.Points(geo, mat);
+}
+const stars = makeStars();
+scene.add(stars);
+
+// ---------- 太阳 ----------
+const sunGeo = new THREE.SphereGeometry(5, 64, 64);
+const sunMat = new THREE.MeshBasicMaterial({ color: 0xffd34d });
+const sun = new THREE.Mesh(sunGeo, sunMat);
+scene.add(sun);
+
+// 太阳光晕（两层 Sprite）
+function makeGlowTexture(inner = 'rgba(255,220,120,1)', outer = 'rgba(255,160,40,0)') {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128,128,0, 128,128,128);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.3, 'rgba(255,200,80,0.6)');
+  g.addColorStop(1, outer);
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,256,256);
+  return new THREE.CanvasTexture(c);
+}
+const glowTex = makeGlowTexture();
+const glow1 = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+glow1.scale.set(18, 18, 1);
+scene.add(glow1);
+
+const glow2 = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+glow2.scale.set(30, 30, 1);
+scene.add(glow2);
+
+// ---------- 文字标签 ----------
+function makeTextSprite(text) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const fontSize = 48;
+  ctx.font = `bold ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+  const w = Math.ceil(ctx.measureText(text).width) + 30;
+  c.width = w; c.height = fontSize + 24;
+  // 重新设置字体（resize 后会重置）
+  ctx.font = `bold ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+  ctx.textBaseline = 'middle';
+  // 半透明背景
+  ctx.fillStyle = 'rgba(10,18,40,0.55)';
+  const r = 14;
+  const h = c.height;
+  ctx.beginPath();
+  ctx.moveTo(r, 0); ctx.lineTo(w-r, 0); ctx.quadraticCurveTo(w,0,w,r);
+  ctx.lineTo(w, h-r); ctx.quadraticCurveTo(w,h,w-r,h);
+  ctx.lineTo(r, h); ctx.quadraticCurveTo(0,h,0,h-r);
+  ctx.lineTo(0, r); ctx.quadraticCurveTo(0,0,r,0);
+  ctx.closePath(); ctx.fill();
+  // 文字
+  ctx.fillStyle = '#ffe9a8';
+  ctx.fillText(text, 15, h/2);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  const scale = 0.9;
+  sprite.scale.set((w/h) * scale, scale, 1);
+  return sprite;
+}
+
+// ---------- 行星数据 ----------
+// 距离(相对太阳半径)、大小、公转速度、自转速度、颜色
+const planets = [
+  { name: '水星', dist: 9,  size: 0.35, speed: 1.6, spin: 0.02, color: 0x9c8e82 },
+  { name: '金星', dist: 12, size: 0.55, speed: 1.2, spin: 0.01, color: 0xe6c37a },
+  { name: '地球', dist: 16, size: 0.6,  speed: 1.0, spin: 0.05, color: 0x3a7bd5, hasMoon: true },
+  { name: '火星', dist: 20, size: 0.45, speed: 0.8, spin: 0.04, color: 0xd1552f },
+  { name: '木星', dist: 28, size: 1.8,  speed: 0.45,spin: 0.08, color: 0xd8a878 },
+  { name: '土星', dist: 37, size: 1.5,  speed: 0.32,spin: 0.07, color: 0xe3cf9a, hasRing: true },
+  { name: '天王星',dist: 45, size: 1.0, speed: 0.22,spin: 0.05, color: 0x8fd3d8 },
+  { name: '海王星',dist: 52, size: 0.95,speed: 0.18,spin: 0.05, color: 0x3b5bdb },
+];
+
+const planetGroup = new THREE.Group();
+scene.add(planetGroup);
+
+const orbitLines = [];
+const planetMeshes = [];
+const moonData = [];
+
+planets.forEach(p => {
+  // 轨道线：淡白色圆环
+  const orbitGeo = new THREE.RingGeometry(p.dist - 0.03, p.dist + 0.03, 128);
+  const orbitMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.18
+  });
+  const orbit = new THREE.Mesh(orbitGeo, orbitMat);
+  orbit.rotation.x = -Math.PI / 2;
+  scene.add(orbit);
+  orbitLines.push(orbit);
+
+  // 行星本体
+  const geo = new THREE.SphereGeometry(p.size, 32, 32);
+  const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.8, metalness: 0.1 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData = p;
+  mesh.userData.angle = Math.random() * Math.PI * 2;
+  // 名字标签
+  const label = makeTextSprite(p.name);
+  label.position.set(0, p.size + 0.7, 0);
+  mesh.add(label);
+  planetGroup.add(mesh);
+  planetMeshes.push(mesh);
+
+  // 土星环
+  if (p.hasRing) {
+    const ringGeo = new THREE.RingGeometry(p.size * 1.4, p.size * 2.3, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xd9c89a, side: THREE.DoubleSide, transparent: true, opacity: 0.75
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2.2;
+    mesh.add(ring);
+  }
+
+  // 地球月亮
+  if (p.hasMoon) {
+    const moonGeo = new THREE.SphereGeometry(p.size * 0.27, 16, 16);
+    const moonMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 1 });
+    const moon = new THREE.Mesh(moonGeo, moonMat);
+    mesh.add(moon);
+    moonData.push({ parent: mesh, moon, dist: p.size * 2.2, speed: 2.5 });
+  }
+});
+
+// ---------- 动画 ----------
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // 太阳呼吸
+  const breathe = 1 + Math.sin(t * 1.5) * 0.04;
+  sun.scale.setScalar(breathe);
+  glow1.scale.setScalar(18 * breathe);
+  glow2.scale.setScalar(30 * (1 + Math.sin(t * 1.5 + 0.5) * 0.06));
+  sun.rotation.y += 0.001;
+
+  // 行星公转 + 自转
+  planetMeshes.forEach(m => {
+    const p = m.userData;
+    p.angle += p.speed * 0.01;
+    m.position.set(
+      Math.cos(p.angle) * p.dist,
+      0,
+      Math.sin(p.angle) * p.dist
+    );
+    m.rotation.y += p.spin;
+  });
+
+  // 月亮绕地球
+  moonData.forEach(md => {
+    md.moon.position.set(
+      Math.cos(t * md.speed) * md.dist,
+      0,
+      Math.sin(t * md.speed) * md.dist
+    );
+  });
+
+  // 星星轻微闪烁
+  stars.material.opacity = 0.75 + Math.sin(t * 2) * 0.15;
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+// ---------- 自适应 ----------
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

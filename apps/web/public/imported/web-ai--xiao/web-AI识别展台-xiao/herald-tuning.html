@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>开场号令试听 · AI识别展台</title>
+<style>
+  body {
+    margin: 0; padding: 0; min-height: 100vh;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at 50% 20%, #2b2118, #17110b);
+    color: #f3ead9; display: flex; flex-direction: column; align-items: center;
+    padding: 40px 20px; box-sizing: border-box;
+  }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: 2px; }
+  .sub { color: #c8b79a; font-size: 14px; margin-bottom: 28px; text-align: center; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; max-width: 920px; width: 100%; }
+  .card {
+    background: linear-gradient(160deg, #32261a, #1f1810);
+    border: 1px solid #4a3a26; border-radius: 16px; padding: 20px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card h2 { margin: 0; font-size: 19px; color: #f6c97a; }
+  .card p { margin: 0; font-size: 13px; line-height: 1.6; color: #d8c8ac; }
+  .card .tag { font-size: 12px; color: #9c8a6e; }
+  button.play {
+    margin-top: 6px; border: none; border-radius: 10px; cursor: pointer;
+    padding: 12px 0; font-size: 15px; font-weight: 700; color: #1c140c;
+    background: linear-gradient(135deg, #ffcf6e, #f0a441); transition: transform .08s;
+  }
+  button.play:active { transform: scale(0.96); }
+  .footer { margin-top: 30px; font-size: 13px; color: #b6a488; text-align: center; max-width: 760px; line-height: 1.7; }
+  code { background: #00000040; padding: 2px 6px; border-radius: 5px; color: #ffd58a; }
+</style>
+</head>
+<body>
+  <h1>🔊 开场号令试听台</h1>
+  <div class="sub">点下面任意按钮即可试听。选定最喜欢的（A/B/C/D），告诉我，我就把它设为展台默认。</div>
+  <div class="cards" id="cards"></div>
+  <div class="footer">
+    四种方案都基于 WebAudio 实时合成，无需音频文件、离线可用，与展台实际播放的是同一套代码。<br/>
+    也可以直接在展台地址后加 <code>?herald=B</code> 现场对比（A/B/C/D 任选），例如 <code>?herald=C</code>。
+  </div>
+
+<script type="module">
+  import { playHerald } from './js/ui.js';
+
+  const SCHEMES = [
+    { key: 'A', name: '史诗战鼓号角（加强版）', tag: '当前风格升级 · 三记渐强鼓 + 加厚上行号角',
+      desc: '保留你现在的“战鼓+号角”骨架，但改成三记越来越重的战鼓，号角叠加高八度方波提亮，更像真正的“开战号”。' },
+    { key: 'B', name: '能量蓄力启动', tag: 'RPG 经典 “Ready” 感 · 蓄力扫频 + 重击 + 明亮琶音',
+      desc: '先来一段上扬的“蓄力”扫频（whoosh），“咚”一记蓄满重击，紧接着一串明快上行琶音，像游戏读条结束那一刻。' },
+    { key: 'C', name: '街机三连鼓 + 大和弦', tag: '格斗游戏 “Fight!” 前奏 · 短促有冲击力',
+      desc: '三连快鼓（越来越重）加镲片，收尾一记明亮大三和弦，干脆利落、热血，像街机格斗“开始！”的鼓点。' },
+    { key: 'D', name: '电影渐强号角', tag: '塞尔达式开场 CG · 低音垫 + 渐强铜管',
+      desc: '低沉弦乐垫底，铜管四音一路渐强，顶点一记重鼓加大号，庄严“大场面”感，适合想要仪式感的展台。' },
+  ];
+
+  const wrap = document.getElementById('cards');
+  SCHEMES.forEach((s) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<h2>${s.key}. ${s.name}</h2><div class="tag">${s.tag}</div><p>${s.desc}</p>`;
+    const btn = document.createElement('button');
+    btn.className = 'play';
+    btn.textContent = `▶ 试听 ${s.key}`;
+    btn.addEventListener('click', () => { try { playHerald(s.key); } catch (e) { alert('播放失败：' + e.message); } });
+    card.appendChild(btn);
+    wrap.appendChild(card);
+  });
+</script>
+</body>
+</html>
