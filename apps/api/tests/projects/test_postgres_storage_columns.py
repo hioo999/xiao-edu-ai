@@ -91,6 +91,7 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
         "asset-1", "project-1", "org-001", "student-001", "webpage", "同一个标题", "/preview.png", "做个网页",
         "approved", True, "/cover.png", ["选定主题"], 3, 6, "organization", False, "小小歌词", 12, "正文", "project-001-v2",
         "", "", "", "teacher_upload", "太阳系小网站.html",
+        "submitted", "2026-01-02T00:00:00+00:00", "student-001", "project-001-v2", "looks good",
     )]
 
     asset = catalog.get("asset-1", "org-001")
@@ -100,15 +101,15 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
     select_statement = database.statements("select")[0][0]
     insert_statement, insert_params = database.statements("insert")[0]
 
-    assert expected == 25
+    assert expected == 30
     for field in fields(CreativeAsset):
         assert field.name in create_statement
     assert len(_select_columns(select_statement)) == expected
-    assert _select_columns(select_statement)[-5:] == ["deleted_at", "deleted_by", "deleted_reason", "origin", "origin_ref"]
-    assert _insert_columns(insert_statement)[-1] == "origin_ref"
+    assert _select_columns(select_statement)[-5:] == ["work_state", "submitted_at", "submitted_by", "reviewed_version_id", "review_note"]
+    assert _insert_columns(insert_statement)[-1] == "review_note"
     assert _insert_columns(insert_statement) == _select_columns(select_statement)
     assert insert_statement.count("%s") == len(insert_params) == expected
-    # The positional row mapping must not shift when a column is appended.
+    # The positional row mapping must not shift when columns are appended.
     assert asset.version_id == "project-001-v2"
     assert asset.content == "正文"
     assert asset.duration_seconds == 12
@@ -120,10 +121,19 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
     # its own, independently of the ``is_example`` display flag.
     assert asset.origin == "teacher_upload" and asset.origin_ref == "太阳系小网站.html"
     assert asset.is_example is False
+    # The tri-state columns (work_state / submitted_at / submitted_by /
+    # reviewed_version_id / review_note) round-trip through the positional
+    # mapping without disturbing the original 25-column layout.
+    assert asset.work_state == "submitted"
+    assert asset.submitted_at == "2026-01-02T00:00:00+00:00"
+    assert asset.submitted_by == "student-001"
+    assert asset.reviewed_version_id == "project-001-v2"
+    assert asset.review_note == "looks good"
     assert reviewed.version_id == "project-001-v2"
     assert reviewed.origin == "teacher_upload"
+    assert reviewed.work_state == "submitted"
     assert insert_params[19] == "project-001-v2"
-    assert tuple(insert_params[-5:]) == ("", "", "", "teacher_upload", "太阳系小网站.html")
+    assert tuple(insert_params[-5:]) == ("submitted", "2026-01-02T00:00:00+00:00", "student-001", "project-001-v2", "looks good")
 
 
 def test_postgres_share_links_keep_create_select_and_insert_aligned(monkeypatch) -> None:
