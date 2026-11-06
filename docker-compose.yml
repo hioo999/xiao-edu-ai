@@ -74,8 +74,6 @@ services:
       - ./apps/web/public/imported/web---5:/app/apps/web/public/imported/web---5:ro
       - ./apps/web/public/imported/web---xiao:/app/apps/web/public/imported/web---xiao:ro
       - ./apps/web/public/imported/web-ai--xiao:/app/apps/web/public/imported/web-ai--xiao:ro
-      - ./apps/web/public/imported/pbl/成品小游戏/汉字探险岛.html:/app/apps/web/public/imported/pbl/成品小游戏/汉字探险岛.html:ro
-      - ./apps/web/public/imported/pbl/成品小游戏/小蝌蚪找妈妈_池塘探险剧场.html:/app/apps/web/public/imported/pbl/成品小游戏/小蝌蚪找妈妈_池塘探险剧场.html:ro
 
   proxy:
     image: caddy:2.8-alpine
