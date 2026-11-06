@@ -1,5 +1,10 @@
 # AI 创造力学习工作台 Implementation Plan
 
+> **状态**：已废弃
+> **代际**：第 1 代
+> **最后核对**：2026-11-05
+> **说明**：配套实施计划的 104 个复选框与 17 条 DoD 从未维护，实际进度与文档勾选状态无对应关系。不作为进度依据。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or **superpowers:executing-plans** to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a commercial-ready, multi-tenant AI learning workbench for primary-school students with a 3D entrance, Vibe Coding HTML generation, multimodal agents, classroom controls, and configurable model providers.

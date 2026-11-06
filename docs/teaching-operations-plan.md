@@ -1,5 +1,10 @@
 # 教学运营闭环 V1 开发排期与进度
 
+> **状态**：生效
+> **代际**：第 4 代
+> **最后核对**：2026-11-05
+> **说明**：教学运营闭环六阶段，**当前最接近真实排期的基线**。注意：文中「成员历史 / 转班 / 主讲助教代课待实施」已滞后于代码，实际已在 `apps/api/app/classrooms/assistance.py`（classroom_memberships / teacher_assignments）与 `apps/api/app/classrooms/routes.py` 实现。
+
 ## 范围与约束
 
 - 以用户确认的六阶段排期为实施顺序，预计 30 个工作日，不代表已完成六阶段。

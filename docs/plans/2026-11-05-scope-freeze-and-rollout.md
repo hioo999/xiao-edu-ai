@@ -1,0 +1,312 @@
+# 范围冻结与后续排期（2026-11-05）
+
+> **状态**：生效
+> **最后核对**：2026-11-05
+> **说明**：本文档是 2026-11-05 范围收敛后的交付基线。已完成项不再排期；待办项按优先级给方案与工期，未经验证的条目标注「需核实」，不得当作结论直接排产。
+
+## 一、本次收敛的目标
+
+把三条真实主线打通成一个闭环，其余一律让位：
+
+1. **学生**创作能出成品（图 / 音 / 视频 / 网页 / 文字），成品可看、可分享、可展示。
+2. **教师**能管理学生、管理学生作品、看课件讲课、批量审核。
+3. **管理员**能在后台把所有功能配置起来。
+
+凡不服务于这三条的能力，能删则删；删不掉的降级隐藏，不进主导航。
+
+## 二、已执行：下线的能力
+
+| 能力 | 处置 | 说明 |
+|---|---|---|
+| 专家团 | 整体删除 | 前端 `/expert-team`、后端 `expert_teams` 与 `POST /expert-teams/run` 全部移除 |
+| Skill 管理界面 | 删除界面，保留运行时 | `/admin/skills` 移除；`tool_policy.py` 等适配层保留，供智能体内部调用 |
+| MCP 管理界面 | 删除界面，保留运行时 | `/admin/mcp` 移除；无真实 MCP 服务接入 |
+| 知识库管理界面 | 删除界面，保留运行时 | `/admin/knowledge`、`/teacher/knowledge` 移除；`knowledge/catalog.py` 保留，文案生成仍用 |
+| 家长端 | 整体删除 | 前端 `/parent`、`/admin/parents`、`/teacher/parents`；后端 `parents` 模块；角色模型去掉 `parent` |
+| 3D 首页组件 | 删除 | `creative-book-3d.tsx` 及沙箱预览策略一并清理 |
+
+角色模型收敛为四种：`platform_admin` / `organization_admin` / `teacher` / `student`。
+后台导航从 8 项扩到 19 项（每项配置能力都可进入），再随上述下架收敛到 16 项。
+
+## 三、已保留并确认可用
+
+| 能力 | 证据 |
+|---|---|
+| **小游戏**（6 款） | `apps/web/app/play/page.tsx` + `apps/web/src/games.ts`；`/games/*` 静态资源在位 |
+| **示例作品展示** | 本地库 `creative_assets` 有 34 件 `is_example=1` 且 `approved`，`/showcase` 正常读取 |
+| **灵感库** | 新增 16 条平台级种子（`apps/api/app/inspiration/seeds.py`），幂等写入，本地库已生效 |
+| **积分与计费** | `apps/api/app/usage/credits.py`（预付费 credits + 媒体费率）、`charging.py` |
+
+## 四、本次修复的两个「页面是空的」根因
+
+| 现象 | 根因 | 修复 |
+|---|---|---|
+| 学习报告页全空 | `recordLearningEvent()` 已实现但**零调用点**，`learning_events` 表恒为 0 行 | 在 `apps/web/app/courses/page.tsx` 的 `markCourseComplete` 与 `sendHomework` 中接入 `lesson.completed` / `homework.submitted` |
+| 灵感货架为空 | `inspiration_cases` 表 0 行，无任何种子 | 新增 `inspiration/seeds.py`，16 条平台级（`PLATFORM_SCOPE="*"`）种子，按批次标记幂等写入 |
+
+> `learning_events` 目前仍为 0 行，属正常——需要真实走完一节课才会产生数据。验收时用真实账号走一遍即可。
+
+## 五、经复核后**判定不需要改**的两项
+
+这两条原计划列为待办，核对代码后确认不成立，从排期中移除。
+
+### 1. 转班授权快照（原 P0-1，撤销）
+
+原担心：学生转班后，旧班作品仍被旧教师管理、新教师看不到。
+复核结论：**授权口径本身是自洽的**。`apps/api/app/classrooms/routes.py:260` 的入班接口在写成员记录的同时调用 `auth_service.set_class()`，因此 `user.class_id` 与 `classroom_memberships` 中的活动记录始终一致，不存在两个真相源。
+
+转班后的行为是：学生作品自动归入新班级、新教师可见可管，旧教师失去权限。这是**教学连续性的正确取舍**（接班老师需要接手学生的全部作品档案），不是缺陷。若将来要按「学期档案」严格隔离，再引入 `class_id` 快照列，届时属需求变更而非补漏。
+
+### 2. 首页展示墙排序（原 P1，撤销）
+
+首页固定取 8 条、固定 `popular`；`showcaseSort` 只作用于 `/showcase`。这是「首页精选」与「作品广场」的产品区分，保留原样。
+
+## 六、待办与排期
+
+工期按「一人 + AI 工具」口径估算。每项都必须带验收标准，验收说不清的不排。
+
+> **2026-11-05 晚修订**：核对代码底账后修正了工期估算。原估算偏高的原因是把「接口没实现」和「接口有了但界面没接」混为一谈。
+
+### 已发现的一类共性问题：后端接口写好了，前端根本没入口
+
+| 接口 | 状态 | 处置 |
+|---|---|---|
+| `GET /courses/{id}/export.html` | 零调用方，从界面到不了 | 已在 P1-1 修复 |
+| `POST /usage/students/{id}/credits`（积分发放） | `/admin/quotas` 仅 43 行，无任何积分代码；`api-client.ts` 无对应函数 | 并入 P1-3 |
+| `GET /usage/credits/mine`（学生查余额） | 疑似同样未接，待确认 | 并入 P1-3 |
+
+后续每接一个新功能，都要先确认「有没有界面能进去」，否则等于没做。
+
+### P1（建议紧接着做）
+
+| 编号 | 事项 | 方案要点 | 工期 | 验收标准 |
+|---|---|---|---|---|
+| P1-1 ✅ | 课程导出 ZIP / 打印版 HTML | **已完成**。重写 `courses/exporter.py`：带内联样式的自包含 HTML、按课时分组列出课件资源、教师版/学生版两种受众；新增 `GET /courses/{id}/export.zip` 把资源一起打包（同名文件大小写不敏感去重，命名一次算好，保证 HTML 链接与 ZIP 条目必然一致）。**PDF 改走浏览器原生打印**，不引入 WeasyPrint / Chromium 这类上百 MB 依赖 | ~~2–3 人日~~ 实际 1 人日 | 已达成：Playwright 实测离线打开零外链请求、中文无豆腐块、`page.pdf()` 生成 231 KB 中文 PDF |
+| P1-2 ✅ | 教学运营阶段 3：课程与课堂闭环 | **已完成**。①**发布版本冻结**：新增 `course_versions` 表，发布时按内容 sha256 冻结快照，班级绑定到具体版本；`list_for_class` 改为返回快照，学生读的一律是冻结版本，教师继续编辑不影响已开课班级；同内容重复发布复用同一版本号。②结课归档：`courses.archived`，归档后保存/发布/恢复版本全部 422、学生提交作业 409，教师仍可读历史进度与作业。③作业可关联自己的作品（三重校验，挂别人作品 403）。④教师端补「退回重做」按钮。课次与提交/退回状态机沿用既有实现 | ~~5 人日~~ 实际 3 人日 | 已达成：12 条用例覆盖版本冻结、幂等、回退、归档三拒、越权挂作品、存量数据回退 |
+| P1-3 | 教学运营阶段 4：积分与预算闭环 | **已有的比预期多**：多层预算（平台/机构/班级/学生四级就近生效）、预留-结算-释放三段式、`reservation_id` 幂等且校验参数一致、超预算前置拒绝 `QuotaExceeded`、发放接口与两条审计。**真正缺**：逐笔流水明细（`usage_committed` 只有累计和，看不出哪次生成扣了多少）、退款（`release` 只能释放未结算预留）、前端发放与余额界面 | ~~6 人日~~ **2.5–3 人日** | 每笔扣费有唯一流水号且不可改；重复请求不重复扣；退款后余额与流水一致；后台能发放积分、学生能看到余额与明细 |
+
+### P2（后续）
+
+| 编号 | 事项 | 方案要点 | 工期 | 验收标准 |
+|---|---|---|---|---|
+| P2-1 | 教学运营阶段 5：作品运营闭环 | **7 条中已完成 5 条**：两个顺手挖出来的缺陷（分享越权、下载串版本）、分享撤销入口、回收站、外部作品分类。**剩三态分离与版本审核**，单独立项 | ~~5 人日~~ 已交付约 8.6 人日，余下 **9–14 人日**（见下方 P2-1 分解） | 学生删除的作品进回收站可恢复；撤销分享后原链接立即 403；教师上传不再被标成「同学作品」 |
+| P2-2 | 教学运营阶段 6：运营与综合验收 | **六段全部收口，P2-2 完成**。①成本归因报表：北京日界、PG 侧两个 500/静默 0、`entry_filters` 的 `until`/`before` 互斥、`basis` 最弱依据与口径说明均已落地；②备份恢复：前缀匹配、7 个存储根、`.env` 密钥与 `.alt.*` 归档、密钥环、manifest 校验、`rekey_providers.py` 全部落地；首轮演练暴露 3 个完整性缺口，已加固为 `platform-backup/3`（`members`+`files` 逐成员校验、旧包默认拒绝须 `--allow-unverified`），独立 QA 从零回归 20/20 负向 + 38 单测 + 反向验证全过；**随后在真实 109 MB 库只读副本上完整预演**（7/7 根、1.2 GiB，备份 36.17 s / 恢复 18.76 s，528 条逻辑断言 0 失败，起真实 uvicorn + 16 条真实 HTTP 断言 0 失败）；③附件路径可移植；④`asset_routes.py` 404 + `inline` RFC 5987；⑤预留启动清扫（按下方四条决策）；⑥worker 单点兜底、`/usage/report` 参数契约统一；⑦**全角色 E2E 一条链**（`tests/e2e/test_full_classroom_loop.py`，单函数单库六段：管理员配置 → 教师备课讲课 → 学生出成品 → 下载展示 → 教师管作品 → 管理员看用量，真实 `ModelGateway` + MockTransport 让计费走业务代码，两次反向验证均红）。全量：**654 passed / 4 skipped / 0 failed**，前端 **90/90**，tsc **0 错误**，`-uall` 内容哈希跑前跑后同为 `2563303aa119a050`。**边界**：真实 `var/` 本身从未被写入（演练全在副本）、真实供应商/PG/真实账号、`rekey --apply`、`--keep` 剪枝触发、并发快照、展示媒体 inline 仍未验；示例/小游戏静态素材仍待人工核实。逐条证据见 `docs/audits/2026-11-06-p2-2-findings.md` 第四～六节 | 4 人日，实投约 2.5 人日 | ✅ 备份文件能在空库上完整恢复（合成数据 + 真实库副本）；✅ 全角色 E2E 一次跑通；✅ 成本可按机构/班级/学生归因 |
+| P2-3 ✅ | 死代码清理 | **已完成**。`packages/contracts`（7 个 TS 文件、无 `package.json`、pnpm 不认它是 workspace 包、业务引用为 0）已删除；`docs/operations/agentscope-runtime.md` 加状态头标注「实验性可选适配器，生产环境未单独验收前勿启用」 | ~~0.5 人日~~ 实际 0.2 人日 | 已达成：残留引用 grep 为空 |
+| P2-4 ✅ | 文档治理 | **已完成**。9 份需求文档加统一状态头（已被取代 / 已废弃 / 生效 / 待评审 + 代际 + 最后核对），`docs/index.md` 重写为真实索引 | ~~0.5 人日~~ 实际 0.2 人日 | 已达成：`architecture.md` 死链与脚手架残留清零 |
+
+### P2-1 分解（2026-11-05 调研后的真实底账）
+
+五个子项成熟度差异极大，且里面藏着两个现成缺陷。
+
+| 子项 | 现状 | 工作量 | 风险 |
+|---|---|---|---|
+| **分享链路越权**（缺陷）✅ | **已修**。`sharing/routes.py` 增加 `share_is_publishable()`（必须 `approved` 且 `visibility=="organization"`），创建分享返回 422，公开页与媒体端点二次校验也改用它，一律 404 不泄露状态。注意：有一条既有集成测试原本就拿 `private` 作品去分享并期望成功，**等于把缺陷当契约**，已订正 | ~~0.5 人日~~ 0.7 人日 | 已解决 |
+| **下载串版本**（缺陷）✅ | **已修**。`CreativeAsset` 新增 `version_id`，生成网页作品时记下版本；下载兜底改为按 `version_id` 精确匹配，匹配不到返回 404「作品文件缺失且版本已不存在」，不再拿别的版本冒充。存量 `version_id` 为空时仍按标题兜底 | ~~0.5 人日~~ 0.7 人日 | 已解决 |
+| 分享撤销 | ✅ **已补齐**。后端原本就完整（创建/撤销/公开读取/media 代理，撤销实时生效且响应 `no-store`，有效期 1–720h）。本次新增 `GET /works/{id}/shares` 列表端点、前端 `/works/[id]` 的「已分享链接」区块（撤销按钮 + `window.confirm`）、创建与撤销各一条审计（`work.share_created` / `work.share_revoked`） | ~~1.5–2.5 人日~~ 1.5 人日 | 已完成 |
+| 回收站 | ✅ **已完成**。`CreativeAsset` 加 `deleted_at/deleted_by/deleted_reason`，软删除后 `get()` 一处拦截即让下游全部自动 404；新增 `GET /works/trash`、`POST /works/{id}/restore`、`DELETE /works/{id}/purge`。软删只打时间戳、保留文件与互动数据，并**自动撤销该作品的所有分享链接**；`purge`（仅平台管理员）才做真正级联，补齐了原本缺失的 `showcase_media` / `deployments` / `interactions` / `share_links` 四处删除方法。备份脚本从 2 个目录补到 6 个 | ~~3–4 人日~~ 3 人日 | 已完成 |
+| 外部作品分类 | ✅ **已完成**。`CreativeAsset` 加 `origin`（`student` / `teacher_upload` / `platform`）与 `origin_ref`（教师上传记原始文件名），SQLite 与 Postgres 双份建表 + `add column` 迁移 + 前缀启发式回填（幂等，带 `origin='student'` 条件）。`/works/showcase`、`/works/review` 加 `origin` 过滤；`/admin/assets` 加「来源」列与来源筛选。顺带修掉两个缺陷：教师上传原先全塞进同一个 `upload-{owner}` 项目（改为 `upload-{uuid}`），展示墙原先一律标「同学作品」（改为来源标签优先）。六个写入点显式标 origin 并写成源码守卫测试 | ~~2–3 人日~~ 2.5 人日 | 已完成（11 条用例 + 列对齐守卫 25 列） |
+| 三态分离 | **部分**。有 `review_state`(3 值) + `visibility`(2 值) + `featured` + `is_example` 四字段各管一段，**没有草稿/已提交维度**；作品生成即进审核队列，老师看到的是学生还在改的东西 | 4–6 人日 | 三个可写审核入口语义不一致（上传时自动上架 / 单条 review / 批量 review），不先统一就会改出绕过路径 |
+| 版本审核 | **完全没有**。`HtmlVersion` 无审核字段，`CreativeAsset` 原本连 `version_id` 都没有（本次修下载缺陷时补上）；审核挂在 asset 快照上，出新版本旧版不下架，审核队列会堆同一作品的多个副本 | 5–8 人日 | 存量 asset 无版本可对；`html_service._persist` 是全删全插，版本主键不稳 |
+
+**执行顺序**：先修两个缺陷（安全与审核失效，半天见效），再补分享撤销入口（后端已好只差界面），然后回收站，最后三态分离与版本审核。
+
+**前五项已交付（2026-11-06）**，剩下只有三态分离与版本审核。
+
+三态分离与版本审核**不跟前五项混在一批做**。它们要改动 10+ 个读取点和 3 个语义不一致的写入入口，仓促改会把一个正在正常工作的产品改坏。这两项单独出设计、单独验收。
+
+### 外部作品分类的两个口径（已定，别再来回改）
+
+**1. `?origin=` 传未知值 = 不过滤，不报 422。**
+
+理由：这是只读筛选，非法值返回空列表会让老师以为作品丢了；前端也不会发任意值（下拉只有三项）。`origin=`（空串）、`origin=all` 同样等价于不传。要收紧成 422 随时可改，但当前不收紧。
+
+**2. 被精选的教师上传作品仍会出现在展示墙「老师精选」区块，卡片标签写「教师上传」。**
+
+语义上是对的：老师确实精选了它，但它不是同学做的。区块归属看 `featured`（排序/分区概念），卡片标签看 `origin`（来源概念），两个维度没合并。若要「教师上传一律不进精选区块」，属于三态/来源彻底分离那一批，不在本次范围。
+
+### 明确不做
+
+- 不重建 PostgreSQL / Redis / 腾讯云 COS：SQLite 单机 + 本地文件已满足当前规模（本地库 114 MB，真实数据在跑）。
+- 不重新设计学生端视觉。
+- 不恢复专家团、Skill / MCP / 知识库管理界面、家长端。
+- 不做实时协作、多端同步、离线优先。
+
+### 已知缺口（不是遗漏，是取舍，要记住）
+
+**1. 作业关联作品只记 `assetId`，不记作品版本。**
+
+`CreativeAsset` 本身没有版本概念：网页作品的历史在 `HtmlGeneration.currentVersion` 与部署记录里，媒体作品就是一份文件，不存在「asset 的某个版本」这个可引用实体。
+
+后果：学生提交作业后又修改了同一件作品，老师点进去看到的是**当前**状态，而不是提交那一刻的样子。在教学场景里这意味着可能按错误的成品打分。
+
+最小补齐方案（不做大改）：给 `homework_submissions` 再加一列 `asset_version`——网页作品存 `HtmlGeneration.currentVersion` 的版本标识，媒体作品存空串并在批改界面标注「该作品提交后已更新」。不引入新表，不新建 `asset_versions` 体系。
+
+**2. 课程归档后学生侧进度上报返回 404 而不是 409。**
+
+归档会删除班级绑定（严格落实「从所有班级下架」），所以 `PUT /learning/progress/{course_id}` 查到的是「课程不存在」而非「课程已结课」。学生提交作业的 409 走的是另一条判定（先查 live course 的 `archived`），行为正确。这个不一致只在学生停留在已打开页面时才会遇到，暂不单独造文案。
+
+**3. Postgres 路径无自动化覆盖。**
+
+`PostgresCourseCatalog` / `PostgresLearningStore` / `PostgresCreativeAssetCatalog` / `PostgresUsageLedger` 的代码与 SQLite 版本保持同步，但测试在无 `POSTGRES_INTEGRATION_URL` 时全部 skip。**若将来真要切 Postgres，必须先补这套集成测试**，不能假设「代码写了就是对的」。
+
+**4. 启动时给学生兜底默认额度，不写账本。**
+
+`main.py:124-129` 对「尚未配置额度」的学生写 100 积分额度（`set_limit`，覆盖式、不写流水）。实证：一次空库恢复启动后 `usage_limits` 从 3 行变 63 行，`usage_entries` 仍是 0 行。后果是「发放了 100 积分」这件事在账本里查无此事，`ledger_invariant()` 的期初缺口因此长期非 0。
+
+两种补法，选一种：① 启动兜底改走 `record_initial_grant()`（会写 `grant` 分录），② 保留现状，靠 `POST /usage/entries/opening-balance` 人工补期初。**注意 `record_initial_grant()` 现有的去重条件是「该作用域只要有任何分录就跳过」，学生只要有过一次扣费就再也不会补上，这个条件本身也要改成「已有 grant 分录才跳过」。** 改之前必须先想清楚存量学生怎么处理。
+
+**改这一段之前必须知道的两件事**（否则会连锁炸）：
+
+- 这段代码包在 `if usage_ledger is None:` 里，而 `tests/conftest.py:11-21` 的夹具和各测试都是显式传 `usage_ledger=`，所以**测试永远跑不到它**。要验证改动，必须在用例里显式 `create_app(usage_ledger=None)` 并预置学生。
+- **绝对不要为了让测试覆盖它而把 `if usage_ledger is None` 去掉**：那会让所有测试在 `tmp_path` 里凭空多出一批 100 积分额度，把现有 500+ 用例里所有 `usage_limits` 断言一次性打翻。
+
+**验收口径**：「启动时 `usage_limits` 3→63」这条**只在「不注入 `usage_ledger`」的启动下判定**。用注入账本的方式起服务时播种不会发生、行数不增长，那是正确行为，不是「已修复」。两种启动方式会得出相反结论，验收记录里必须写明用的是哪一种，否则两个人会各报一个数。
+
+**5. 备份恢复链路的缺陷（2026-11-06 实证，修复中）。**
+
+详见下面「部署链路」一节。
+
+### 部署链路（2026-11-06 实证挖出，不是推演）
+
+一次真实演练：备份 32 秒 → 1.21 GiB → 六个目录全在 → `integrity_check` ok → 表行数与线上一致。**备份本身是好的，恢复链路是断的。**
+
+| 缺陷 | 实证结果 | 修法 |
+|---|---|---|
+| **恢复脚本从来跑不通** | `restore_platform.py:10` 白名单带尾斜杠，tar 目录成员无尾斜杠 → 判定恒为假 → `ValueError: backup contains an unexpected file`，一个字节都没恢复。新旧格式包都失败。既有测试只测「仅 platform.db」的包，正好绕开目录条目 | 按顶层目录段判成员；显式拒绝 symlink/hardlink/设备文件；加 manifest + sha256 校验；目标非空默认拒绝（要 `--force`） |
+| **两把密钥，备份只保一把** | 备份里那把解 deepseek，`.env` 里那把解 doubao，`.env` 不在备份也不在 git。对照实验：只给文件钥匙 → 只加载 deepseek；只给 env 钥匙 → 只加载 doubao。**线上同一时刻只有一半供应商可用**，Docker 走 `env_file: .env`，文本生成很可能全局不可用 | `SecretVault` 改多钥匙（都能解、只用第一把加密）；钥匙候选按 env → env 文件 → `*.provider-key` 去重排序；解密失败改成 error 级日志并把 provider_id 写进消息正文 |
+| **找不到钥匙就新建一把** | `main.py:98-104` 钥匙文件缺失时 `generate_key()` 并写盘，把「缺钥匙」升级成「磁盘上多了一把错的钥匙」，正确的再也回不来 | 库中已有供应商加密 Key 时**绝不写盘**，用进程内临时钥匙启动并打 error，宁可本次不可用 |
+| **恢复出来的钥匙文件名不对** | 落成 `provider-encryption.key`，应用读的是 `{PLATFORM_DB_PATH}.provider-key` | 恢复时改名落盘 |
+| **作品附件存绝对路径** | 169 条里 31 条是绝对路径，`read()` 完全不用配置的 root。实证：恢复副本挪走、删掉文件、从 `/tmp` 启动，下载仍 200 / 67141 字节 | 只存文件名，读取走 root 解析 + 越界防护，存量做幂等迁移 |
+| **Docker 下 1.2 GB 作品等于没备份** | `docker-compose.yml:8-11`/`:31-34` 只注入 3 个存储路径，其余 5 个落到容器层 `/app/var/...`，备份容器挂 `/data:ro` 看不到 | api 与 worker 各补 5 个 `*_STORAGE_PATH`；备份目录清单补 `learning` |
+| **中文文件名下载 500** | `asset_routes.py:367` 把中文塞进 `Content-Disposition`，Starlette 用 latin-1 编码抛 `UnicodeEncodeError` | 改 RFC 5987（ASCII 兜底名 + `filename*=UTF-8''`） |
+
+**未修、但要知道的**：`model_calls` 表只记 org + provider + capability + outcome，**没有 userId、没有 token 数、没有和 charge 关联的 ID**。所以「哪笔扣费对应哪个模型」目前无法回溯，要等账本加 `provider_id/model_id/input_tokens/output_tokens` 那一步。
+
+### 未释放预留永久占额度（2026-11-06 实证，待修）
+
+**这是「学生积分凭空少了」的根因，比账本缺分录严重得多。**
+
+`usage_reservations` 表只有 `reservation_id / scope / scope_id / metric / amount` 五列（`usage/service.py:115`，Postgres `:636` 同构）：
+
+- **没有 `created_at`** → 无法判断任何一条预留是新的还是三个月前的，**要做过期清理必须先加列**。
+- **`reserve()` 不写流水，`release()` 也不写**（只 `delete`）。所以预留泄漏了连审计都查不到：学生账上少了积分，流水里干干净净。
+- **唯一的兜底在 `media/worker.py:41-46` 的 `recover_stale_running()`**，三个盲区：
+  1. 只捞 `RUNNING`，不捞 `QUEUED`。worker 没起/崩了/没部署时，任务永远 QUEUED，`-credits` 预留永久挂着。
+  2. worker 整个不在时，这个函数一次都不执行 —— 恰恰是最容易漏的场景。
+  3. 文本与 agent 路径零兜底（`models/routes.py:102-129`、`agents/routes.py:171-194` 只有同步 try/except 里的 `release`），进程被 SIGKILL 或部署重启就永久泄漏。
+
+**实证最小复现**（扫 260 个 pytest 临时库）：一条学生额度 100，被 `job-112798cfb8be-credits`(30) 与 `job-9eb22c0e5a42-credits`(60) 两条泄漏锁掉 90，**只剩 10 可用**，而账本里一条流水都没有。泄漏集中在「造了 job 但没有 worker 消费」的用例，正好命中盲区 1。
+**注意口径**：这条观察来自**测试临时库**，不是生产库。2026-11-06 只读核查 `var/platform.db`：`usage_reservations` **0 行**，`usage_entries` **0 行**，`usage_committed` **0 行**，而 `media_jobs` 有 6 条 `succeeded`、`creative_assets` 50 件——**账本与业务表对不上，且 `media_jobs` 没有 `created_at` 可以判断先后，无法归因**。所以准确定性是：**机制缺陷已可复现，但在本库尚未咬到人**；不能对外说「学生正在丢积分」。
+
+**reservation_id 前缀可直接反推调用路径**：`text-<32hex>` 文本生成（`models/routes.py:91`）、`agent-<32hex>` Agent 对话（`agents/routes.py:160`）、`job-<12hex>` 媒体任务本体（`media/jobs.py:116`）、`job-<12hex>-credits` 媒体积分预留（`usage/credits.py:71`）。
+
+**修法（已定，待 `usage/service.py` 空出来）**：
+
+1. 加 `created_at`，照 `media/jobs.py:76-96` 的 `pragma table_info` + `ALTER TABLE` 写法，SQLite 与 Postgres 双份。`create table if not exists` 不会给老库补列，必须显式 alter。
+2. `release()` 落一条 `kind="release"` 流水，**`amount` 必须为 0**（账本不变式按金额算，给金额会把 `ledger_invariant()` 打歪），`reference=reservation_id`，`note` 写原因。作用是留痕不是记账。
+3. **清扫判据不用 TTL，用「job 状态 + worker 心跳」。** 原先想过「TTL 2 小时 + 每次 reserve 之前清扫」，**这个方案是错的**：`reserve()` 是**别的请求**调用的，第 6 个任务入队时会顺手清掉前面还在正常排队的任务。而且预留存活时长 = 排队等待 + 所有重试总时长，排队无上限（并发 1 时第 N 位要等 (N−1)×15 min），单任务最坏执行 3×900 + 2×300 ≈ 55 min，6 个视频排一起合法存活就超过 2 小时。**队列越忙越容易误杀，是设计层面的错，不是参数调不好。**
+
+   正确判据：
+
+   | job 状态 | worker 心跳 | 处置 |
+   |---|---|---|
+   | job 行不存在 | — | 孤儿预留，清 |
+   | **FAILED** 但预留还在 | — | **释放**（学生没拿到东西，退钱正确） |
+   | **SUCCEEDED** 但预留还在 | — | **补跑 finalize 扣费，不要 release**（东西已交付，钱要收） |
+   | QUEUED / RUNNING | 新鲜（< 90s，用现成 `worker_status()`） | **绝不碰** |
+   | QUEUED / RUNNING | 停了 > 5–10 min | 先标 job FAILED，再释放积分 |
+
+   **FAILED 与 SUCCEEDED 必须分开判，合并处理会白送一次生成。** 原因在写库顺序（`media/worker.py:127-130`）：先 `succeed(job_id, asset_id=...)` 把任务置 SUCCEEDED，再**另起事务** `finalize(job_id)` 扣费。两次独立写入。进程若在中间被杀，状态是「任务 SUCCEEDED、产物已落库、积分没扣、预留还挂着」——此时按「终态残留 → 释放」去清，学生拿到作品还全额退积分。
+
+   而 `finalize_amount` 在**一个事务**里完成「加 committed + 删预留 + 写 charge 流水」（`service.py:333-344`），要么全成要么全不成，不存在扣一半。所以 SUCCEEDED 残留只可能是扣费完全没跑，**补跑 finalize 就是正确结果**。
+
+   三种残留各有归宿：孤儿清、FAILED 退、SUCCEEDED 补扣。
+
+   **多 worker 时「心跳停了」要判所有 worker 心跳都停**，不是任一 worker。现在只有 `worker_id="default"` 一行，暂时无影响，但实现时别按单行写死。
+
+   `text-*` / `agent-*` 生命周期绑在 HTTP 请求上，用 TTL 15–30 min 安全。
+
+4. **顺序必须是「先让 job 进终态，成功后再释放积分」。** 反过来会出现「积分退了、任务还挂着，worker 后脚跑完等于白送一次生成」。**宁可漏（下次清扫幂等再清一次），不可白送。**
+
+5. **用钩子，不要按 `-credits` 后缀特判。** `-credits` 是 media 侧的 id 命名约定，渗进账本层以后一改格式就静默失效，而且 `text-*`/`agent-*` 没有 job 要终结，后缀特判会让 usage 里长出一段「只有某类 id 才做额外动作」的分支。做法：usage 扫出过期 id 后调注册的回调 `on_expire(ids)`，media 启动时注册 `mark_jobs_failed(ids)`。
+
+6. **热路径成本**：`reserve()` 在每次生成请求上，全表扫预留会变成新的并发瓶颈。`reserve()` 之前只做按 scope 过滤的轻量查（`where scope=? and scope_id=?`），全量清扫只在启动时跑。
+
+**2026-11-06 只读审计补充（`reservation-audit` 与 `verify-pass` 两份独立核对，结论一致）**
+
+根因定性：不是某个 `except` 漏了，而是**「落终态」与「释放/结算」是两次独立事务，且事后没有任何进程回头收敛**。已确认的四条永久泄漏路径：
+
+| 编号 | 路径 | 证据 |
+|---|---|---|
+| P0-1 | 失败路径四步独立（落 FAILED → 写死信 → release 配额 → release 积分），中间失败即残留；`release` 在 `:152` 抛错而 `:153` 未执行，会精确产生「`job-*` 没了、只剩 `job-*-credits`」 | `media/worker.py:137/139/149-153` |
+| P0-2 | 成功路径不原子：`succeed()` 先落库，两笔 `finalize` 各自独立事务；`_fail` 撞到 SUCCEEDED 直接 `return`，永不收敛 | `media/worker.py:128/130/131/140-141` |
+| P0-3 | API 侧同类，且 `call_log.record` 夹在落终态与释放之间；`except` 只映射 404/409，不做补偿 | `media/routes.py:320-325`、`:329-334`、`:337-340` |
+| P0-4 | 无 `created_at`、无 `list_reservations`、无按状态清理、`usage/routes.py` 不暴露预留；`recover_stale_running` 只捞 RUNNING（`jobs.py:181`/`:344`），QUEUED 卡死无解；`media_jobs` 也没有 `created_at`，连「排了多久」都查不出 | `usage/service.py:169`、`:659`、`media/jobs.py:65-72` |
+| P0-5 | worker 单点：`process_once` 只捕 4 类异常，`main()` 的 `while True` 无 try，一个异常即永久停机，此后所有 QUEUED 预留只进不出 | `media/worker.py:66`、`:183-185` |
+| P1-3 | 死信重排在释放之后才产生，重排不重新预扣 → 生成成功时 `finalize` 一个不存在的 id 静默通过 = **白送一次生成** | `media/routes.py:189-199`、`jobs.py:212-218`、`usage/service.py:390-392` |
+
+另外两条属于「经不起改动」而非当前泄漏：`except QuotaExceeded` 只释放配额不释放 `-credits`（`media/routes.py:129/230/280`，当前 `queue.enqueue` 不会抛该异常）；`release`/`finalize` 只按 id 不校验 scope（`service.py:430`、`:795-804`，靠 uuid 唯一性保平安）。
+
+**决策（2026-11-06，海鸥拍板）**：
+1. **先跑端到端验证积分链路是否真的在扣，再动加固。** 理由：真实库账本全空，无法判断是「链路没跑过」还是「库被恢复过」；在链路未验证前先造清扫器，可能是在修一个还没开始运转的系统。
+2. **SUCCEEDED 残留一律补扣，不释放。** 学生已拿到作品，钱要收；`finalize_amount` 本身是单事务，补跑即正确结果。
+
+**端到端验证结果（2026-11-06，`credit-e2e`）**：链路是通的——`POST /projects/{id}/html/generate` → 余额 100→99 → 账本多一条 `-1` charge（带 reservation_id）→ `usage_committed` 0→1 → 不变式 `committed == entries_net` 成立；老师端 `GET /organizations/{org}/students` 能看到学生的 `creditBalance`，管理员 `GET /usage/report` 能看到归因（`basis: current_class`）。失败路径不漏：人为把预留窗口拉到 20s，窗口内 `reserved=9`、库里有行，请求失败后归零、表空。**崩溃必漏**：请求飞行中 `kill -9` → 残留行跨重启存活（`_load_storage` 读回）→ 余额 100→89 永久。**成功路径用本地假供应商验证，真实厂商仍未验证。**
+
+**加固决策（2026-11-06，海鸥拍板）**：
+3. **在 API 进程启动时清理一次**（不做定时扫描）。判据：预留背后没有任务的（`text-*`/`agent-*`/`generation-*`）→ 直接释放，因为进程重启过、那个请求必定不存在了；背后有任务的 → 只看任务状态。
+4. **媒体任务卡在 QUEUED/RUNNING 时绝不碰，不设时长上限。** 这是明知取舍：worker 彻底不跑时这些预留永远清不掉，换取「不误杀正常排队任务」（早先「TTL 2 小时」的方案就是错在会误杀，见上方第 3 条）。
+
+### 积分账本口径约定（写死，别改）
+
+**1. 成本核算看流水，不看 `used`。**
+
+`usage_committed` 是「当前剩余额度用来扣减的那个数」，退款会让它回升。所以它**不能**当「本月已消耗」用。要核成本或对账，一律看 `usage_entries` 里 `kind="charge"` 的合计。运营报表如果拿 `used` 当消耗口径，退款就会污染报表。
+
+**2. 退款是补偿入口，不是发放入口。**
+
+给学生的积分一律走 `grant`（后台「积分发放」），退款只用于「扣错了」或「任务失败该退」的场景。退款必须写清原因（`reason` 必填），并留 `actor_id` + `reference` 指向原扣费，可追溯。
+
+技术上退款受 `已退金额 + 本次 ≤ 原扣费金额` 约束，且不退 `granted` 总量，所以不会凭空超发。但它会把已消耗的额度放回学生钱包，效果上接近一次发放——所以只能用于真实需要退的场景，不能当成第二条发放通道。没有加审批流，靠审计追责。
+
+**3. 账本完整性靠「期初结转」显式补齐。**
+
+`usage_entries` 只记录上线之后发生的动作。上线前已有的 `usage_committed` 没有对应流水，所以 `committed ≠ 流水净额` 在存量环境是正常的，差额叫「期初结转缺口」。
+
+不要试图自动 backfill（改生产账目风险太大）。用 `POST /usage/entries/opening-balance`（仅平台管理员）把当前缺口写成一条 `kind="opening"` 期初流水，人工触发、可审计。写完 `committed == 流水净额`。
+
+**4. 两本账口径不同，绝不能相加。**
+
+`metric="credits"`（积分钱包）**永远**落 `scope="student"`：`student_credit_context` 只对 `role=="student"` 起效（`usage/credits.py:57`），`StudentCreditMeter` 里 `("student", self.student_id)` 是硬编码的（`credits.py:35`、`:71`）。所以「查某个学生花了多少积分」只看 `scope="student"` 是完整的。
+
+`metric ∈ {text,image,video,music,storage}`（能力配额，每次调用固定记 1）走另一条路：`reserve_with_fallback` 按 `student → class → organization` 取第一个已配置的作用域（`usage/charging.py:14-18`），所以它**可能落在班级或机构上、不带学生 ID**。它的 `amount` 是「调用次数」，不是钱。
+
+两者混在一起加会把成本算成两倍。**成本报表一律只取 `metric="credits"`。** 这条是 2026-11-06 核对代码后订正的——此前本文档把「文字扣费会落到班/机构」写成了积分的性质，那是能力配额的行为，不是积分的。
+
+## 七、验收口径
+
+自动化验证三件套必须同时绿：
+
+```sh
+/opt/anaconda3/bin/pytest -q --basetemp=/tmp/pytest-bt
+pnpm --dir apps/web test
+pnpm --dir apps/web exec tsc --noEmit
+```
+
+> `--basetemp` **必须落在 `/tmp`**。写进 `$PWD/var/` 时 pytest 清理会触发批量删除保护 `SAFE_DELETE_BULK_CONFIRM_REQUIRED`（临时目录超过 50 个删除项），制造一批假的 failed/error，曾据此得出过一个作废的 607/12 结论。
+
+2026-11-05 基线：**456 passed / 4 skipped / 0 failed**，前端单测 **71/71**，tsc **exit 0**（含 P1-1 的 16+3 条与 P1-2 的 12+6 条）。
+
+P2-1 五项完成后（2026-11-06 01:00 复核）：**524 passed / 4 skipped / 0 failed**，前端单测 **82/82**，tsc **exit 0**。增量 +68 后端用例、+11 前端用例。
+
+P2-2 收尾（2026-11-06 上午复核）：**633 passed / 4 skipped / 0 failed**，前端单测 **90/90**，tsc **exit 0**。命令为 `/opt/anaconda3/bin/pytest -q apps/api/tests tests --basetemp=/tmp/verify-final-log`。相对 P2-1 基线增量 +109 后端用例、+8 前端用例。跑前、跑后做过内容 sha256 比对（`2b0c7fcc1f1b1218`）。**但这枚哈希方法有漏洞，见下方勘误**：它漏掉了折叠显示的未跟踪目录里的新建文件，只能证明「已跟踪文件没被改动」，不能证明整棵树静止。
+
+> **哈希方法勘误（2026-11-06 收尾复核）**：`git status --porcelain` 对未跟踪目录是折叠显示的（`?? docs/audits/`），`awk '{print $2}'` 拿到目录名后被 `[ -f ]` 跳过，所有新建在未跟踪目录里的文件都不进哈希。实证：连改三处文档后旧方法哈希纹丝不动，换 `git status --porcelain -uall | cut -c4-` 后哈希立刻变化。**此后判定树静止一律用 `-uall` 展开版本**；上面 `2b0c7fcc…` 以及更早记录的 `793b5934…` 都按「覆盖范围不全」理解，详见 `docs/audits/2026-11-06-p2-2-findings.md` 的 ERR-16。
+
+P2-2 最终（2026-11-06 上午，含两项小修 + 备份加固）：**653 passed / 4 skipped / 0 failed**，前端单测 **90/90**，tsc **exit 0**，命令 `/opt/anaconda3/bin/pytest -q apps/api/tests tests --basetemp=/tmp/verify-final-3`。+13 为新增的 13 条备份用例。用修正后的 `git status --porcelain -uall | cut -c4-` 内容哈希钉住，跑前跑后同为 `41ed3e74ada57481`。备份加固另有一轮独立 QA 回归（合成数据 /tmp、不复用实现方脚本）：20/20 负向、38/38 单测、反向验证 PASS，详见 `docs/audits/2026-11-06-p2-2-findings.md` 第五节。
+
+P2-2 验收闭环（2026-11-06 中午，真实库副本生产预演 + 全角色 E2E）：**654 passed / 4 skipped / 0 failed**（相对 653 的 +1 就是 `tests/e2e/test_full_classroom_loop.py`），前端 **90/90**，tsc **exit 0**，命令 `/opt/anaconda3/bin/pytest -q apps/api/tests tests --basetemp=/tmp/verify-final-4`；`-uall` 内容哈希跑前跑后同为 `2563303aa119a050`。两条硬验收各有独立实证：生产预演见 `docs/operations/backup-and-keys.md` 第六节与 `/tmp/prod-drill-prod/evidence.txt`，全角色 E2E 见 `docs/audits/2026-11-06-p2-2-findings.md` 第六节。P2-2 至此无未达成的验收项，仅剩边界与人工决策。
+
+> 跳过项均为需要外部环境的集成测试（`POSTGRES_INTEGRATION_URL` / `REDIS_INTEGRATION_URL` / `SMOKE_MODEL_ID`），不计入完成度。**PG 侧代码有实现、有 fake-psycopg 单测，但从未连过真实 PostgreSQL**：`list_entries` 的参数集、`entries_in_period` 的 override、date-only 展开与 `entry_id` tiebreaker 都只在桩上验过，实际能否跑通仍未知。
+
+**真实供应商验收必须单列**：模型调用、收费音视频生成、外部云资源、压测，一律不能用模拟测试代替，需单独排期与预算，未验前不得对外承诺能力。
