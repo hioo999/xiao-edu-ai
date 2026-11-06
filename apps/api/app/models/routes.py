@@ -1,7 +1,7 @@
 import httpx
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel
 
 from apps.api.app.auth.dependencies import require_role, require_session
@@ -15,6 +15,7 @@ from apps.api.app.audit.service import AuditLog
 from .calls import ModelCallLog
 from apps.api.app.usage.service import QuotaExceeded, UsageLedger
 from apps.api.app.usage.credits import student_credit_context
+from apps.api.app.usage.idempotency import derive_idempotency_suffix, get_cached_result, cache_result
 from apps.api.app.classrooms.assistance import AssistanceManager
 from apps.api.app.knowledge.catalog import KnowledgeCatalog
 from apps.api.app.knowledge.retrieval import build_grounded_prompt
@@ -57,9 +58,14 @@ def create_model_router(auth_service: AuthService, registry: ProviderRegistry, g
     def generate_text(
         request: TextGenerationRequest,
         session: SessionContext = Depends(creative_dependency),
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     ) -> dict[str, str]:
         if not request.prompt.strip():
             raise HTTPException(status_code=422, detail="prompt is required")
+        idem_suffix = derive_idempotency_suffix(session.user_id, "/models/text/generate", idempotency_key)
+        cached = get_cached_result(idem_suffix)
+        if cached is not None:
+            return cached
         if request.courseId:
             authorized = False
             if course_catalog is not None:
@@ -88,7 +94,7 @@ def create_model_router(auth_service: AuthService, registry: ProviderRegistry, g
                 return bool(request.courseId and document.scope_id == request.courseId)
             return document.scope_id == session.user_id and document.scope.value == session.role
 
-        reservation_id = f"text-{uuid.uuid4().hex}"
+        reservation_id = f"text-{idem_suffix}" if idem_suffix else f"text-{uuid.uuid4().hex}"
         quota_scope = None
         if usage is not None:
             user = auth_service.user_for_id(session.user_id)
@@ -104,7 +110,7 @@ def create_model_router(auth_service: AuthService, registry: ProviderRegistry, g
                 raise HTTPException(status_code=429, detail="generation quota exceeded") from exc
         try:
             grounded_prompt = build_grounded_prompt(knowledge_catalog, organization_id=session.organization_id, course_id=request.courseId, prompt=request.prompt, document_filter=allowed_document)
-            with student_credit_context(usage, session):
+            with student_credit_context(usage, session, idempotency_suffix=idem_suffix):
                 if request.providerId:
                     generated = gateway.generate_text(session.organization_id, grounded_prompt, provider_id=request.providerId)
                 else:
@@ -127,7 +133,9 @@ def create_model_router(auth_service: AuthService, registry: ProviderRegistry, g
             raise
         if quota_scope is not None:
             usage.finalize(reservation_id)
-        return {"content": generated.content, "providerId": generated.provider_id, "modelId": generated.model_id}
+        result = {"content": generated.content, "providerId": generated.provider_id, "modelId": generated.model_id}
+        cache_result(idem_suffix, result)
+        return result
 
     @router.get("/text/available")
     def available_text_models(session: SessionContext = Depends(creative_dependency)) -> dict[str, object]:

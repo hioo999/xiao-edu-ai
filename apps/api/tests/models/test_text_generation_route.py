@@ -97,3 +97,48 @@ def test_text_generation_uses_student_quota_before_organization_quota() -> None:
 
     assert response.status_code == 429
     assert usage.committed("organization", "org-001", "text") == 0
+
+
+class _CountingGateway:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def generate_text(self, organization_id: str, prompt: str, *, allow_foreign: bool = False, provider_id: str | None = None) -> TextGeneration:
+        self.calls += 1
+        return TextGeneration(provider_id or "platform-deepseek-text", "deepseek-chat", "先从首页开始吧！")
+
+
+def test_text_generation_idempotency_key_returns_cached_result_and_charges_once() -> None:
+    gateway = _CountingGateway()
+    service = AuthService(users={"student-001": UserRecord("student-001", "org-001", "student", hash_password("password"))})
+    usage = UsageLedger({("organization", "org-001", "text"): 10})
+    client = TestClient(create_app(service, model_gateway=gateway, usage_ledger=usage))
+    login = client.post("/auth/login", json={"username": "student-001", "password": "password"})
+    headers = {"Authorization": f"Bearer {login.json()['accessToken']}", "Idempotency-Key": "replay-key-1"}
+
+    first = client.post("/models/text/generate", headers=headers, json={"prompt": "帮我做一个太空网页"})
+    second = client.post("/models/text/generate", headers=headers, json={"prompt": "帮我做一个太空网页"})
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json() == second.json()
+    # Replay hits the result cache and must not re-invoke the model or re-charge.
+    assert gateway.calls == 1
+    assert usage.committed("organization", "org-001", "text") == 1
+
+
+def test_text_generation_distinct_idempotency_keys_stay_separate() -> None:
+    gateway = _CountingGateway()
+    service = AuthService(users={"student-001": UserRecord("student-001", "org-001", "student", hash_password("password"))})
+    usage = UsageLedger({("organization", "org-001", "text"): 10})
+    client = TestClient(create_app(service, model_gateway=gateway, usage_ledger=usage))
+    login = client.post("/auth/login", json={"username": "student-001", "password": "password"})
+    token = f"Bearer {login.json()['accessToken']}"
+
+    first = client.post("/models/text/generate", headers={"Authorization": token, "Idempotency-Key": "key-a"}, json={"prompt": "p1"})
+    second = client.post("/models/text/generate", headers={"Authorization": token, "Idempotency-Key": "key-b"}, json={"prompt": "p2"})
+
+    assert first.status_code == 200 and second.status_code == 200
+    assert gateway.calls == 2
+    assert usage.committed("organization", "org-001", "text") == 2
+

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 import uuid
 
@@ -10,6 +10,7 @@ from apps.api.app.settings.dependencies import require_student_creative_access
 from apps.api.app.settings.service import SettingsStore
 from apps.api.app.usage.service import QuotaExceeded, UsageLedger
 from apps.api.app.usage.credits import student_credit_context
+from apps.api.app.usage.idempotency import derive_idempotency_suffix, get_cached_result, cache_result
 from packages.agent_runtime.src.dispatch_policy import AgentDispatchRequest, DispatchDenied, evaluate_dispatch
 from packages.agent_runtime.src.capabilities import Capability
 
@@ -147,7 +148,7 @@ def create_agent_router(
         return {"agentId": agent_id, "status": "deleted"}
 
     @router.post("/dispatch")
-    def dispatch_agent(payload: AgentDispatchPayload, session: SessionContext = Depends(creative_dependency)) -> dict[str, object]:
+    def dispatch_agent(payload: AgentDispatchPayload, session: SessionContext = Depends(creative_dependency), idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")) -> dict[str, object]:
         agent = next((candidate for candidate in all_agents(session.organization_id) if candidate.agent_id == payload.agentId and candidate.published), None)
         if agent is None:
             raise HTTPException(status_code=404, detail="agent not found")
@@ -157,7 +158,11 @@ def create_agent_router(
             raise HTTPException(status_code=403, detail={"code": exc.code, "message": str(exc)}) from exc
         if runtime is None:
             raise HTTPException(status_code=503, detail="agent runtime is not configured")
-        reservation_id = f"agent-{uuid.uuid4().hex}"
+        idem_suffix = derive_idempotency_suffix(session.user_id, "/agents/dispatch", idempotency_key)
+        cached = get_cached_result(idem_suffix)
+        if cached is not None:
+            return cached
+        reservation_id = f"agent-{idem_suffix}" if idem_suffix else f"agent-{uuid.uuid4().hex}"
         quota_scope = None
         if usage is not None:
             user = auth_service.user_for_id(session.user_id)
@@ -172,7 +177,7 @@ def create_agent_router(
             except QuotaExceeded as exc:
                 raise HTTPException(status_code=429, detail="generation quota exceeded") from exc
         try:
-            with student_credit_context(usage, session):
+            with student_credit_context(usage, session, idempotency_suffix=idem_suffix):
                 result = runtime.execute(agent_id=agent.agent_id, capability=agent.capability, organization_id=session.organization_id, prompt=payload.prompt)
         except QuotaExceeded as exc:
             if quota_scope is not None:
@@ -194,6 +199,8 @@ def create_agent_router(
             usage.finalize(reservation_id)
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="agent.executed", target_type="agent", target_id=agent.agent_id)
-        return {"agentId": agent.agent_id, "status": "completed", "message": "智能体已完成本次创作。", "ownerUserId": session.user_id, "content": result.html, "teachingSteps": result.teaching_steps}
+        result_payload = {"agentId": agent.agent_id, "status": "completed", "message": "智能体已完成本次创作。", "ownerUserId": session.user_id, "content": result.html, "teachingSteps": result.teaching_steps}
+        cache_result(idem_suffix, result_payload)
+        return result_payload
 
     return router

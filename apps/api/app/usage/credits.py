@@ -27,11 +27,13 @@ class StudentCreditMeter:
     ledger: UsageLedger
     student_id: str
     quotes: dict[str, int] = field(default_factory=dict)
+    idempotency_suffix: str | None = None
 
     def reserve_text(self, prompt: str, max_output_tokens: int) -> str:
         # UTF-8 bytes bound typical tokenizer input; the extra 512 covers chat framing.
         quoted = text_credit_cost(len(prompt.encode("utf-8")) + 512, max_output_tokens)
-        reservation_id = f"text-credit-{uuid.uuid4().hex}"
+        suffix = self.idempotency_suffix
+        reservation_id = f"text-credit-{suffix}" if suffix else f"text-credit-{uuid.uuid4().hex}"
         self.ledger.reserve("student", self.student_id, "credits", quoted, reservation_id=reservation_id)
         self.quotes[reservation_id] = quoted
         return reservation_id
@@ -53,11 +55,11 @@ def current_credit_meter() -> StudentCreditMeter | None:
 
 
 @contextmanager
-def student_credit_context(ledger: UsageLedger | None, session):
+def student_credit_context(ledger: UsageLedger | None, session, *, idempotency_suffix: str | None = None):
     if ledger is None or session.role != "student" or not ledger.is_configured("student", session.user_id, "credits"):
         yield
         return
-    token = _current_meter.set(StudentCreditMeter(ledger, session.user_id))
+    token = _current_meter.set(StudentCreditMeter(ledger, session.user_id, idempotency_suffix=idempotency_suffix))
     try:
         yield
     finally:
