@@ -14,7 +14,7 @@
 | S1 写入口统一 + 状态机内核 | ✅ 完成 | `2c20c15`（内核+双份存储地基）+ `14467bf`（写入口统一） | U1/U2/U6/U9 + 新 U2 路由守卫；projects 98 passed、API 408 passed | `catalog.review` 收私有 `_review`；新增 submit/withdraw 端点；W07 publishAsExample 单次事务 |
 | S2 数据层 + 双份迁移 + 回填 | ✅ 完成 | `2c20c15`（creative_assets 30 列双份存储 + 状态机内核）；`56ea6ac`（html_versions/html_projects 加列双份迁移 + HtmlProject.active_version_id + migrate 元组补齐）；`c418f80`（存量 50 件回填脚本 + 守卫测试 U5/U7/U8，CLI dry-run 默认） | U5/U6/U7/U8、V15–V18 | 回填脚本按 D3 全 submitted，纯 UPDATE 幂等、不造版本行；真实库触发需人工 `--confirm` |
 | S3 三态分离读取点改造 | ✅ 完成 | `f20b027`（后端闸门）+ `465bf10`（前端契约/统计/标签）+ `8cc0c54`（R63 详情页提交撤回按钮） | I1/I2/I6、V6/V7 全绿；projects+sharing+media 136 passed；tsc 全量 0 错 | 后端外泄闸门 R01/R05/R06/R11/R15/R18/R20/R24/R25/R27/R28/R29 全部改用 `is_published`/`is_in_review_queue` 复合判定；R09/R10 经复核由既有 `require_role(teacher/admin)` manager-only 角色闸满足（学生本就调不到元数据/媒体编辑端点），设计原标「待拍板」维持；前端 R68 契约 + R61 四态统计 + R60 素材标签 + R63 详情页创作态标签与提交/撤回按钮已落地；R55/R56/R57 经核查服务端口径已正确无需改。R66 工作台「保存草稿/提交」W01 创建期动作未专门验证（创建流路径独立），列为 S3 收尾观察项 |
-| S4 版本审核 | ⬜ 未开始 | — | U3/U4、I3/I7/I8/I10、E2/E5 + V10–V14 | versioning.py uuid 主键；html_service._persist 增量 upsert；三通道指向 |
+| S4 版本审核 | 🟡 第一批已落（问题 B 待续） | `cdad603`（uuid + 增量 upsert + 三通道指向） | I7 已守卫（test_regenerating_preserves_review_state）；html/version/postgres/download 16 passed | **第一批**：versioning uuid 主键；html_service._persist 增量 upsert 保留审核态（根治「重新生成抹掉已审版本」）；`reviewed_version` 三通道优先指向 `reviewed_version_id`（已审版本）。**待续**：R37 `projects/routes.py` 生成不再每次新建 asset（问题 B 根因，需 project→asset 映射 + 复用/更新，前端契约排查），及 U3/U4、I3/I8/I10、E2/E5、V10–V14 全量验收 |
 | S5 集成、E2E 与回归 | ⬜ 未开始 | — | E6 + 三件套绿 | 收尾，含反向验证 V1–V18 |
 
 > 进度追踪为开发辅助，不改设计内容（设计决策以 8.1 实施计划为准）。
