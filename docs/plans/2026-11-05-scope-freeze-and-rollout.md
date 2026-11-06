@@ -1,8 +1,8 @@
 # 范围冻结与后续排期（2026-11-05）
 
 > **状态**：生效
-> **最后核对**：2026-11-05
-> **说明**：本文档是 2026-11-05 范围收敛后的交付基线。已完成项不再排期；待办项按优先级给方案与工期，未经验证的条目标注「需核实」，不得当作结论直接排产。
+> **最后核对**：2026-11-06
+> **说明**：本文档是 2026-11-05 范围收敛后的交付基线。已完成项不再排期；待办项按优先级给方案与工期，未经验证的条目标注「需核实」，不得当作结论直接排产。（2026-11-06 复核：本文是当前交付基线。）
 
 ## 一、本次收敛的目标
 
@@ -83,7 +83,7 @@
 |---|---|---|---|---|
 | P1-1 ✅ | 课程导出 ZIP / 打印版 HTML | **已完成**。重写 `courses/exporter.py`：带内联样式的自包含 HTML、按课时分组列出课件资源、教师版/学生版两种受众；新增 `GET /courses/{id}/export.zip` 把资源一起打包（同名文件大小写不敏感去重，命名一次算好，保证 HTML 链接与 ZIP 条目必然一致）。**PDF 改走浏览器原生打印**，不引入 WeasyPrint / Chromium 这类上百 MB 依赖 | ~~2–3 人日~~ 实际 1 人日 | 已达成：Playwright 实测离线打开零外链请求、中文无豆腐块、`page.pdf()` 生成 231 KB 中文 PDF |
 | P1-2 ✅ | 教学运营阶段 3：课程与课堂闭环 | **已完成**。①**发布版本冻结**：新增 `course_versions` 表，发布时按内容 sha256 冻结快照，班级绑定到具体版本；`list_for_class` 改为返回快照，学生读的一律是冻结版本，教师继续编辑不影响已开课班级；同内容重复发布复用同一版本号。②结课归档：`courses.archived`，归档后保存/发布/恢复版本全部 422、学生提交作业 409，教师仍可读历史进度与作业。③作业可关联自己的作品（三重校验，挂别人作品 403）。④教师端补「退回重做」按钮。课次与提交/退回状态机沿用既有实现 | ~~5 人日~~ 实际 3 人日 | 已达成：12 条用例覆盖版本冻结、幂等、回退、归档三拒、越权挂作品、存量数据回退 |
-| P1-3 | 教学运营阶段 4：积分与预算闭环 | **已有的比预期多**：多层预算（平台/机构/班级/学生四级就近生效）、预留-结算-释放三段式、`reservation_id` 幂等且校验参数一致、超预算前置拒绝 `QuotaExceeded`、发放接口与两条审计。**真正缺**：逐笔流水明细（`usage_committed` 只有累计和，看不出哪次生成扣了多少）、退款（`release` 只能释放未结算预留）、前端发放与余额界面 | ~~6 人日~~ **2.5–3 人日** | 每笔扣费有唯一流水号且不可改；重复请求不重复扣；退款后余额与流水一致；后台能发放积分、学生能看到余额与明细 |
+| P1-3 ✅ | 教学运营阶段 4：积分与预算闭环 | **已有的比预期多**：多层预算（平台/机构/班级/学生四级就近生效）、预留-结算-释放三段式、`reservation_id` 幂等且校验参数一致、超预算前置拒绝 `QuotaExceeded`、发放接口与两条审计。**真正缺**：逐笔流水明细（`usage_committed` 只有累计和，看不出哪次生成扣了多少）、退款（`release` 只能释放未结算预留）、前端发放与余额界面（2026-11-06 复核：三项全部补齐，见阶段 4 复核） | ~~6 人日~~ ~~**2.5–3 人日**~~ 已完成 | 每笔扣费有唯一流水号且不可改；重复请求不重复扣；退款后余额与流水一致；后台能发放积分、学生能看到余额与明细（2026-11-06 复核：实际达成证据——逐笔不可改流水 `apps/api/app/usage/service.py:41-68,242-259`、退款 `apps/api/app/usage/service.py:543-624`、后台发放与余额 `apps/web/app/admin/quotas/page.tsx:249-319`、学生余额与明细 `apps/web/app/student/reports/page.tsx:48-57`、期初结转 `POST /usage/entries/opening-balance`） |
 
 ### P2（后续）
 
@@ -133,13 +133,15 @@
 
 ### 已知缺口（不是遗漏，是取舍，要记住）
 
-**1. 作业关联作品只记 `assetId`，不记作品版本。**
+**1. 作业关联作品只记 `assetId`，不记作品版本。（2026-11-06 复核：已补齐）**
 
 `CreativeAsset` 本身没有版本概念：网页作品的历史在 `HtmlGeneration.currentVersion` 与部署记录里，媒体作品就是一份文件，不存在「asset 的某个版本」这个可引用实体。
 
 后果：学生提交作业后又修改了同一件作品，老师点进去看到的是**当前**状态，而不是提交那一刻的样子。在教学场景里这意味着可能按错误的成品打分。
 
 最小补齐方案（不做大改）：给 `homework_submissions` 再加一列 `asset_version`——网页作品存 `HtmlGeneration.currentVersion` 的版本标识，媒体作品存空串并在批改界面标注「该作品提交后已更新」。不引入新表，不新建 `asset_versions` 体系。
+
+（2026-11-06 复核：最小补齐方案已按原样落地。`homework_submissions.asset_version` 列 + SQLite/PG 双份迁移见 `apps/api/app/courses/learning.py:36-38,52-55`；提交时 `version_at_submission()` 快照定义在 `apps/api/app/courses/learning_routes.py:87`、调用在 `:139`（`:74-113` 为 `live_asset_version` / `version_at_submission` / `current_versions_for` 三个辅助函数）；`submission_payload` 在 `apps/api/app/courses/learning.py:213-222` 返回 `assetVersion`/`assetOutdated`（`:222`）；前端批改页「该作品提交后已更新」提示见 `apps/web/app/teacher/courses/[id]/page.tsx:319`。上方「后果」段保留为历史问题陈述。）
 
 **2. 课程归档后学生侧进度上报返回 404 而不是 409。**
 
@@ -149,7 +151,7 @@
 
 `PostgresCourseCatalog` / `PostgresLearningStore` / `PostgresCreativeAssetCatalog` / `PostgresUsageLedger` 的代码与 SQLite 版本保持同步，但测试在无 `POSTGRES_INTEGRATION_URL` 时全部 skip。**若将来真要切 Postgres，必须先补这套集成测试**，不能假设「代码写了就是对的」。
 
-**4. 启动时给学生兜底默认额度，不写账本。**
+**4. 启动时给学生兜底默认额度，不写账本。（2026-11-06 复核：期初缺口实测为 0，原判断不成立；详见下方订正）**
 
 `main.py:124-129` 对「尚未配置额度」的学生写 100 积分额度（`set_limit`，覆盖式、不写流水）。实证：一次空库恢复启动后 `usage_limits` 从 3 行变 63 行，`usage_entries` 仍是 0 行。后果是「发放了 100 积分」这件事在账本里查无此事，`ledger_invariant()` 的期初缺口因此长期非 0。
 
@@ -161,6 +163,17 @@
 - **绝对不要为了让测试覆盖它而把 `if usage_ledger is None` 去掉**：那会让所有测试在 `tmp_path` 里凭空多出一批 100 积分额度，把现有 500+ 用例里所有 `usage_limits` 断言一次性打翻。
 
 **验收口径**：「启动时 `usage_limits` 3→63」这条**只在「不注入 `usage_ledger`」的启动下判定**。用注入账本的方式起服务时播种不会发生、行数不增长，那是正确行为，不是「已修复」。两种启动方式会得出相反结论，验收记录里必须写明用的是哪一种，否则两个人会各报一个数。
+
+**2026-11-06 订正**：本节「后果」段写的「`ledger_invariant()` 的期初缺口因此长期非 0」与下一段「保留现状，靠 `POST /usage/entries/opening-balance` 人工补期初」是 2026-11-05 的推演，2026-11-06 13:30 CST 对 `var/platform.db` 只读实测（wal/shm 均为 0）不成立，原文保留作为历史记录。四点依据：
+
+- `apps/api/app/main.py:109-112` 启动兜底调 `set_limit()`，只写 `usage_limits`（额度上限），不碰 `usage_committed`（已消耗）。
+- `apps/api/app/usage/service.py:715-732` 的 `ledger_invariant()` 算的是 `committed − entries_net`，`OPENING_KINDS = ("charge", "refund", "opening")`（`apps/api/app/usage/service.py:69`，SQLite 与 PG 两份 SQL 一致，PG 侧 `apps/api/app/usage/service.py:1146-1155`），`grant` 不参与统计。
+- 真实库 `usage_committed` 0 行、`usage_entries` 0 行；抽样 `student-001/002/003` 全部 `limit=100, committed=0, entries_net=0 → opening_gap=0, balance=100, 流水行数=0`，全库缺口恒为 0。
+- `apps/api/app/usage/routes.py:424-426` 的 `POST /usage/entries/opening-balance` 在 `gap == 0` 时直接返回 409「无需结转：账目与流水已经一致」，所以「保留现状，靠人工补期初」在当前真实库上走不通。
+
+真正存在的问题是同屏两套数据源：`apps/api/app/usage/routes.py:112-117` 的 `credit_record()` 里 `granted = record["limit"]` 从额度表读、流水明细从 `usage_entries` 读，同一屏「已发放」与「流水明细」是两套数据源；60 个学生每人有 100 额度但流水全空。
+
+D2 / F7 的完整决策选项与真实供应商预算清单见 `docs/plans/2026-11-06-open-decisions-and-budget.md`（本轮新建，待拍板）。
 
 **5. 备份恢复链路的缺陷（2026-11-06 实证，修复中）。**
 
@@ -182,7 +195,9 @@
 
 **未修、但要知道的**：`model_calls` 表只记 org + provider + capability + outcome，**没有 userId、没有 token 数、没有和 charge 关联的 ID**。所以「哪笔扣费对应哪个模型」目前无法回溯，要等账本加 `provider_id/model_id/input_tokens/output_tokens` 那一步。
 
-### 未释放预留永久占额度（2026-11-06 实证，待修）
+### 未释放预留永久占额度（2026-11-06 实证，~~待修~~ 已修复）
+
+（2026-11-06 复核：`sweep_orphan_reservations()` 已在 `apps/api/app/usage/service.py:752-830` 落地并由 `apps/api/app/main.py:113-129` 每次启动调用，判据按第 250-258 行海鸥拍板的四条决策；以下保留原始的缺陷分析与推演过程，作为设计依据留档。）
 
 **这是「学生积分凭空少了」的根因，比账本缺分录严重得多。**
 
@@ -310,3 +325,22 @@ P2-2 验收闭环（2026-11-06 中午，真实库副本生产预演 + 全角色 
 > 跳过项均为需要外部环境的集成测试（`POSTGRES_INTEGRATION_URL` / `REDIS_INTEGRATION_URL` / `SMOKE_MODEL_ID`），不计入完成度。**PG 侧代码有实现、有 fake-psycopg 单测，但从未连过真实 PostgreSQL**：`list_entries` 的参数集、`entries_in_period` 的 override、date-only 展开与 `entry_id` tiebreaker 都只在桩上验过，实际能否跑通仍未知。
 
 **真实供应商验收必须单列**：模型调用、收费音视频生成、外部云资源、压测，一律不能用模拟测试代替，需单独排期与预算，未验前不得对外承诺能力。
+
+## 八、2026-11-06 复核：真正未完成的事项
+
+以下 10 项按核实结论列出，原排期表、P2-2 一大段与第七节验证数字均保留不改。工期未经核算的一律标「待估」，不作排产结论。
+
+| 事项 | 判定 | 证据路径 / 关键符号 | 粗估人日 | 前置决策 |
+|---|---|---|---|---|
+| 三态分离 | 未完成，已单独立项 | `docs/plans/2026-11-06-asset-tri-state-and-version-review-design.md`（本轮创建）；现状见本文 P2-1 分解「三态分离」行 | 4–6 人日（沿用 P2-1 分解） | 三个可写审核入口语义先统一，见 P2-1 分解 |
+| 版本审核 | 未完成，已单独立项 | 同上；现状见 P2-1 分解「版本审核」行 | 5–8 人日（沿用 P2-1 分解） | 存量 asset 无版本可对、`html_service._persist` 全删全插，见 P2-1 分解 |
+| HTTP 幂等键 | 未完成 | `apps/api/app/models/routes.py:91`、`apps/api/app/agents/routes.py:160` 每次现造 uuid；阶段 4 复核边界 | 待估 | 幂等键放请求头还是业务参数、重复请求窗口，需定 |
+| 期初账本缺口 / 存量学生决策 | **待拍板（原定性不成立）** | 本文「已知缺口 4」的「2026-11-06 订正」段（实测缺口恒为 0、「期初缺口长期非 0」原判断不成立）；`docs/plans/2026-11-06-open-decisions-and-budget.md`（D2 / F7 决策选项）；`apps/api/app/usage/service.py:293`（`record_initial_grant` 去重条件）、`POST /usage/entries/opening-balance`（`apps/api/app/usage/routes.py:415`） | 待估 | 改之前先定存量学生怎么处理，见第 156 行 |
+| 调用级成本归因字段 | 未完成 | `apps/api/app/models/calls.py:9-15`（5 列）、`apps/api/app/usage/service.py:65`（11 列），缺 provider/model/token/关联 ID；本文第 183 行 | 待估 | 字段口径与账本迁移方式，需定 |
+| 退班事务 + class_id 回填 | 未完成 | `apps/api/app/classrooms/routes.py:248-260`（入班/转班已做、独立退班未做）；`or student.class_id` 兜底；教学运营计划阶段 2 复核段 | 待估 | 「保留原班上下文」取舍不做已定，见本文 `:53-58` |
+| 成员任教后台入口 | 部分，本轮正在补 | `apps/web/app/admin/users/staff-lifecycle-panel.tsx`、`apps/web/e2e/staff-lifecycle.spec.ts`；教学运营计划第 7 项复核 | 待估 | 成员/任教三个新接口的后台表单口径，需定 |
+| 在途生成任务处置 | 未完成 | `GET /organizations/{org}/staff/expiring`；教学运营计划第 5 项复核 | 待估 | 停用/到期时在途任务退费还是跑完，需定 |
+| 个人自助改密 / 改资料 | 未完成 | `GET /auth/me` 只读；教学运营计划第 1 项复核 | 待估 | 是否纳入 V1 范围，需定 |
+| 五类意图路由接线 | 部分实现（润色已接、dispatch 未接） | 已有调用点 `apps/api/app/polishing/routes.py:12,91`（`apps/api/app/main.py:197` 注册路由）；`packages/agent_runtime/src/intent.py:infer_capability`、`packages/agent_runtime/src/capabilities.py`；生产枚举调用点 `apps/api/app/media/routes.py:25,84-87`、`apps/api/app/agents/routes.py:14,20-25`；dispatch 仍由前端指定 agentId `apps/api/app/agents/routes.py:28-37,149-176` | 待估 | 11-03 PRD 待评审；是否按 PRD 把意图路由接入 `POST /agents/dispatch`，需待评审后决定 |
+
+11-03 智能体能力对齐 PRD 仍「待评审、不得作为依据」（见 `docs/index.md` 第二节）。`infer_capability` 已在提示词润色端点生产调用；`POST /agents/dispatch` 五类意图路由仍未接线，是否按 11-03 PRD 接线需待该 PRD 评审后决定；`JobState` 仍只有 4 值，缺 PRD 的 `retrying`/`cancelled`。

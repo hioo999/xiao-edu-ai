@@ -3,7 +3,7 @@
 > **状态**：生效
 > **代际**：第 4 代
 > **最后核对**：2026-11-05
-> **说明**：教学运营闭环六阶段，**当前最接近真实排期的基线**。注意：文中「成员历史 / 转班 / 主讲助教代课待实施」已滞后于代码，实际已在 `apps/api/app/classrooms/assistance.py`（classroom_memberships / teacher_assignments）与 `apps/api/app/classrooms/routes.py` 实现。
+> **说明**：教学运营闭环六阶段，~~**当前最接近真实排期的基线**~~。注意：文中「成员历史 / 转班 / 主讲助教代课待实施」已滞后于代码，实际已在 `apps/api/app/classrooms/assistance.py`（classroom_memberships / teacher_assignments）与 `apps/api/app/classrooms/routes.py` 实现。（2026-11-06 复核：上句定位及滞后范围均作废。订正为**历史排期（阶段表已滞后，仅供追溯）**：排期表阶段 2~6 的状态列与「第二阶段剩余任务」7 项已整体滞后于代码，本文件降级为历史记录、不得作为排期依据；当前基线是 `docs/plans/2026-11-05-scope-freeze-and-rollout.md`。逐阶段差异见文内「2026-11-06 复核」段。）
 
 ## 范围与约束
 
@@ -23,6 +23,19 @@
 | 4. 积分与预算闭环 | 6 天 | 初始积分模板、不可覆盖的流水、授权发放、多层预算、幂等结算及退款 | 待实施 |
 | 5. 作品运营闭环 | 5 天 | 创作/教学/展示状态分离，版本审核、分享撤销、回收站、外部作品分类 | 待实施 |
 | 6. 运营与综合验收 | 4 天 | 调用与成本归因、异常处理、迁移验证、备份恢复、全角色 E2E | 待实施 |
+
+### 2026-11-06 复核：阶段状态与代码实际
+
+排期表「状态」列与「待实施」字样写于 2026-11-05，原文保留不改。下表按阶段列出文档口径、代码实际与证据路径及关键符号。
+
+| 阶段 | 文档口径 | 代码实际（2026-11-06 复核） | 证据路径 / 关键符号 |
+|---|---|---|---|
+| 1 | 已通过回归 | 一致，已通过回归 | 本文件「第一阶段实现记录」的验证入口与本轮验证结果 |
+| 2 | 成员历史、转班、代课关系待实施 | 成员历史、入班/转班、主讲/助教/代课+有效期均已实现；仍缺独立退班端点、存量 `class_id` 未回填成成员记录、个人自助改资料/改密、在途生成任务处置规则、班级校验与初始积分模板 | `apps/api/app/classrooms/assistance.py:52-59,116-133`、`GET /classrooms/students/{id}/memberships`；入班/转班 `apps/api/app/classrooms/routes.py:248-260`；主讲/助教/代课+有效期 `apps/api/app/classrooms/assistance.py:62-74`、`apps/api/app/classrooms/routes.py:231-246` |
+| 3 | 待实施 | 已实现：课程版本冻结、结课归档、作业关联作品并快照版本、教师退回重做、课程导出 ZIP/HTML | `apps/api/app/courses/catalog.py:59-77,128,198,229`、`apps/api/app/courses/learning.py:36-38,52-55,213-222`、`apps/api/app/courses/learning_routes.py:87,139`、`apps/api/app/courses/exporter.py` |
+| 4 | 待实施 | 已实现：逐笔不可改流水、退款、后台发放与余额、学生余额与明细、期初结转；**边界**：生成请求 HTTP 层没有幂等键，同一请求重发会再扣一次，这条仍缺 | `apps/api/app/usage/service.py:41-68,242-259`（流水）、`:543-624`（退款）；`apps/web/app/admin/quotas/page.tsx:249-319`、`apps/web/app/student/reports/page.tsx:48-57`；`POST /usage/entries/opening-balance`；幂等缺口 `apps/api/app/models/routes.py:91`、`apps/api/app/agents/routes.py:160` 每次现造 uuid |
+| 5 | 待实施 | 7 项中 5 项已完成：分享越权、下载串版本、分享撤销、回收站、外部作品分类；剩三态分离与版本审核，已单独立项见 `docs/plans/2026-11-06-asset-tri-state-and-version-review-design.md` | `apps/api/app/projects/catalog.py:72-85,119-140,262-269` |
+| 6 | 待实施 | 已收口：成本归因、备份恢复、启动预留清扫、`/usage/report` 参数契约、全角色六段 E2E；**边界**：成本归因只到机构/班级/学生，查不到「哪笔扣费对应哪个模型」 | `apps/api/app/usage/report.py`；`scripts/backup_platform.py`、`scripts/restore_platform.py`；`apps/api/app/usage/service.py:752-830` + `apps/api/app/main.py:113-129`；`tests/e2e/test_full_classroom_loop.py`；字段缺口 `apps/api/app/models/calls.py:9-15`（5 列）、`apps/api/app/usage/service.py:65`（11 列），缺 provider/model/token/关联 ID |
 
 ## 第一阶段实现记录
 
@@ -106,10 +119,12 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 npm run test:e2e -- --workers=1 --time
 
 ## 第二阶段剩余任务
 
-1. 完善账号资料更新和个人安全设置；工作人员专用密码、启停、有效期、下线及教学交接已交付。
-2. 增加带时间范围的班级成员关系与历史记录，兼容迁移现有用户的 class_id。
-3. 增加入班、退班和转班事务；保留原班学习和作品上下文，不修改历史记录的归属。
-4. 教师任教关系增加主讲、助教、临时代课和有效期。
-5. 在已有停用、会话撤销与班级/课程交接基础上，补齐未来到期提醒及未完成生成任务的运营处理规则。
-6. 批量开户采用可校验的班级与初始积分模板配置；积分实发与账本接第四阶段。
-7. 同步实现后台操作表单、结果反馈及单元、集成、E2E 测试。
+1. 完善账号资料更新和个人安全设置；工作人员专用密码、启停、有效期、下线及教学交接已交付。（2026-11-06 复核：未实现。只有 `GET /auth/me` 只读，改密全是管理员替别人改，个人自助改资料/改密仍未做）
+2. 增加带时间范围的班级成员关系与历史记录，兼容迁移现有用户的 class_id。（2026-11-06 复核：部分实现。带时间范围的成员关系与历史已做，见 `apps/api/app/classrooms/assistance.py:52-59,116-133`；存量 `class_id` 未回填成成员记录，靠 `or student.class_id` 兜底）
+3. 增加入班、退班和转班事务；保留原班学习和作品上下文，不修改历史记录的归属。（2026-11-06 复核：部分实现。入班/转班已做（`apps/api/app/classrooms/routes.py:248-260`），独立退班端点未做；「保留原班学习和作品上下文」是明确取舍不做，见 `docs/plans/2026-11-05-scope-freeze-and-rollout.md:53-58`）
+4. 教师任教关系增加主讲、助教、临时代课和有效期。（2026-11-06 复核：已实现。见 `apps/api/app/classrooms/assistance.py:62-74`、`apps/api/app/classrooms/routes.py:231-246`）
+5. 在已有停用、会话撤销与班级/课程交接基础上，补齐未来到期提醒及未完成生成任务的运营处理规则。（2026-11-06 复核：部分实现。到期提醒 `GET /organizations/{org}/staff/expiring` 与前端「即将到期提醒」已做；在途生成任务处置规则未做）
+6. 批量开户采用可校验的班级与初始积分模板配置；积分实发与账本接第四阶段。（2026-11-06 复核：部分实现。初始积分实发与账本已做（见阶段 4 复核 `apps/api/app/usage/service.py:41-68,242-259`、`POST /usage/entries/opening-balance`）；班级仍是自由文本、可校验的初始积分模板配置未做）
+7. 同步实现后台操作表单、结果反馈及单元、集成、E2E 测试。（2026-11-06 复核：部分实现。工作人员侧操作面板与 E2E 已做（`apps/web/app/admin/users/staff-lifecycle-panel.tsx`、`apps/web/e2e/staff-lifecycle.spec.ts`）；成员/任教三个新接口后台无入口，本轮正在补）
+
+本文件不再作为排期依据；当前交付基线见 `docs/plans/2026-11-05-scope-freeze-and-rollout.md`。
