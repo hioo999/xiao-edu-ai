@@ -21,6 +21,9 @@ class HtmlProject:
     owner_user_id: str
     versions: list[HtmlVersion] = field(default_factory=list)
     current_version_id: str | None = None
+    # 三态分离 / 版本审核（2026-11-06 拍板，D2 旧版本下架）：当前对外生效的版本。
+    # 默认空串兼容存量数据（无版本实体，文件即唯一版本）。
+    active_version_id: str = ""
 
 
 def create_version(project: HtmlProject, *, title: str, html: str, teaching_steps: list[str], interactive: bool = False) -> HtmlVersion:

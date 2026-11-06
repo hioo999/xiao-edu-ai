@@ -42,13 +42,33 @@ class HtmlWorkspaceService:
         with self._connect() as connection:
             connection.execute("create table if not exists html_projects (project_id text primary key, owner_user_id text not null, current_version_id text)")
             connection.execute("create table if not exists html_versions (version_id text primary key, project_id text not null, title text not null, html text not null, teaching_steps text not null, position integer not null)")
+            # 三态分离 / 版本审核（2026-11-06 拍板）需要逐版本审核态与序号。
+            # ``create table if not exists`` 对已存在表是 no-op，新增列必须显式 ALTER。
+            # 所有新列给安全默认值（空串 / 0），不表示已审 / 已提交。
+            version_columns = {row[1] for row in connection.execute("pragma table_info(html_versions)")}
+            for column, statement in {
+                "review_state": "alter table html_versions add column review_state text not null default ''",
+                "created_at": "alter table html_versions add column created_at text not null default ''",
+                "created_by": "alter table html_versions add column created_by text not null default ''",
+                "submitted_at": "alter table html_versions add column submitted_at text not null default ''",
+                "reviewed_at": "alter table html_versions add column reviewed_at text not null default ''",
+                "reviewed_by": "alter table html_versions add column reviewed_by text not null default ''",
+                "review_note": "alter table html_versions add column review_note text not null default ''",
+                "version_number": "alter table html_versions add column version_number integer not null default 0",
+                "content_hash": "alter table html_versions add column content_hash text not null default ''",
+            }.items():
+                if column not in version_columns:
+                    connection.execute(statement)
+            project_columns = {row[1] for row in connection.execute("pragma table_info(html_projects)")}
+            if "active_version_id" not in project_columns:
+                connection.execute("alter table html_projects add column active_version_id text not null default ''")
 
     def _load_storage(self) -> None:
         with self._connect() as connection:
             project_rows = connection.execute("select * from html_projects").fetchall()
             version_rows = connection.execute("select * from html_versions order by project_id, position").fetchall()
         for row in project_rows:
-            self._projects[row["project_id"]] = HtmlProject(row["project_id"], row["owner_user_id"], current_version_id=row["current_version_id"])
+            self._projects[row["project_id"]] = HtmlProject(row["project_id"], row["owner_user_id"], current_version_id=row["current_version_id"], active_version_id=row["active_version_id"] or "")
         for row in version_rows:
             project = self._projects.get(row["project_id"])
             if project is not None:
@@ -59,9 +79,20 @@ class HtmlWorkspaceService:
         if not self._storage_path:
             return
         with self._connect() as connection:
-            connection.execute("insert into html_projects values (?, ?, ?) on conflict(project_id) do update set owner_user_id=excluded.owner_user_id, current_version_id=excluded.current_version_id", (project.project_id, project.owner_user_id, project.current_version_id))
+            connection.execute("insert into html_projects values (?, ?, ?, ?) on conflict(project_id) do update set owner_user_id=excluded.owner_user_id, current_version_id=excluded.current_version_id, active_version_id=excluded.active_version_id", (project.project_id, project.owner_user_id, project.current_version_id, project.active_version_id))
             connection.execute("delete from html_versions where project_id = ?", (project.project_id,))
-            connection.executemany("insert into html_versions values (?, ?, ?, ?, ?, ?)", [(version.version_id, project.project_id, version.title, version.html, json.dumps(version.teaching_steps, ensure_ascii=False), index) for index, version in enumerate(project.versions)])
+            # 显式列出全部 15 列：新增的审核/序号列给安全默认值（空串 / 0），
+            # 不表示已审 / 已提交。版本审核（S4）会按 version_id 回填这些列。
+            connection.executemany(
+                "insert into html_versions ("
+                "version_id, project_id, title, html, teaching_steps, position, "
+                "review_state, created_at, created_by, submitted_at, reviewed_at, "
+                "reviewed_by, review_note, version_number, content_hash"
+                ") values (?, ?, ?, ?, ?, ?, '', '', '', '', '', '', '', ?, '')",
+                [(version.version_id, project.project_id, version.title, version.html,
+                  json.dumps(version.teaching_steps, ensure_ascii=False), index, index + 1)
+                 for index, version in enumerate(project.versions)],
+            )
 
     def generate(
         self,
@@ -146,6 +177,18 @@ class PostgresHtmlWorkspaceService(HtmlWorkspaceService):
         with self._connect_postgres() as connection, connection.cursor() as cursor:
             cursor.execute("create table if not exists runtime_html_projects (project_id text primary key, owner_user_id text not null, current_version_id text)")
             cursor.execute("create table if not exists runtime_html_versions (version_id text primary key, project_id text not null, title text not null, html text not null, teaching_steps text not null, position integer not null)")
+            # 三态分离 / 版本审核（2026-11-06 拍板）需要逐版本审核态与序号。
+            # 与 SQLite 侧同一套列定义，默认值安全（空串 / 0），不表示已审 / 已提交。
+            cursor.execute("alter table runtime_html_versions add column if not exists review_state text not null default ''")
+            cursor.execute("alter table runtime_html_versions add column if not exists created_at text not null default ''")
+            cursor.execute("alter table runtime_html_versions add column if not exists created_by text not null default ''")
+            cursor.execute("alter table runtime_html_versions add column if not exists submitted_at text not null default ''")
+            cursor.execute("alter table runtime_html_versions add column if not exists reviewed_at text not null default ''")
+            cursor.execute("alter table runtime_html_versions add column if not exists reviewed_by text not null default ''")
+            cursor.execute("alter table runtime_html_versions add column if not exists review_note text not null default ''")
+            cursor.execute("alter table runtime_html_versions add column if not exists version_number integer not null default 0")
+            cursor.execute("alter table runtime_html_versions add column if not exists content_hash text not null default ''")
+            cursor.execute("alter table runtime_html_projects add column if not exists active_version_id text not null default ''")
         self._refresh()
 
     def _connect_postgres(self):
@@ -153,11 +196,11 @@ class PostgresHtmlWorkspaceService(HtmlWorkspaceService):
 
     def _refresh(self) -> None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select project_id, owner_user_id, current_version_id from runtime_html_projects")
+            cursor.execute("select project_id, owner_user_id, current_version_id, active_version_id from runtime_html_projects")
             projects = cursor.fetchall()
             cursor.execute("select version_id, project_id, title, html, teaching_steps, position from runtime_html_versions order by project_id, position")
             versions = cursor.fetchall()
-        self._projects = {str(row[0]): HtmlProject(str(row[0]), str(row[1]), current_version_id=row[2]) for row in projects}
+        self._projects = {str(row[0]): HtmlProject(str(row[0]), str(row[1]), current_version_id=row[2], active_version_id=str(row[3] or "")) for row in projects}
         from .versioning import HtmlVersion
         for row in versions:
             project = self._projects.get(str(row[1]))
@@ -166,10 +209,19 @@ class PostgresHtmlWorkspaceService(HtmlWorkspaceService):
 
     def _persist(self, project: HtmlProject) -> None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("insert into runtime_html_projects values (%s,%s,%s) on conflict(project_id) do update set owner_user_id=excluded.owner_user_id,current_version_id=excluded.current_version_id", (project.project_id, project.owner_user_id, project.current_version_id))
+            cursor.execute("insert into runtime_html_projects values (%s,%s,%s,%s) on conflict(project_id) do update set owner_user_id=excluded.owner_user_id,current_version_id=excluded.current_version_id,active_version_id=excluded.active_version_id", (project.project_id, project.owner_user_id, project.current_version_id, project.active_version_id))
             cursor.execute("delete from runtime_html_versions where project_id = %s", (project.project_id,))
             for position, version in enumerate(project.versions):
-                cursor.execute("insert into runtime_html_versions values (%s,%s,%s,%s,%s,%s)", (version.version_id, project.project_id, version.title, version.html, json.dumps(version.teaching_steps, ensure_ascii=False), position))
+                # 显式列出全部 15 列：新增审核/序号列给安全默认值（空串 / 0）。
+                cursor.execute(
+                    "insert into runtime_html_versions ("
+                    "version_id, project_id, title, html, teaching_steps, position, "
+                    "review_state, created_at, created_by, submitted_at, reviewed_at, "
+                    "reviewed_by, review_note, version_number, content_hash"
+                    ") values (%s,%s,%s,%s,%s,%s,'','','','','','','','',%s,'')",
+                    (version.version_id, project.project_id, version.title, version.html,
+                     json.dumps(version.teaching_steps, ensure_ascii=False), position, position + 1),
+                )
 
     def get(self, project_id: str, owner_user_id: str) -> HtmlProject:
         self._refresh()
