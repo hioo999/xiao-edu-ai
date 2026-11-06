@@ -16,13 +16,29 @@ export default function AgentsAdminPage() {
   const [gradeRange, setGradeRange] = useState("3-6");
   const [published, setPublished] = useState(false);
   const [status, setStatus] = useState("");
+  const [agentsLoading, setAgentsLoading] = useState(true);
+  const [agentsError, setAgentsError] = useState("");
 
   const refresh = async () => {
     const session = currentSession();
     if (session) setAgents(await listAgents(session.accessToken));
   };
 
-  useEffect(() => { void refresh().catch((error) => setStatus(error instanceof Error ? error.message : "无法读取智能体。")); }, []);
+  const loadAgents = async () => {
+    const session = currentSession();
+    if (!session) { setAgentsLoading(false); return; }
+    setAgentsLoading(true);
+    setAgentsError("");
+    try {
+      setAgents(await listAgents(session.accessToken));
+      setAgentsLoading(false);
+    } catch (error) {
+      setAgentsLoading(false);
+      setAgentsError(error instanceof Error ? error.message : "无法读取智能体。");
+    }
+  };
+
+  useEffect(() => { void loadAgents(); }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -73,7 +89,7 @@ export default function AgentsAdminPage() {
         </AdminSection>
         <AdminSection title="AI 伙伴清单" description="学生只会看到已发布的智能体；内置伙伴可启停但不会被删除。">
           <div className="admin-panel-heading"><div><h2>AI 伙伴清单</h2><p>学生只会看到已发布的智能体；内置伙伴可启停但不会被删除。</p></div></div>
-          <div className="admin-log-table"><div className="admin-log-head"><span>名称</span><span>能力</span><span>适用年级</span><span>状态</span><span>操作</span></div>{agents.map((agent) => <div key={agent.agentId}><span>{agent.name}<small> · {agent.agentId}</small></span><span>{agent.capability}</span><span>{agent.gradeRange} 年级</span><span>{agent.published ? "已发布" : "草稿"}</span><span><button type="button" onClick={() => void toggle(agent)}>{agent.published ? "下线" : "发布"}</button><button type="button" onClick={() => void remove(agent)}>删除</button></span></div>)}</div>
+          <div className="admin-log-table"><div className="admin-log-head"><span>名称</span><span>能力</span><span>适用年级</span><span>状态</span><span>操作</span></div>{agentsLoading ? <div><span>正在读取智能体…</span><span>—</span><span>—</span><span>—</span><span>—</span></div> : agentsError ? <div className="admin-empty-action"><span>读取失败：{agentsError}</span><button type="button" onClick={() => void loadAgents()}>重试</button></div> : agents.map((agent) => <div key={agent.agentId}><span>{agent.name}<small> · {agent.agentId}</small></span><span>{agent.capability}</span><span>{agent.gradeRange} 年级</span><span>{agent.published ? "已发布" : "草稿"}</span><span><button type="button" onClick={() => void toggle(agent)}>{agent.published ? "下线" : "发布"}</button><button type="button" onClick={() => void remove(agent)}>删除</button></span></div>)}{!agentsLoading && !agentsError && agents.length === 0 && <div className="admin-empty-action"><span>暂无智能体</span><span>在上方创建第一个</span></div>}</div>
         </AdminSection>
       </AdminPageLayout>
     </AdminShell>

@@ -526,6 +526,40 @@ export async function setClassroomState(accessToken: string, classId: string, st
 export async function assignClassroomTeachers(accessToken: string, classId: string, teacherIds: string[]): Promise<void> { await classroomRequest(`/classrooms/${encodeURIComponent(classId)}/teachers`, accessToken, "PUT", { teacherIds }); }
 export async function getClassroom(accessToken: string, classId: string): Promise<{ classId: string; state: string; schedule: ClassroomSchedule | null }> { return await classroomRequest(`/classrooms/${encodeURIComponent(classId)}`, accessToken, "GET"); }
 export async function saveClassroomSchedule(accessToken: string, classId: string, schedule: ClassroomSchedule): Promise<void> { await classroomRequest(`/classrooms/${encodeURIComponent(classId)}/schedule`, accessToken, "PUT", schedule); }
+
+// 班级成员与任教关系：对应后端 apps/api/app/classrooms/routes.py 的生命周期接口。
+export type TeacherAssignmentRole = "lead" | "assistant" | "substitute";
+export interface TeacherAssignmentDetail { teacherId: string; role: TeacherAssignmentRole; validFrom: string | null; validUntil: string | null; }
+export interface TeacherAssignmentDraft { teacherId: string; role: TeacherAssignmentRole; validFrom?: string | null; validUntil?: string | null; }
+export interface ClassroomEnrollmentResult { studentId: string; classId: string; previousClassId: string | null; joinedAt: string; }
+export interface StudentMembership { classId: string; active: boolean; joinedAt: string; leftAt: string | null; reason: string; }
+
+/** 与 classroomRequest 相同，但把后端 422 / 404 的 detail 透传出来，供表单展示具体错误。 */
+async function classroomDetailRequest<T>(path: string, accessToken: string, method: string, body?: object): Promise<T> {
+  const response = await fetch(apiUrl(path), { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { detail?: string } | null;
+    throw new Error(payload?.detail ?? "课堂操作失败");
+  }
+  return await response.json() as T;
+}
+
+/** POST /classrooms/{id}/members：入班与转班同一入口，previousClassId 非空表示由原班转入。 */
+export async function enrollClassroomStudent(accessToken: string, classId: string, studentId: string, reason = ""): Promise<ClassroomEnrollmentResult> {
+  return await classroomDetailRequest<ClassroomEnrollmentResult>(`/classrooms/${encodeURIComponent(classId)}/members`, accessToken, "POST", { studentId, reason });
+}
+/** GET /classrooms/{id}/staff：读取当前生效的任教关系（主讲 / 助教 / 代课及有效期）。 */
+export async function listClassroomStaff(accessToken: string, classId: string): Promise<TeacherAssignmentDetail[]> {
+  return (await classroomDetailRequest<{ assignments: TeacherAssignmentDetail[] }>(`/classrooms/${encodeURIComponent(classId)}/staff`, accessToken, "GET")).assignments;
+}
+/** PUT /classrooms/{id}/staff：全量替换该班任教关系，后端校验 role 与 validUntil > validFrom。 */
+export async function updateClassroomStaff(accessToken: string, classId: string, assignments: TeacherAssignmentDraft[]): Promise<TeacherAssignmentDetail[]> {
+  return (await classroomDetailRequest<{ classId: string; assignments: TeacherAssignmentDetail[] }>(`/classrooms/${encodeURIComponent(classId)}/staff`, accessToken, "PUT", { assignments })).assignments;
+}
+/** GET /classrooms/students/{id}/memberships：学生班级成员历史（含 joinedAt / leftAt / reason）。 */
+export async function listStudentMemberships(accessToken: string, studentId: string): Promise<StudentMembership[]> {
+  return (await classroomDetailRequest<{ memberships: StudentMembership[] }>(`/classrooms/students/${encodeURIComponent(studentId)}/memberships`, accessToken, "GET")).memberships;
+}
 export interface OrganizationSettings { displayName: string; studentHomeEnabled: boolean; maintenanceMessage: string; showcaseColumns: number; showcaseRows: number; showcaseSort: "featured" | "newest" | "popular"; showcaseKind: "all" | "webpage" | "image" | "music" | "video"; videoDurationSeconds: 5 | 10; }
 export interface StudentAccess { enabled: boolean; displayName: string; maintenanceMessage: string; showcaseColumns: number; showcaseRows: number; showcaseSort: "featured" | "newest" | "popular"; showcaseKind: "all" | "webpage" | "image" | "music" | "video"; videoDurationSeconds: 5 | 10; }
 export async function getOrganizationSettings(accessToken: string): Promise<OrganizationSettings> { const response = await fetch(apiUrl("/settings"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取系统设置"); return await response.json() as OrganizationSettings; }

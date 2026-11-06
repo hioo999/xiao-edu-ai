@@ -122,6 +122,8 @@ export default function ProvidersAdminPage() {
   const [connectionState, setConnectionState] = useState<ConnectionState>("idle");
   const [draft, setDraft] = useState<ProviderDraft>(emptyDraft("text", 1));
   const [status, setStatus] = useState("");
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState("");
   const activeProviders = useMemo(() => providers.filter((provider) => provider.capability === capability).sort((left, right) => left.priority - right.priority), [providers, capability]);
   const presetGroups = useMemo(() => presets[capability].reduce<Record<string, Array<{ preset: ProviderPreset; index: number }>>>((groups, preset, index) => {
     groups[preset.group] = [...(groups[preset.group] ?? []), { preset, index }];
@@ -151,7 +153,19 @@ export default function ProvidersAdminPage() {
     setCalls(nextCalls);
   };
 
-  useEffect(() => { void refresh().catch(() => setStatus("暂时无法读取服务端配置或调用记录。")); }, []);
+  const loadList = async () => {
+    setListLoading(true);
+    setListError("");
+    try {
+      await refresh();
+      setListLoading(false);
+    } catch (error) {
+      setListLoading(false);
+      setListError(error instanceof Error ? error.message : "暂时无法读取服务端配置或调用记录。");
+    }
+  };
+
+  useEffect(() => { void loadList(); }, []);
   useEffect(() => {
     const provider = activeProviders[selectedSlot];
     setDraft(provider ? { providerId: provider.provider_id, providerKind: provider.provider_kind, modelId: provider.model_id, apiKey: "", baseUrl: provider.base_url, enabled: provider.enabled, modelCatalog: provider.model_catalog ?? [] } : draftForPreset(capability, selectedSlot + 1));
@@ -319,6 +333,6 @@ export default function ProvidersAdminPage() {
       </div>
     </section>
 
-    <section className="admin-panel provider-log" id="model-call-log"><div className="admin-panel-heading"><div><h2>最近调用与自动切换</h2><p>显示真实模型调用记录，用于定位异常、额度用尽和降级情况。</p></div><a href="/admin/quotas">查看额度 →</a></div><div className="admin-log-table"><div className="admin-log-head"><span>时间</span><span>能力</span><span>API 配置</span><span>结果</span><span>机构</span></div>{calls.length ? calls.map((call, index) => <div key={`${call.created_at}-${index}`}><span>{new Date(call.created_at).toLocaleString("zh-CN", { hour12: false })}</span><span>{call.capability}</span><span>{call.provider_id}</span><span className={call.outcome === "succeeded" ? "log-success" : "log-warning"}>{call.outcome}</span><span>{call.organization_id}</span></div>) : <div><span>暂无真实调用记录</span><span>—</span><span>—</span><span>—</span><span>—</span></div>}</div></section>
+    <section className="admin-panel provider-log" id="model-call-log"><div className="admin-panel-heading"><div><h2>最近调用与自动切换</h2><p>显示真实模型调用记录，用于定位异常、额度用尽和降级情况。</p></div><a href="/admin/quotas">查看额度 →</a></div><div className="admin-log-table"><div className="admin-log-head"><span>时间</span><span>能力</span><span>API 配置</span><span>结果</span><span>机构</span></div>{listLoading ? <div><span>正在读取调用记录…</span><span>—</span><span>—</span><span>—</span><span>—</span></div> : listError ? <div className="admin-empty-action"><span>读取失败：{listError}</span><button type="button" onClick={() => void loadList()}>重试</button></div> : calls.length ? calls.map((call, index) => <div key={`${call.created_at}-${index}`}><span>{new Date(call.created_at).toLocaleString("zh-CN", { hour12: false })}</span><span>{call.capability}</span><span>{call.provider_id}</span><span className={call.outcome === "succeeded" ? "log-success" : "log-warning"}>{call.outcome}</span><span>{call.organization_id}</span></div>) : <div className="admin-empty-action"><span>暂无真实调用记录</span><a href="/admin/operations">查看系统运维 →</a></div>}</div></section>
   </main></AdminShell>;
 }

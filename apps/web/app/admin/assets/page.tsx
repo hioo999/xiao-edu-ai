@@ -34,6 +34,8 @@ export default function AssetsAdminPage() {
   const [publishUrls, setPublishUrls] = useState<Record<string, string>>({});
   const [trashed, setTrashed] = useState<CreativeWork[]>([]);
   const [retentionDays, setRetentionDays] = useState(30);
+  const [uploadError, setUploadError] = useState("");
+  const [lastUploaded, setLastUploaded] = useState<{ assetId: string; title: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const refreshTrash = async () => {
@@ -107,21 +109,26 @@ export default function AssetsAdminPage() {
     const files = Array.from(fileInput.current?.files ?? []);
     if (!session || files.length === 0) return setStatus("请先选择一个 .html 文件或 .zip 网站工程包。");
     setUploading(true);
+    setUploadError("");
+    setLastUploaded(null);
     try {
       let done = 0;
+      let firstUploaded: { assetId: string; title: string } | null = null;
       const prepared: WorkDeployment[] = [];
       for (const file of files) {
         const result = await uploadExternalWork(session.accessToken, file, uploadTitle, targetStudentId);
+        if (!firstUploaded) firstUploaded = { assetId: result.assetId, title: result.title || file.name };
         if (publishExample && !targetStudentId) await reviewWork(session.accessToken, result.assetId, "approved", true);
         if (result.deployment) prepared.push(result.deployment);
         done += 1;
       }
       setDeployments((current) => [...prepared, ...current]);
       setStatus(`${done} 件${targetStudentId ? "学生作品" : "平台作品"}已导入${publishExample && !targetStudentId ? "并已精选上架到作品墙。" : "，保存后可在作品管理中编辑和发布。"}`);
+      setLastUploaded(firstUploaded);
       setUploadTitle("");
       if (fileInput.current) fileInput.current.value = "";
       await refresh();
-    } catch (error) { setStatus(error instanceof Error ? error.message : "作品导入失败。"); }
+    } catch (error) { setUploadError(error instanceof Error ? error.message : "作品导入失败。"); }
     finally { setUploading(false); }
   }
 
@@ -144,7 +151,7 @@ export default function AssetsAdminPage() {
   return (
     <AdminShell active="/admin/assets">
       <AdminPageLayout eyebrow="ADD WORKS" title="添加作品" description="将管理员准备的作品文件加入平台，再到作品管理中编辑、发布和下架。" actions={<a className="admin-primary-button" href="/admin/courses">上传课件</a>}>
-        <AdminSection title="添加作品文件" description="HTML 用于静态网页，ZIP 用于保存含数据库或后端的 Web 工程。导入后可以归属学生或作为平台作品。"><div className="settings-form"><label>作品名称（可选）<input value={uploadTitle} onChange={(event) => setUploadTitle(event.target.value)} placeholder="例如：太阳系探索网站" /></label><label>归属学生（可选，可搜索选择）<input value={studentQuery} onChange={(event) => setStudentQuery(event.target.value)} placeholder="输入学生账号或用户 ID 搜索" /><select value={targetStudentId} onChange={(event) => setTargetStudentId(event.target.value)}><option value="">不归属：作为平台作品</option>{visibleStudents.map((student) => <option key={student.userId} value={student.userId}>{student.username} · {student.classId ?? "未分班"}</option>)}</select></label><label className="api-editor__switches"><input type="checkbox" checked={publishExample} disabled={Boolean(targetStudentId)} onChange={(event) => setPublishExample(event.target.checked)} /> 作为平台作品：导入后直接精选上架到学生作品墙</label><label>选择文件（可多选）<input ref={fileInput} type="file" multiple accept=".html,.htm,.zip,text/html,application/zip" /></label><button type="button" className="admin-primary-button" disabled={uploading} onClick={() => void upload()}>{uploading ? "正在上传…" : "添加到作品库"}</button></div></AdminSection>
+        <AdminSection title="添加作品文件" description="HTML 用于静态网页，ZIP 用于保存含数据库或后端的 Web 工程。导入后可以归属学生或作为平台作品。"><div className="settings-form"><label>作品名称（可选）<input value={uploadTitle} onChange={(event) => setUploadTitle(event.target.value)} placeholder="例如：太阳系探索网站" /></label><label>归属学生（可选，可搜索选择）<input value={studentQuery} onChange={(event) => setStudentQuery(event.target.value)} placeholder="输入学生账号或用户 ID 搜索" /><select value={targetStudentId} onChange={(event) => setTargetStudentId(event.target.value)}><option value="">不归属：作为平台作品</option>{visibleStudents.map((student) => <option key={student.userId} value={student.userId}>{student.username} · {student.classId ?? "未分班"}</option>)}</select></label><label className="api-editor__switches"><input type="checkbox" checked={publishExample} disabled={Boolean(targetStudentId)} onChange={(event) => setPublishExample(event.target.checked)} /> 作为平台作品：导入后直接精选上架到学生作品墙</label><label>选择文件（可多选）<input ref={fileInput} type="file" multiple accept=".html,.htm,.zip,text/html,application/zip" /></label><button type="button" className="admin-primary-button" disabled={uploading} onClick={() => void upload()}>{uploading ? "正在上传…" : "添加到作品库"}</button></div>{uploadError && <div className="admin-feedback" role="alert">{uploadError}</div>}{lastUploaded && <div className="admin-empty-action"><span>下一步：为「{lastUploaded.title}」补全标题、封面、年级和展示范围。</span><a className="admin-primary-button" href={`/admin/showcase?edit=${encodeURIComponent(lastUploaded.assetId)}`}>去编辑这件作品的资料 →</a></div>}</AdminSection>
         {visibleDeployments.length > 0 && <AdminSection title="作品预览登记" description="ZIP 包只做安全保存和解析，不会在平台服务器直接执行。请在独立沙箱或云服务部署，再登记 HTTPS 预览地址。"><div className="admin-log-table"><div className="admin-log-head"><span>作品</span><span>工程类型</span><span>依赖</span><span>环境变量模板</span><span>数据库</span><span>发布</span></div>{visibleDeployments.map((deployment) => <div key={deployment.deploymentId}><span>{works.find((work) => work.assetId === deployment.assetId)?.title ?? deployment.assetId}</span><span>{deployment.projectType}</span><span>{deployment.manifest.dependencies.length} 项</span><span>{Object.keys(deployment.envTemplate).slice(0, 3).join(", ") || "—"}</span><span>{deployment.manifest.hasDatabaseHint ? "需要" : "无"}</span><span><small>{deployment.state === "published" ? "已发布" : "待登记"}</small><input aria-label={`${deployment.deploymentId} HTTPS 预览地址`} value={publishUrls[deployment.deploymentId] ?? deployment.publishedUrl} onChange={(event) => setPublishUrls((current) => ({ ...current, [deployment.deploymentId]: event.target.value }))} placeholder="https://example.com" /><button type="button" onClick={() => void publishDeployment(deployment)}>{deployment.state === "published" ? "更新地址" : "登记发布"}</button></span></div>)}</div></AdminSection>}
         <AdminSection title="作品库" description="作品可在作品管理中发布和维护；删除会把作品移入下面的回收站，30 天内可恢复。" toolbar={<><label className="admin-toolbar__select">类型筛选<select value={filter} disabled={loading} onChange={(event) => setFilter(event.target.value)}><option value="all">全部类型</option><option value="webpage">网页</option><option value="image">图片</option><option value="music">音乐</option><option value="video">视频</option><option value="text">文字</option></select></label><label className="admin-toolbar__select">来源筛选<select value={originFilter} disabled={loading} onChange={(event) => setOriginFilter(event.target.value as WorkOrigin | "all")}><option value="all">全部来源</option><option value="student">学生创作</option><option value="teacher_upload">教师上传</option><option value="platform">平台示例</option></select></label></>}>{status && <div className="admin-feedback" role="status">{status}</div>}<div className="admin-log-table"><div className="admin-log-head"><span>作品</span><span>类型</span><span>来源</span><span>发布状态</span><span>操作</span></div>{loading ? <div><span>正在读取作品库…</span><span>—</span><span>—</span><span>—</span><span>—</span></div> : visibleWorks.map((work) => <div key={work.assetId}><span>{work.title}</span><span>{work.kind}</span><span>{workOriginLabel(work)} · {work.ownerUserId}{work.originRef ? ` · ${work.originRef}` : ""}</span><span>{work.reviewState === "approved" ? "已发布" : work.reviewState === "rejected" ? "已下架" : "待处理"}{work.featured ? " · 精选" : ""}</span><span><a href="/admin/showcase">作品管理</a><button type="button" onClick={() => void remove(work)}>删除</button></span></div>)}{!loading && visibleWorks.length === 0 && <div className="admin-empty-action"><span>暂无符合条件的作品</span><a href="/admin/showcase">去作品管理 →</a></div>}</div></AdminSection>
         <AdminSection title="回收站" description={`已删除的作品会在这里保留 ${retentionDays} 天，期间可以随时恢复；超过保留期后建议彻底删除。`}><div className="admin-log-table"><div className="admin-log-head"><span>作品</span><span>删除时间</span><span>删除人</span><span>保留期</span><span>操作</span></div>{trashed.map((work) => <div key={work.assetId}><span>{work.title}</span><span>{work.deletedAt ? new Date(work.deletedAt).toLocaleString("zh-CN") : "—"}</span><span>{work.deletedBy || "—"}{work.deletedReason ? ` · ${work.deletedReason}` : ""}</span><span>{retainedDays(work) >= retentionDays ? `已超过 ${retentionDays} 天，可彻底删除` : `已保留 ${retainedDays(work)}/${retentionDays} 天`}</span><span><button type="button" onClick={() => void restore(work)}>恢复</button><button type="button" onClick={() => void purge(work)}>彻底删除</button></span></div>)}{trashed.length === 0 && <div className="admin-empty-action"><span>回收站是空的</span><a href="/admin/showcase">去作品管理 →</a></div>}</div></AdminSection>
