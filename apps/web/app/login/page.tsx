@@ -33,7 +33,7 @@ export default function LoginPage() {
         <span className="auth-card__mascot" aria-hidden="true">✦</span>
         <p className="auth-card__eyebrow">WELCOME BACK</p>
         <h1>欢迎回来！</h1>
-        <p className="auth-card__intro">学生、老师和家长使用分配的账号登录。</p>
+        <p className="auth-card__intro">学生和老师使用分配的账号登录。</p>
         <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <label>我的平台账号<input value={username} onChange={(event) => setUsername(event.target.value)} placeholder="例如：AI2026001" autoComplete="username" /></label>
           <label>登录密码<input value={password} onChange={(event) => setPassword(event.target.value)} type="password" placeholder="请输入密码" autoComplete="current-password" /></label>

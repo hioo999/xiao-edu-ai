@@ -10,7 +10,7 @@ test("admin assets page supports safe HTML and ZIP project uploads", async () =>
   assert.match(source, /listStudents/);
   assert.match(source, /multiple accept=/);
   assert.match(source, /WorkDeployment/);
-  assert.match(source, /工程部署与预览/);
+  assert.match(source, /作品预览登记/);
   assert.match(source, /manifest\.dependencies\.length/);
   assert.match(source, /登记 HTTPS 预览地址/);
   assert.match(source, /publishWorkDeployment/);
@@ -39,4 +39,18 @@ test("generated webpage preview stays isolated from the platform origin", async 
   const page = await readFile(new URL("../app/works/[id]/page.tsx", import.meta.url), "utf8");
   assert.match(page, /sandbox="allow-scripts" srcDoc=\{html\}/);
   assert.doesNotMatch(page, /sandbox="allow-scripts allow-same-origin"/);
+});
+
+test("work detail page lists live share links and can revoke them", async () => {
+  const page = await readFile(new URL("../app/works/[id]/page.tsx", import.meta.url), "utf8");
+  const client = await readFile(new URL("../src/api-client.ts", import.meta.url), "utf8");
+  assert.match(client, /export async function listWorkShares/);
+  assert.match(client, /export async function revokeShare/);
+  assert.match(client, /\/shares\/\$\{encodeURIComponent\(token\)\}\/revoke/);
+  assert.match(page, /listWorkShares/);
+  assert.match(page, /revokeShare/);
+  assert.match(page, /已分享链接/);
+  assert.match(page, /撤销/);
+  assert.match(page, /立刻生效/);
+  assert.match(page, /window\.confirm/);
 });

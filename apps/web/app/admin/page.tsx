@@ -1,13 +1,108 @@
 "use client";
+
 import { useEffect, useMemo, useState } from "react";
+
 import { AdminShell } from "./components/admin-shell";
 import { AdminPageLayout, AdminSection } from "./components/admin-page-layout";
-import { CreativeWork, currentSession, listClassrooms, listDeadLetters, listProviders, listReviewWorks, DeadLetterJob, ManagedClassroom, ProviderSummary } from "../../src/api-client";
+import { CreativeWork, currentSession, listProviders, listReviewWorks, ProviderSummary } from "../../src/api-client";
+
+/** 首页运营总览展示的四类创作能力，顺序与 AI 能力中心一致。 */
+const capabilityLabels: Record<string, string> = { text: "文字模型", image: "图片模型", video: "视频模型", music: "音乐模型" };
+const capabilityBadges: Record<string, string> = { text: "文", image: "图", video: "影", music: "乐" };
 
 export default function AdminHomePage() {
-  const [classrooms, setClassrooms] = useState<ManagedClassroom[]>([]); const [works, setWorks] = useState<CreativeWork[]>([]); const [providers, setProviders] = useState<ProviderSummary[]>([]); const [deadLetters, setDeadLetters] = useState<DeadLetterJob[]>([]); const [status, setStatus] = useState("");
-  useEffect(() => { const session = currentSession(); if (!session) return setStatus("请先登录管理员账号以读取平台真实数据。"); void Promise.all([listClassrooms(session.accessToken), listReviewWorks(session.accessToken), listProviders(session.accessToken), listDeadLetters(session.accessToken)]).then(([nextClassrooms, nextWorks, nextProviders, nextDeadLetters]) => { setClassrooms(nextClassrooms); setWorks(nextWorks); setProviders(nextProviders); setDeadLetters(nextDeadLetters); }).catch(() => setStatus("部分运营数据暂时无法读取，请检查登录状态和服务连接。")); }, []);
-  const onlineStudents = useMemo(() => classrooms.reduce((total, item) => total + item.onlineStudents, 0), [classrooms]); const pendingWorks = useMemo(() => works.filter((item) => item.reviewState === "pending").length, [works]); const enabledProviders = useMemo(() => providers.filter((item) => item.enabled), [providers]);
-  const actions = [{ label: "待审核作品", count: pendingWorks, href: "/admin/showcase", tone: pendingWorks ? "attention" : "ready" }, { label: "失败生成任务", count: deadLetters.length, href: "/admin/jobs", tone: deadLetters.length ? "attention" : "ready" }, { label: "未配置能力", count: 4 - new Set(enabledProviders.map((item) => item.capability)).size, href: "/admin/providers", tone: enabledProviders.length === 0 ? "attention" : "ready" }];
-  return <AdminShell><AdminPageLayout eyebrow="PLATFORM CONTROL CENTER" title="平台运营总览" description="实时汇总课堂、作品与 AI 能力配置。" actions={<><a href="/admin/providers">配置 AI 能力</a><a className="admin-button--quiet" href="/admin/courses">新建课程</a></>}>{status && <div className="admin-feedback" role="status">{status}</div>}<div className="admin-metrics"><article><span>课堂在线学生</span><strong>{onlineStudents}</strong><p>来自 {classrooms.length} 个已创建课堂</p></article><article><span>已保存创作作品</span><strong>{works.length}</strong><p>平台作品总量</p></article><article><span>待审核作品</span><strong>{pendingWorks}</strong><p>需要教师或管理员处理</p></article><article><span>已启用模型配置</span><strong className={enabledProviders.length ? "healthy" : ""}>{enabledProviders.length || "未配置"}</strong><p>真实读取模型配置</p></article></div><AdminSection title="下一步行动" description="优先处理会影响学生使用和内容发布的事项。"><div className="admin-action-center">{actions.map((item) => <a className={`admin-action-card admin-action-card--${item.tone}`} href={item.href} key={item.label}><span>{item.count}</span><div><strong>{item.label}</strong><small>{item.count ? "需要处理" : "当前没有待处理项"}</small></div><b>→</b></a>)}</div></AdminSection><AdminSection title="AI 能力运行状态" description="只显示已启用、可参与降级队列的模型配置。" toolbar={<a href="/admin/providers">管理配置 →</a>}><div className="capability-status-grid">{["text", "image", "video", "music"].map((capability) => { const model = enabledProviders.find((item) => item.capability === capability); const label = capability === "text" ? "文字模型" : capability === "image" ? "图片模型" : capability === "video" ? "视频模型" : "音乐模型"; return <article key={capability}><div className="capability-status__icon">{label.slice(0, 1)}</div><div><strong>{label}</strong><p>{model ? `${model.provider_kind} · ${model.model_id || "未填写模型"}` : "暂未配置"}</p></div><b>{enabledProviders.filter((item) => item.capability === capability).length}</b><small>可用配置</small><div className="quota-bar"><i style={{ width: model ? "100%" : "0%" }} /></div></article>; })}</div></AdminSection><div className="admin-dashboard-grid"><AdminSection title="实时课堂" description="当前课堂和需要帮助的学生。" toolbar={<a href="/admin/classrooms">查看全部 →</a>}><div className="admin-list">{classrooms.slice(0, 4).map((item) => <div key={item.classId}><span className="list-icon list-icon--blue">班</span><p><strong>{item.classId}</strong><small>{item.onlineStudents} 人在线 · {item.helpNeeded} 人需要帮助</small></p><em className={item.state === "open" ? "" : "muted"}>{item.state === "open" ? "进行中" : item.state === "paused" ? "已暂停" : "已结束"}</em></div>)}{classrooms.length === 0 && <div><p><strong>暂无已创建课堂</strong><small>请从课堂管理创建班级。</small></p></div>}</div></AdminSection><AdminSection title="快捷操作" description="常用运营入口。"><div className="quick-actions"><a href="/admin/organizations">＋ 批量生成学生账号</a><a href="/admin/courses">＋ 上传课程课件</a><a href="/admin/providers">＋ 添加 API 配置</a><a href="/admin/agents">＋ 创建智能体</a></div></AdminSection></div></AdminPageLayout></AdminShell>;
+  const [works, setWorks] = useState<CreativeWork[]>([]);
+  const [providers, setProviders] = useState<ProviderSummary[]>([]);
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    const session = currentSession();
+    if (!session) {
+      setStatus("请先登录管理员账号以读取平台真实数据。");
+      return;
+    }
+    void listReviewWorks(session.accessToken).then(setWorks).catch(() => setStatus("作品数据暂时无法读取，请检查登录状态和服务连接。"));
+    void listProviders(session.accessToken).then(setProviders).catch(() => setStatus("AI 能力状态暂时无法读取，请检查登录状态和服务连接。"));
+  }, []);
+
+  const pendingWorks = useMemo(() => works.filter((item) => item.reviewState === "pending").length, [works]);
+  const actions = [
+    { label: "批量分发账号", count: 0, href: "/admin/organizations", tone: "ready" },
+    { label: "添加作品", count: works.length, href: "/admin/showcase", tone: "ready" },
+    { label: "上传课件", count: 0, href: "/admin/courses", tone: "ready" },
+  ];
+  const capabilityRows = useMemo(
+    () => (["text", "image", "video", "music"] as const).map((capability) => {
+      const enabled = providers.filter((provider) => provider.capability === capability && provider.enabled);
+      return {
+        capability,
+        label: capabilityLabels[capability],
+        badge: capabilityBadges[capability],
+        enabledCount: enabled.length,
+        model: enabled[0]?.model_id ?? "",
+      };
+    }),
+    [providers],
+  );
+
+  return (
+    <AdminShell>
+      <AdminPageLayout
+        eyebrow="XINGYA ADMIN"
+        title="平台运营总览"
+        description="集中处理账号分发、作品加入和课件上传，并随时确认四类 AI 能力是否可用。"
+        actions={<><a href="/admin/providers">配置 AI 能力</a><a className="admin-button--quiet" href="/admin/showcase">添加作品</a></>}
+      >
+        {status && <div className="admin-feedback" role="status">{status}</div>}
+        <div className="admin-metrics">
+          <article><span>平台作品</span><strong>{works.length}</strong><p>管理员已加入的平台作品</p></article>
+          <article><span>待处理作品</span><strong>{pendingWorks}</strong><p>需要确认展示状态</p></article>
+          <article><span>课件入口</span><strong>上传</strong><p>上传后分类并分发</p></article>
+          <article><span>账号入口</span><strong>分发</strong><p>批量创建学生和老师账号</p></article>
+        </div>
+        <AdminSection
+          title="AI 能力运行状态"
+          description="文字、图片、视频和音乐四类能力是否已有可用模型；缺少供应商时学生端会提示老师先配置。"
+          toolbar={<a href="/admin/providers">配置 AI 能力</a>}
+        >
+          <div className="capability-status-grid">
+            {capabilityRows.map((row) => <article key={row.capability}>
+              <span className="capability-status__icon">{row.badge}</span>
+              <strong>{row.label}</strong>
+              <b>{row.enabledCount} 个可用</b>
+              <p>{row.model || "尚未配置可用模型"}</p>
+              <small>{row.enabledCount > 0 ? "学生可正常创作" : "待配置"}</small>
+            </article>)}
+          </div>
+        </AdminSection>
+        <AdminSection title="快捷任务" description="从这里开始完成当前最常用的后台工作。">
+          <div className="admin-action-center">
+            {actions.map((item) => <a className={`admin-action-card admin-action-card--${item.tone}`} href={item.href} key={item.label}>
+              <span>{item.count || "→"}</span>
+              <div><strong>{item.label}</strong><small>{item.label === "添加作品" ? `${item.count} 件作品已加入` : "进入操作流程"}</small></div>
+              <b>→</b>
+            </a>)}
+          </div>
+        </AdminSection>
+        <AdminSection title="最近加入的作品" description="管理员添加到平台的作品，后续可在作品管理中编辑和下架。" toolbar={<a href="/admin/showcase">查看全部 →</a>}>
+          <div className="admin-list">
+            {works.slice(0, 5).map((item) => <div key={item.assetId}>
+              <span className="list-icon list-icon--blue">作</span>
+              <p><strong>{item.title}</strong><small>{item.kind} · {item.ownerUserId}</small></p>
+              <em>{item.reviewState === "approved" ? "已发布" : item.reviewState === "rejected" ? "已下架" : "待处理"}</em>
+            </div>)}
+            {works.length === 0 && <div><p><strong>还没有加入作品</strong><small>从“作品管理”添加第一件作品。</small></p></div>}
+          </div>
+        </AdminSection>
+        <AdminSection title="后台范围" description="V1 只保留可上线验证的核心管理能力。">
+          <div className="quick-actions">
+            <a href="/admin/users">管理学生和老师账号</a>
+            <a href="/admin/courses">上传和分发课件</a>
+            <a href="/admin/showcase">维护作品内容</a>
+            <a href="/admin/polish">配置基础提示词</a>
+          </div>
+        </AdminSection>
+      </AdminPageLayout>
+    </AdminShell>
+  );
 }

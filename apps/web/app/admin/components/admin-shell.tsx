@@ -4,32 +4,26 @@ import { ReactNode, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
-  Archive,
   Bot,
-  BrainCircuit,
   Building2,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
-  Database,
-  FileStack,
+  Cpu,
   Gauge,
   GraduationCap,
   KeyRound,
   LayoutDashboard,
-  Library,
+  Lightbulb,
   ListChecks,
   LoaderCircle,
   LockKeyhole,
   LogOut,
-  MonitorCog,
   Palette,
+  ScrollText,
+  School,
   Settings,
   ShieldCheck,
-  Sparkles,
   UsersRound,
-  WalletCards,
-  WandSparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -40,30 +34,28 @@ type AdminNavItem = { href: string; label: string; icon: LucideIcon; description
 const groups: Array<{ label: string; items: AdminNavItem[] }> = [
   { label: "平台概览", items: [{ href: "/admin", label: "工作台", icon: LayoutDashboard, description: "关键运营指标" }] },
   { label: "教学运营", items: [
-    { href: "/admin/organizations", label: "机构与账号", icon: Building2, description: "机构和批量账号" },
+    { href: "/admin/organizations", label: "账号分发", icon: Building2, description: "批量创建和分配账号" },
     { href: "/admin/users", label: "账号管理", icon: UsersRound, description: "师生生命周期" },
-    { href: "/admin/parents", label: "家长账号", icon: UsersRound, description: "家长账号与学生绑定" },
-    { href: "/admin/courses", label: "课程与教学", icon: GraduationCap, description: "课程发布和课件" },
-    { href: "/admin/classrooms", label: "课堂管理", icon: MonitorCog, description: "课堂与在线状态" },
-    { href: "/admin/showcase", label: "作品与案例", icon: Palette, description: "作品墙和示例" },
-    { href: "/admin/inspiration", label: "灵感库", icon: Sparkles, description: "灵感卡片" },
+    { href: "/admin/courses", label: "课件管理", icon: GraduationCap, description: "上传和分发课件" },
+    { href: "/admin/showcase", label: "作品管理", icon: Palette, description: "添加和维护作品" },
+    { href: "/admin/assets", label: "添加作品", icon: Palette, description: "导入作品文件" },
+    { href: "/admin/classrooms", label: "课堂管理", icon: School, description: "课堂开放与排课" },
   ] },
-  { label: "AI 能力中心", items: [
-    { href: "/admin/providers", label: "AI 能力中心", icon: BrainCircuit, description: "模型和降级链路" },
-    { href: "/admin/polish", label: "提示词润色", icon: WandSparkles, description: "学生输入优化" },
-    { href: "/admin/agents", label: "智能体", icon: Bot, description: "学生可用的 AI 伙伴" },
-    { href: "/admin/skills", label: "Skills", icon: Archive, description: "可复用能力" },
-    { href: "/admin/mcp", label: "MCP 工具", icon: Database, description: "外部工具连接" },
-    { href: "/admin/knowledge", label: "知识库", icon: Library, description: "课程知识与检索" },
-    { href: "/admin/quotas", label: "额度与成本", icon: WalletCards, description: "Token 与任务额度" },
+  { label: "AI 能力", items: [
+    { href: "/admin/providers", label: "AI 能力中心", icon: Cpu, description: "模型供应商与降级" },
+    { href: "/admin/agents", label: "智能体", icon: Bot, description: "学生可见 AI 伙伴" },
   ] },
-  { label: "平台治理", items: [
-    { href: "/admin/assets", label: "文件与资源", icon: FileStack, description: "上传和存储" },
-    { href: "/admin/jobs", label: "生成任务", icon: ListChecks, description: "队列和重试" },
-    { href: "/admin/moderation", label: "安全审核", icon: ShieldCheck, description: "内容风控" },
-    { href: "/admin/audit", label: "安全与审计", icon: ClipboardCheck, description: "操作追踪" },
-    { href: "/admin/operations", label: "系统运维", icon: Gauge, description: "健康和备份" },
-    { href: "/admin/settings", label: "系统设置", icon: Settings, description: "全局开关" },
+  { label: "内容与安全", items: [
+    { href: "/admin/inspiration", label: "灵感库", icon: Lightbulb, description: "发布创作灵感卡" },
+    { href: "/admin/moderation", label: "安全审核", icon: ShieldCheck, description: "敏感词与审核模式" },
+  ] },
+  { label: "系统", items: [
+    { href: "/admin/polish", label: "提示词配置", icon: Settings, description: "基础 AI 提示词" },
+    { href: "/admin/quotas", label: "额度与调用", icon: Gauge, description: "额度与用量日志" },
+    { href: "/admin/jobs", label: "生成任务", icon: ListChecks, description: "媒体任务队列" },
+    { href: "/admin/audit", label: "安全审计", icon: ScrollText, description: "操作记录与导出" },
+    { href: "/admin/operations", label: "系统运维", icon: Activity, description: "存储/队列/运行时" },
+    { href: "/admin/settings", label: "系统设置", icon: Settings, description: "基础配置和操作记录" },
   ] },
 ];
 
@@ -111,7 +103,7 @@ export function AdminShell({ children, active = "/admin" }: { children: ReactNod
       <button className="admin-collapse" type="button" aria-label={collapsed ? "展开后台菜单" : "收起后台菜单"} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <><ChevronLeft size={17} aria-hidden="true" /> 收起菜单</>}</button>
     </aside>
     <section className="admin-main">
-      <header className="admin-topbar"><div className="admin-topbar__title"><span className="admin-breadcrumb">平台管理 / {activeLabel}</span><strong>星芽 AI 创作岛</strong></div><div className="admin-topbar__actions"><span className={`admin-live-dot ${isHealthy === false ? "is-degraded" : ""}`} role="status"><Activity size={14} aria-hidden="true" /> {isHealthy === null ? "正在检查系统" : isHealthy ? "系统运行正常" : "服务连接异常"}</span><span className="admin-user-label"><LockKeyhole size={14} aria-hidden="true" /> {roleLabel} · {session.userId}</span><span className="admin-avatar" title={roleLabel} aria-label={roleLabel}>{avatarLabel}</span><button className="admin-logout" type="button" onClick={logout}><LogOut size={14} aria-hidden="true" /> 退出</button></div></header>
+      <header className="admin-topbar"><div className="admin-topbar__title"><span className="admin-breadcrumb">星芽后台 / {activeLabel}</span><strong>星芽 AI 创作岛</strong></div><div className="admin-topbar__actions"><span className={`admin-live-dot ${isHealthy === false ? "is-degraded" : ""}`} role="status"><Activity size={14} aria-hidden="true" /> {isHealthy === null ? "正在检查系统" : isHealthy ? "系统运行正常" : "服务连接异常"}</span><span className="admin-user-label"><LockKeyhole size={14} aria-hidden="true" /> {roleLabel} · {session.userId}</span><span className="admin-avatar" title={roleLabel} aria-label={roleLabel}>{avatarLabel}</span><button className="admin-logout" type="button" onClick={logout}><LogOut size={14} aria-hidden="true" /> 退出</button></div></header>
       <div className="admin-content">{children}</div>
     </section>
   </div>;

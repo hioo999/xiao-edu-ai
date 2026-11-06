@@ -196,6 +196,12 @@ class AssistanceManager:
         self._persist(classroom)
         self.audit_events.append(AuditEvent("classroom.closed", "system", class_id))
 
+    def pause(self, class_id: str) -> None:
+        classroom = self.classrooms[class_id]
+        classroom.state = ClassroomState.PAUSED
+        self._persist(classroom)
+        self.audit_events.append(AuditEvent("classroom.paused", "system", class_id))
+
     def assign_teachers(self, class_id: str, teacher_ids: set[str]) -> None:
         classroom = self.classrooms[class_id]
         classroom.teachers = teacher_ids

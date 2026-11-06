@@ -1,0 +1,148 @@
+"""Column alignment guards for the PostgreSQL storage classes.
+
+SQLite is the only backend the other tests touch, so a mismatch between the
+CREATE TABLE columns, the SELECT list and the INSERT placeholders would only
+explode in production. A tiny psycopg stub lets us assert the three lists stay
+in lockstep with the dataclasses.
+"""
+
+import sys
+from dataclasses import fields
+
+from apps.api.app.projects.catalog import CreativeAsset, PostgresCreativeAssetCatalog
+from apps.api.app.sharing.links import PostgresShareLinkService
+
+
+def _statement(sql: str) -> str:
+    return " ".join(str(sql).split())
+
+
+def _table_of(statement: str, keyword: str) -> str:
+    tokens = statement.split()
+    return tokens[tokens.index(keyword) + 1].strip("(")
+
+
+def _insert_columns(statement: str) -> list[str]:
+    start = statement.index("(")
+    end = statement.index(")", start)
+    return [column.strip() for column in statement[start + 1:end].split(",") if column.strip()]
+
+
+def _select_columns(statement: str) -> list[str]:
+    lowered = statement.lower()
+    return [column.strip() for column in statement[len("select "):lowered.index(" from ")].split(",") if column.strip()]
+
+
+class _Cursor:
+    def __init__(self, database: "_FakePsycopg") -> None:
+        self._database = database
+        self._rows: list[tuple] = []
+
+    def execute(self, sql, params=()) -> None:
+        statement = _statement(sql)
+        self._database.queries.append((statement, tuple(params)))
+        self._rows = list(self._database.select_rows.get(_table_of(statement, "from"), [])) if statement.lower().startswith("select") else []
+
+    def fetchall(self) -> list[tuple]:
+        return list(self._rows)
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def __enter__(self) -> "_Cursor":
+        return self
+
+    def __exit__(self, *exc_info) -> bool:
+        return False
+
+
+class _Connection:
+    def __init__(self, database: "_FakePsycopg") -> None:
+        self._database = database
+
+    def cursor(self) -> _Cursor:
+        return _Cursor(self._database)
+
+    def __enter__(self) -> "_Connection":
+        return self
+
+    def __exit__(self, *exc_info) -> bool:
+        return False
+
+
+class _FakePsycopg:
+    def __init__(self) -> None:
+        self.queries: list[tuple[str, tuple]] = []
+        self.select_rows: dict[str, list[tuple]] = {}
+
+    def connect(self, _url: str) -> _Connection:
+        return _Connection(self)
+
+    def statements(self, prefix: str) -> list[tuple[str, tuple]]:
+        return [(statement, params) for statement, params in self.queries if statement.lower().startswith(prefix)]
+
+
+def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypatch) -> None:
+    database = _FakePsycopg()
+    monkeypatch.setitem(sys.modules, "psycopg", database)
+    catalog = PostgresCreativeAssetCatalog("postgresql://stub/db")
+    expected = len(fields(CreativeAsset))
+    database.select_rows["runtime_creative_assets"] = [(
+        "asset-1", "project-1", "org-001", "student-001", "webpage", "同一个标题", "/preview.png", "做个网页",
+        "approved", True, "/cover.png", ["选定主题"], 3, 6, "organization", False, "小小歌词", 12, "正文", "project-001-v2",
+        "", "", "", "teacher_upload", "太阳系小网站.html",
+    )]
+
+    asset = catalog.get("asset-1", "org-001")
+    reviewed = catalog.review("asset-1", "org-001", "approved", True)
+
+    create_statement = database.statements("create")[0][0]
+    select_statement = database.statements("select")[0][0]
+    insert_statement, insert_params = database.statements("insert")[0]
+
+    assert expected == 25
+    for field in fields(CreativeAsset):
+        assert field.name in create_statement
+    assert len(_select_columns(select_statement)) == expected
+    assert _select_columns(select_statement)[-5:] == ["deleted_at", "deleted_by", "deleted_reason", "origin", "origin_ref"]
+    assert _insert_columns(insert_statement)[-1] == "origin_ref"
+    assert _insert_columns(insert_statement) == _select_columns(select_statement)
+    assert insert_statement.count("%s") == len(insert_params) == expected
+    # The positional row mapping must not shift when a column is appended.
+    assert asset.version_id == "project-001-v2"
+    assert asset.content == "正文"
+    assert asset.duration_seconds == 12
+    assert asset.lyrics == "小小歌词"
+    assert asset.process_steps == ("选定主题",)
+    assert asset.featured is True
+    assert asset.deleted_at == "" and asset.is_deleted is False
+    # ``origin`` is the provenance dimension and must survive the row mapping on
+    # its own, independently of the ``is_example`` display flag.
+    assert asset.origin == "teacher_upload" and asset.origin_ref == "太阳系小网站.html"
+    assert asset.is_example is False
+    assert reviewed.version_id == "project-001-v2"
+    assert reviewed.origin == "teacher_upload"
+    assert insert_params[19] == "project-001-v2"
+    assert tuple(insert_params[-5:]) == ("", "", "", "teacher_upload", "太阳系小网站.html")
+
+
+def test_postgres_share_links_keep_create_select_and_insert_aligned(monkeypatch) -> None:
+    database = _FakePsycopg()
+    monkeypatch.setitem(sys.modules, "psycopg", database)
+    links = PostgresShareLinkService("postgresql://stub/db")
+    database.select_rows["runtime_share_links"] = [("token-1", "asset-1", None, True, False, "org-001", "student-001", "2026-01-01T00:00:00+00:00")]
+
+    created = links.create("asset-1", expires_at=None, allow_download=False, organization_id="org-001", owner_user_id="student-001")
+    stored = links.get("token-1")
+
+    create_statement = database.statements("create")[0][0]
+    select_statement = database.statements("select")[0][0]
+    insert_statement, insert_params = database.statements("insert")[0]
+
+    assert "created_at" in create_statement
+    assert len(_select_columns(select_statement)) == 8
+    assert _insert_columns(insert_statement) == _select_columns(select_statement)
+    assert insert_statement.count("%s") == len(insert_params) == 8
+    assert insert_params[-1] == created.created_at != ""
+    assert stored.created_at == "2026-01-01T00:00:00+00:00"
+    assert [link.token for link in links.list_active_for_project("asset-1", "org-001")] == ["token-1"]

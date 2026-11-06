@@ -8,7 +8,7 @@ test("student shell exposes multimodal creative entrances", () => {
 
   assert.deepEqual(
     features.map((feature) => feature.id),
-    ["chat", "html", "image", "music", "video", "expert-team", "courses", "projects"],
+    ["chat", "html", "image", "music", "video", "courses", "projects"],
   );
 });
 

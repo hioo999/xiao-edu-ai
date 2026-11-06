@@ -265,7 +265,6 @@ test("teacher feature pages render their working surfaces", async ({ page }) => 
     ["/teacher/flows", "教学流程"],
     ["/teacher/review", "作品审核"],
     ["/teacher/reports", "学习报告"],
-    ["/teacher/knowledge", "知识库"],
     ["/teacher/exports", "课程导出"],
   ] as const;
 

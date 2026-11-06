@@ -1,3 +1,5 @@
+import { apiUrl } from "./api-client.ts";
+
 export type TeacherCourse = {
   id: string;
   title: string;
@@ -9,6 +11,8 @@ export type TeacherCourse = {
   prompts: string[];
   flow: string[];
 };
+
+export type CourseExportAudience = "teacher" | "student";
 
 export const teacherCourses: TeacherCourse[] = [
   {
@@ -36,3 +40,31 @@ export const teacherCourses: TeacherCourse[] = [
 ];
 
 export const defaultCourseUploadTypes = ["PDF 课件", "PPTX 课件", "DOCX 教案", "MP4 课堂视频", "PNG / JPG 图片"];
+
+/**
+ * Request one export artifact from the course export endpoints.
+ *
+ * @param accessToken Bearer token of the signed-in teacher.
+ * @param courseId Course to export.
+ * @param path Either `export.html` (self contained page) or `export.zip` (page + assets).
+ * @param audience `teacher` keeps the script, `student` drops it.
+ * @returns The raw response body as a Blob so the caller can save it.
+ */
+async function requestCourseExport(accessToken: string, courseId: string, path: "export.html" | "export.zip", audience: CourseExportAudience): Promise<Blob> {
+  const response = await fetch(apiUrl(`/courses/${encodeURIComponent(courseId)}/${path}?audience=${audience}`), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) throw new Error("导出课件失败");
+  return await response.blob();
+}
+
+/** Download the printable offline HTML for a course. */
+export async function exportCourseHtml(token: string, courseId: string, audience: CourseExportAudience): Promise<Blob> {
+  return requestCourseExport(token, courseId, "export.html", audience);
+}
+
+/** Download the ZIP package that bundles the offline HTML with all course materials. */
+export async function exportCoursePackage(token: string, courseId: string, audience: CourseExportAudience): Promise<Blob> {
+  return requestCourseExport(token, courseId, "export.zip", audience);
+}
+

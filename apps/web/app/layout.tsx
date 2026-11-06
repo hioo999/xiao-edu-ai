@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./no-downloads.css";
 import "./creative-island.css";
 import { StudentAccessGate } from "./components/student-access-gate";
 import { platformTitle } from "../src/platform-title";

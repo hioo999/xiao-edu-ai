@@ -6,17 +6,25 @@ from pathlib import Path
 import sqlite3
 import uuid
 
-from .models import InspirationCase
+from .models import InspirationCase, is_visible_to
+from .seeds import DEFAULT_INSPIRATION_CASES, SEED_BATCH_ID
 
 
 class InspirationCatalog:
+    # Subclasses that own another backend (for example PostgreSQL) disable the
+    # constructor hook and seed once their own connection is ready.
+    _auto_seed_defaults: bool = True
+
     def __init__(self, storage_path: str | Path | None = None) -> None:
         self._storage_path = Path(storage_path) if storage_path else None
         self._cases: dict[str, InspirationCase] = {}
+        self._seeded_batches: set[str] = set()
         if self._storage_path:
             self._storage_path.parent.mkdir(parents=True, exist_ok=True)
             self._initialize_storage()
             self._load()
+        if self._auto_seed_defaults:
+            self.seed_defaults()
 
     def _connect(self) -> sqlite3.Connection:
         if not self._storage_path:
@@ -30,6 +38,48 @@ class InspirationCatalog:
                 try: connection.execute(f"alter table inspiration_cases add column {column}")
                 except sqlite3.OperationalError: pass
             connection.execute("create table if not exists inspiration_favorites (case_id text not null, user_id text not null, organization_id text not null, primary key (case_id, user_id, organization_id))")
+            connection.execute("create table if not exists inspiration_seed_state (seed_key text primary key, applied_at text not null default (datetime('now')))")
+
+    def _seed_batch_applied(self, seed_key: str) -> bool:
+        """Returns whether the given seed batch was already applied."""
+        if seed_key in self._seeded_batches:
+            return True
+        if not self._storage_path:
+            return False
+        with self._connect() as connection:
+            row = connection.execute("select 1 from inspiration_seed_state where seed_key = ?", (seed_key,)).fetchone()
+        return row is not None
+
+    def _mark_seed_batch_applied(self, seed_key: str) -> None:
+        """Records that the given seed batch was applied, tolerating read-only storage."""
+        self._seeded_batches.add(seed_key)
+        if not self._storage_path:
+            return
+        with self._connect() as connection:
+            connection.execute("insert or ignore into inspiration_seed_state (seed_key) values (?)", (seed_key,))
+
+    def seed_defaults(self) -> int:
+        """Publishes the built-in platform inspiration cases once.
+
+        The batch marker makes repeated process starts (or repeated calls) cheap,
+        and per-case id checks guarantee that no duplicate rows are ever created
+        even when the marker is missing. An entirely empty catalog (for example a
+        freshly reset database) always gets the batch back so the shelf is never
+        empty for students.
+
+        Returns:
+            The number of seed cases that were newly written.
+        """
+        if self._seed_batch_applied(SEED_BATCH_ID) and self._cases:
+            return 0
+        created = 0
+        for case in DEFAULT_INSPIRATION_CASES:
+            if case.case_id in self._cases:
+                continue
+            self.save(case)
+            created += 1
+        self._mark_seed_batch_applied(SEED_BATCH_ID)
+        return created
 
     def _load(self) -> None:
         with self._connect() as connection:
@@ -53,10 +103,10 @@ class InspirationCatalog:
         return self.save(InspirationCase(f"case-{uuid.uuid4().hex[:12]}", title, grade_range, interests, difficulty, duration_minutes, organization_ids, prompt, capability, attachment_id, attachment_filename))
 
     def list_visible(self, organization_id: str) -> list[InspirationCase]:
-        return sorted((case for case in self._cases.values() if organization_id in case.approved_organization_ids), key=lambda item: item.case_id)
+        return sorted((case for case in self._cases.values() if is_visible_to(case, organization_id)), key=lambda item: item.case_id)
 
     def favorite(self, case_id: str, user_id: str, organization_id: str, enabled: bool) -> None:
-        if case_id not in self._cases or organization_id not in self._cases[case_id].approved_organization_ids:
+        if case_id not in self._cases or not is_visible_to(self._cases[case_id], organization_id):
             raise KeyError(case_id)
         if not self._storage_path:
             return
@@ -83,6 +133,8 @@ class InspirationCatalog:
 
 
 class PostgresInspirationCatalog(InspirationCatalog):
+    _auto_seed_defaults = False
+
     def __init__(self, database_url: str) -> None:
         super().__init__()
         try:
@@ -95,7 +147,9 @@ class PostgresInspirationCatalog(InspirationCatalog):
             cursor.execute("alter table runtime_inspiration_cases add column if not exists attachment_id text not null default ''")
             cursor.execute("alter table runtime_inspiration_cases add column if not exists attachment_filename text not null default ''")
             cursor.execute("create table if not exists runtime_inspiration_favorites (case_id text not null, user_id text not null, organization_id text not null, primary key (case_id, user_id, organization_id))")
+            cursor.execute("create table if not exists runtime_inspiration_seed_state (seed_key text primary key, applied_at timestamptz not null default now())")
         self._refresh()
+        self.seed_defaults()
 
     def _connect_postgres(self): return self._psycopg.connect(self._database_url)
     def _refresh(self) -> None:
@@ -110,9 +164,21 @@ class PostgresInspirationCatalog(InspirationCatalog):
         self._cases[case.case_id] = case
         return case
     def list_visible(self, organization_id: str) -> list[InspirationCase]: self._refresh(); return super().list_visible(organization_id)
+    def _seed_batch_applied(self, seed_key: str) -> bool:
+        if seed_key in self._seeded_batches:
+            return True
+        with self._connect_postgres() as connection, connection.cursor() as cursor:
+            cursor.execute("select 1 from runtime_inspiration_seed_state where seed_key = %s", (seed_key,))
+            # ``fetchall`` keeps the queried rows available for both real psycopg
+            # cursors and the lightweight fakes used by the unit tests.
+            return bool(cursor.fetchall())
+    def _mark_seed_batch_applied(self, seed_key: str) -> None:
+        self._seeded_batches.add(seed_key)
+        with self._connect_postgres() as connection, connection.cursor() as cursor:
+            cursor.execute("insert into runtime_inspiration_seed_state (seed_key) values (%s) on conflict do nothing", (seed_key,))
     def favorite(self, case_id: str, user_id: str, organization_id: str, enabled: bool) -> None:
         self._refresh()
-        if case_id not in self._cases or organization_id not in self._cases[case_id].approved_organization_ids: raise KeyError(case_id)
+        if case_id not in self._cases or not is_visible_to(self._cases[case_id], organization_id): raise KeyError(case_id)
         with self._connect_postgres() as connection, connection.cursor() as cursor:
             if enabled: cursor.execute("insert into runtime_inspiration_favorites values (%s,%s,%s) on conflict do nothing", (case_id, user_id, organization_id))
             else: cursor.execute("delete from runtime_inspiration_favorites where case_id = %s and user_id = %s and organization_id = %s", (case_id, user_id, organization_id))

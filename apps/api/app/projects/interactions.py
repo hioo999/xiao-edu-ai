@@ -103,3 +103,22 @@ class WorkInteractionStore:
         with self._connect() as connection:
             rows = connection.execute("select comment_id, asset_id, organization_id, author_user_id, author_role, body, created_at from work_comments where asset_id = ? and organization_id = ? order by created_at asc", (asset_id, organization_id)).fetchall()
         return [WorkComment(row["comment_id"], row["asset_id"], row["organization_id"], row["author_user_id"], row["author_role"], row["body"], row["created_at"]) for row in rows]
+
+    def delete_for_asset(self, asset_id: str) -> int:
+        """Removes likes, favorites and comments of one work; returns rows removed.
+
+        Only the permanent deletion (purge) calls this — a trashed work keeps its
+        interactions so restoring it brings the like count back untouched.
+        """
+        removed_likes = {key for key in self._likes if key[0] == asset_id}
+        removed_favorites = {key for key in self._favorites if key[0] == asset_id}
+        self._likes -= removed_likes
+        self._favorites -= removed_favorites
+        removed = len(removed_likes) + len(removed_favorites)
+        if not self._storage_path:
+            return removed
+        with self._connect() as connection:
+            connection.execute("delete from work_likes where asset_id = ?", (asset_id,))
+            connection.execute("delete from work_favorites where asset_id = ?", (asset_id,))
+            removed += max(connection.execute("delete from work_comments where asset_id = ?", (asset_id,)).rowcount, 0)
+        return removed

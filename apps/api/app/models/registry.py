@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 import json
@@ -56,25 +57,76 @@ class PublicModelProvider:
 
 
 class SecretVault:
-    def __init__(self, key: bytes) -> None:
-        self._fernet = Fernet(key)
+    """Encrypts with one primary key and decrypts with a ring of keys.
+
+    A single deployment can legitimately hold more than one key (an environment
+    variable plus the key file written by the first installation). Records
+    encrypted by any key in the ring stay readable, so no data migration is
+    needed: whichever key sealed a row, the vault tries them all on read.
+    """
+
+    def __init__(self, keys: bytes | Iterable[bytes]) -> None:
+        candidates = [keys] if isinstance(keys, (bytes, bytearray, memoryview)) else list(keys)
+        if not candidates:
+            raise ValueError("at least one provider encryption key is required")
+        self._fernets = [Fernet(bytes(candidate)) for candidate in candidates]
+        # New data is always sealed with the first key, which keeps the ring
+        # deterministic no matter how many stale keys are still accepted.
+        self._fernet = self._fernets[0]
+
+    @property
+    def key_count(self) -> int:
+        return len(self._fernets)
 
     def encrypt(self, value: str) -> str:
         return self._fernet.encrypt(value.encode()).decode()
 
     def decrypt(self, value: str) -> str:
-        return self._fernet.decrypt(value.encode()).decode()
+        error: InvalidToken | None = None
+        for fernet in self._fernets:
+            try:
+                return fernet.decrypt(value.encode()).decode()
+            except InvalidToken as invalid:
+                error = invalid
+        raise error or InvalidToken("no provider encryption key could decrypt the value")
 
 
 class ProviderRegistry:
     def __init__(self, vault: SecretVault, storage_path: str | Path | None = None) -> None:
         self._vault = vault
         self._providers: dict[str, tuple[ModelProvider, str]] = {}
+        self._unreadable_provider_ids: list[str] = []
         self._storage_path = Path(storage_path) if storage_path else None
         if self._storage_path:
             self._storage_path.parent.mkdir(parents=True, exist_ok=True)
             self._initialize_storage()
             self._load_storage()
+
+    @property
+    def unreadable_provider_ids(self) -> list[str]:
+        """Providers that exist in storage but whose API key cannot be decrypted."""
+
+        return list(self._unreadable_provider_ids)
+
+    @staticmethod
+    def stored_provider_count(storage_path: str | Path | None) -> int:
+        """Counts persisted providers without needing a working encryption key.
+
+        Used at startup to decide whether generating a fresh key file would
+        overwrite the only key able to decrypt existing rows.
+        """
+
+        if not storage_path:
+            return 0
+        path = Path(storage_path)
+        if not path.is_file():
+            return 0
+        with sqlite3.connect(path) as connection:
+            table = connection.execute("select 1 from sqlite_master where type = 'table' and name = 'model_providers'").fetchone()
+            if table is None:
+                return 0
+            row = connection.execute("select count(*) from model_providers").fetchone()
+        return int(row[0]) if row else 0
 
     def _connect(self) -> sqlite3.Connection:
         if not self._storage_path:
@@ -111,9 +163,12 @@ class ProviderRegistry:
             try:
                 api_key = self._vault.decrypt(row["encrypted_api_key"])
             except InvalidToken:
-                logger.warning(
-                    "Skipping provider with an unreadable encrypted API key",
-                    extra={"event": "provider.decrypt_failed", "provider_id": row["provider_id"]},
+                # Only the message body reaches the JSON formatter, so the
+                # provider id has to be interpolated instead of passed via extra.
+                self._unreadable_provider_ids.append(row["provider_id"])
+                logger.error(
+                    "模型供应商 %s 的 API Key 无法解密，该供应商将不可用（加密时使用的密钥不在当前密钥环中）",
+                    row["provider_id"],
                 )
                 continue
             provider = ModelProvider(
@@ -130,6 +185,13 @@ class ProviderRegistry:
                 model_catalog=tuple(self._parse_model_catalog(row["model_catalog"])),
             )
             self._providers[provider.provider_id] = (provider, row["encrypted_api_key"])
+        if self._unreadable_provider_ids:
+            logger.error(
+                "%d 个模型供应商的 API Key 无法解密（provider_id: %s），这些供应商将不可用。请检查 PROVIDER_ENCRYPTION_KEY 与 %s.provider-key 是否与加密时使用的一致。",
+                len(self._unreadable_provider_ids),
+                ", ".join(self._unreadable_provider_ids),
+                self._storage_path,
+            )
 
     def register(self, provider: ModelProvider) -> None:
         encrypted = self._vault.encrypt(provider.api_key)

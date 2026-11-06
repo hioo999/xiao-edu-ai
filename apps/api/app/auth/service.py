@@ -13,7 +13,7 @@ from argon2.exceptions import VerifyMismatchError
 from .provisioning import ProvisionedStudent, provision_students
 
 
-Role = Literal["platform_admin", "organization_admin", "teacher", "student", "parent"]
+Role = Literal["platform_admin", "organization_admin", "teacher", "student"]
 password_hasher = PasswordHasher()
 
 
@@ -191,17 +191,6 @@ class AuthService:
             password_hash=hash_password(password),
             expires_at=expires_at,
         )
-        self._users[normalized_username] = user
-        self._persist_user(normalized_username, user)
-        return user
-
-    def create_parent_user(self, *, username: str, password: str, organization_id: str) -> UserRecord:
-        normalized_username = username.strip()
-        if not normalized_username or len(password) < 8:
-            raise ValueError("username and an 8 character password are required")
-        if normalized_username in self._users:
-            raise ValueError("username already exists")
-        user = UserRecord(user_id=normalized_username, organization_id=organization_id, role="parent", password_hash=hash_password(password))
         self._users[normalized_username] = user
         self._persist_user(normalized_username, user)
         return user

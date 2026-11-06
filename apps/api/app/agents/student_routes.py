@@ -98,7 +98,7 @@ def create_student_workspace_router(auth, catalog, workspace, runner, providers,
                 answer = {"text": content, "capability": capability, "assetId": None, "jobId": None, "html": ""}
                 if capability in {"text", "html"}:
                     html = prepare_interactive_html(HtmlModelDispatcher._extract_html(content)) if capability == "html" else ""
-                    asset = assets.create(project_id=session_id, organization_id=session.organization_id, owner_user_id=session.user_id, kind="webpage" if html else "text", title=f"{agent.name} · {request.text[:40]}", preview_url="", prompt=request.text, content="" if html else content)
+                    asset = assets.create(project_id=session_id, organization_id=session.organization_id, owner_user_id=session.user_id, kind="webpage" if html else "text", title=f"{agent.name} · {request.text[:40]}", preview_url="", prompt=request.text, content="" if html else content, origin="student", origin_ref="")
                     if html:
                         artifacts.save(asset.asset_id, session.organization_id, "my-webpage.html", "text/html", html.encode("utf-8"))
                         answer.update(text="网页已生成并保存，可以在下方预览。", html=html)

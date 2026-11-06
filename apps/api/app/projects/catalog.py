@@ -1,12 +1,49 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
 import uuid
 
 from .assets import AssetKind
+
+
+def _now() -> str:
+    """ISO-8601 UTC timestamp used for the trash markers."""
+    return datetime.now(timezone.utc).isoformat()
+
+
+# The only provenance values a work may carry.
+#   student        —— 学生自己在平台上创作的
+#   teacher_upload —— 教师从校外汇入的作品（可能归属某个学生或作为平台作品）
+#   platform       —— 平台预置的示例内容
+WORK_ORIGINS = frozenset({"student", "teacher_upload", "platform"})
+DEFAULT_ORIGIN = "student"
+
+
+def normalize_origin(origin: str | None) -> str:
+    """Coerces an unknown origin onto ``DEFAULT_ORIGIN``.
+
+    Guarding here keeps a bad ``origin`` from ever reaching storage, where a
+    typo would silently make a work invisible to every ``origin`` filter.
+    """
+    value = (origin or "").strip().lower()
+    return value if value in WORK_ORIGINS else DEFAULT_ORIGIN
+
+
+def normalize_origin_filter(origin: str | None) -> str | None:
+    """Turns an ``origin`` query value into a filter (``None`` means「全部」).
+
+    ``GET /works/showcase?origin=`` must behave exactly like omitting the
+    parameter, so an empty string, ``all`` and an unknown value all mean
+    「不过滤」 and never silently hide works.
+    """
+    value = (origin or "").strip().lower()
+    if not value or value == "all":
+        return None
+    return value if value in WORK_ORIGINS else None
 
 
 @dataclass(frozen=True)
@@ -30,6 +67,27 @@ class CreativeAsset:
     lyrics: str = ""
     duration_seconds: int | None = None
     content: str = ""
+    # 作品创建时对应的项目版本，用于下载时精确取回被审核的那一版内容。
+    # 默认空串兼容存量数据（只能退回标题匹配）。
+    version_id: str = ""
+    # 软删除标记：三个字段全为空表示作品正常，deleted_at 非空表示作品已移入回收站。
+    # 带默认值的尾部字段，不会破坏既有按位置构造的调用点。
+    deleted_at: str = ""
+    deleted_by: str = ""
+    deleted_reason: str = ""
+    # 作品来源出处，和 ``is_example`` 是两个不同维度：
+    # ``origin`` 回答「这件作品是谁做的、从哪来」，``is_example`` 回答
+    # 「是否作为示例展示」。教师上传的校外作品必须能和学生自建作品区分开，
+    # 否则展示墙会把老师传上来的作品标成「同学作品」。
+    # 取值：student | teacher_upload | platform。
+    origin: str = "student"
+    # 来源补充信息：教师上传时存原始文件名，便于按批次追溯。
+    origin_ref: str = ""
+
+    @property
+    def is_deleted(self) -> bool:
+        """True while the work sits in the trash."""
+        return bool(self.deleted_at)
 
 
 class CreativeAssetCatalog:
@@ -57,7 +115,11 @@ class CreativeAssetCatalog:
                 cover_url text not null default '', process_steps text not null default '[]',
                 grade_min integer not null default 3, grade_max integer not null default 6,
                 visibility text not null default 'organization', is_example integer not null default 0,
-                lyrics text not null default '', duration_seconds integer, content text not null default ''
+                lyrics text not null default '', duration_seconds integer, content text not null default '',
+                version_id text not null default '',
+                deleted_at text not null default '', deleted_by text not null default '',
+                deleted_reason text not null default '',
+                origin text not null default 'student', origin_ref text not null default ''
             )""")
             columns = {row[1] for row in connection.execute("pragma table_info(creative_assets)")}
             migrations = {
@@ -70,10 +132,37 @@ class CreativeAssetCatalog:
                 "lyrics": "alter table creative_assets add column lyrics text not null default ''",
                 "duration_seconds": "alter table creative_assets add column duration_seconds integer",
                 "content": "alter table creative_assets add column content text not null default ''",
+                "version_id": "alter table creative_assets add column version_id text not null default ''",
+                "deleted_at": "alter table creative_assets add column deleted_at text not null default ''",
+                "deleted_by": "alter table creative_assets add column deleted_by text not null default ''",
+                "deleted_reason": "alter table creative_assets add column deleted_reason text not null default ''",
+                "origin": "alter table creative_assets add column origin text not null default 'student'",
+                "origin_ref": "alter table creative_assets add column origin_ref text not null default ''",
             }
             for column, statement in migrations.items():
                 if column not in columns:
                     connection.execute(statement)
+            self._backfill_upload_origin(connection)
+
+    @staticmethod
+    def _backfill_upload_origin(connection) -> None:
+        """One-off heuristic backfill of ``origin`` for rows written before it existed.
+
+        Old rows cannot tell us their real provenance, but there is one reliable
+        signal: ``upload_external_work`` (the teacher upload endpoint) is the only
+        code path that ever wrote a ``project_id`` starting with ``upload-``.
+        So teacher uploads are exactly the rows whose ``project_id`` has that
+        prefix — everything else stays ``student``.
+
+        This is a heuristic, not an exact source record: a hand-crafted
+        ``project_id`` with that prefix would also be reclassified. It is safe to
+        run on every start because the ``origin = 'student'`` predicate makes it
+        idempotent — a row is only rewritten once.
+        """
+        connection.execute(
+            "update creative_assets set origin = 'teacher_upload' "
+            "where origin = 'student' and project_id like 'upload-%'"
+        )
 
     def _load_storage(self) -> None:
         with self._connect() as connection:
@@ -87,6 +176,9 @@ class CreativeAssetCatalog:
                 row["asset_id"], row["project_id"], row["organization_id"], row["owner_user_id"], row["kind"],
                 row["title"], row["preview_url"], row["prompt"], row["review_state"], bool(row["featured"]),
                 row["cover_url"], process_steps, row["grade_min"], row["grade_max"], row["visibility"], bool(row["is_example"]), row["lyrics"], row["duration_seconds"], row["content"],
+                row["version_id"],
+                row["deleted_at"], row["deleted_by"], row["deleted_reason"],
+                row["origin"] or "student", row["origin_ref"] or "",
             )
 
     def _persist(self, asset: CreativeAsset) -> None:
@@ -94,39 +186,54 @@ class CreativeAssetCatalog:
             with self._connect() as connection:
                 connection.execute("""insert into creative_assets (
                     asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt,
-                    review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content
-                ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id,
+                    deleted_at, deleted_by, deleted_reason, origin, origin_ref
+                ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 on conflict(asset_id) do update set
                     title=excluded.title, preview_url=excluded.preview_url, prompt=excluded.prompt,
                     review_state=excluded.review_state, featured=excluded.featured, cover_url=excluded.cover_url,
                     process_steps=excluded.process_steps, grade_min=excluded.grade_min, grade_max=excluded.grade_max,
-                    visibility=excluded.visibility, is_example=excluded.is_example, lyrics=excluded.lyrics, duration_seconds=excluded.duration_seconds, content=excluded.content""", (
+                    visibility=excluded.visibility, is_example=excluded.is_example, lyrics=excluded.lyrics, duration_seconds=excluded.duration_seconds, content=excluded.content, version_id=excluded.version_id,
+                    deleted_at=excluded.deleted_at, deleted_by=excluded.deleted_by, deleted_reason=excluded.deleted_reason,
+                    origin=excluded.origin, origin_ref=excluded.origin_ref""", (
                     asset.asset_id, asset.project_id, asset.organization_id, asset.owner_user_id, asset.kind,
                     asset.title, asset.preview_url, asset.prompt, asset.review_state, int(asset.featured),
                     asset.cover_url, json.dumps(asset.process_steps, ensure_ascii=False), asset.grade_min,
-                    asset.grade_max, asset.visibility, int(asset.is_example), asset.lyrics, asset.duration_seconds, asset.content,
+                    asset.grade_max, asset.visibility, int(asset.is_example), asset.lyrics, asset.duration_seconds, asset.content, asset.version_id,
+                    asset.deleted_at, asset.deleted_by, asset.deleted_reason,
+                    asset.origin, asset.origin_ref,
                 ))
 
-    def create(self, *, project_id: str, organization_id: str, owner_user_id: str, kind: AssetKind, title: str, preview_url: str, prompt: str, cover_url: str = "", process_steps: tuple[str, ...] = (), grade_min: int = 3, grade_max: int = 6, visibility: str = "organization", is_example: bool = False, lyrics: str = "", duration_seconds: int | None = None, content: str = "") -> CreativeAsset:
-        asset = CreativeAsset(f"asset-{uuid.uuid4().hex[:12]}", project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, cover_url=cover_url, process_steps=process_steps, grade_min=grade_min, grade_max=grade_max, visibility=visibility, is_example=is_example, lyrics=lyrics, duration_seconds=duration_seconds, content=content)
+    def create(self, *, project_id: str, organization_id: str, owner_user_id: str, kind: AssetKind, title: str, preview_url: str, prompt: str, cover_url: str = "", process_steps: tuple[str, ...] = (), grade_min: int = 3, grade_max: int = 6, visibility: str = "organization", is_example: bool = False, lyrics: str = "", duration_seconds: int | None = None, content: str = "", version_id: str = "", origin: str = "student", origin_ref: str = "") -> CreativeAsset:
+        asset = CreativeAsset(f"asset-{uuid.uuid4().hex[:12]}", project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, cover_url=cover_url, process_steps=process_steps, grade_min=grade_min, grade_max=grade_max, visibility=visibility, is_example=is_example, lyrics=lyrics, duration_seconds=duration_seconds, content=content, version_id=version_id, origin=normalize_origin(origin), origin_ref=(origin_ref or "").strip())
         self._assets[asset.asset_id] = asset
         self._persist(asset)
         return asset
 
-    def get(self, asset_id: str, organization_id: str) -> CreativeAsset:
+    def get(self, asset_id: str, organization_id: str, *, include_deleted: bool = False) -> CreativeAsset:
+        """Returns one work of the organization.
+
+        A trashed work is reported exactly like a missing one (``KeyError``) so
+        that every downstream reader — review, download, media, interactions and
+        the three public share endpoints — loses access the moment the work is
+        moved to the trash, without needing to know about the trash at all.
+        """
         asset = self._assets.get(asset_id)
         if asset is None or asset.organization_id != organization_id:
+            raise KeyError(asset_id)
+        if asset.deleted_at and not include_deleted:
             raise KeyError(asset_id)
         return asset
 
     def list_for_owner(self, owner_user_id: str, organization_id: str) -> list[CreativeAsset]:
-        return [asset for asset in self._assets.values() if asset.owner_user_id == owner_user_id and asset.organization_id == organization_id]
+        return [asset for asset in self._assets.values() if asset.owner_user_id == owner_user_id and asset.organization_id == organization_id and not asset.deleted_at]
 
-    def list_for_review(self, organization_id: str, *, kind: str | None = None, review_state: str | None = None, featured: bool | None = None, search: str | None = None) -> list[CreativeAsset]:
+    def list_for_review(self, organization_id: str, *, kind: str | None = None, review_state: str | None = None, featured: bool | None = None, search: str | None = None, origin: str | None = None) -> list[CreativeAsset]:
         normalized_search = search.strip().lower() if search else None
+        wanted_origin = normalize_origin_filter(origin)
         assets = []
         for asset in self._assets.values():
-            if asset.organization_id != organization_id:
+            if asset.organization_id != organization_id or asset.deleted_at:
                 continue
             if kind and asset.kind != kind:
                 continue
@@ -134,18 +241,33 @@ class CreativeAssetCatalog:
                 continue
             if featured is not None and asset.featured != featured:
                 continue
+            if wanted_origin and normalize_origin(asset.origin) != wanted_origin:
+                continue
             if normalized_search and normalized_search not in asset.title.lower() and normalized_search not in asset.owner_user_id.lower():
                 continue
             assets.append(asset)
         return sorted(assets, key=lambda asset: asset.asset_id, reverse=True)
 
-    def list_showcase(self, organization_id: str, *, kind: str | None = None, limit: int = 24, sort: str = "featured") -> list[CreativeAsset]:
-        assets = [asset for asset in self._assets.values() if asset.organization_id == organization_id and asset.review_state == "approved" and (kind is None or kind == "all" or asset.kind == kind)]
+    def list_showcase(self, organization_id: str, *, kind: str | None = None, limit: int = 24, sort: str = "featured", origin: str | None = None) -> list[CreativeAsset]:
+        wanted_origin = normalize_origin_filter(origin)
+        assets = [asset for asset in self._assets.values() if asset.organization_id == organization_id and not asset.deleted_at and asset.review_state == "approved" and (kind is None or kind == "all" or asset.kind == kind) and (wanted_origin is None or normalize_origin(asset.origin) == wanted_origin)]
         if sort == "newest":
             assets.sort(key=lambda asset: asset.asset_id, reverse=True)
         else:
             assets.sort(key=lambda asset: (not asset.featured, asset.asset_id), reverse=False)
         return assets[:limit]
+
+    def list_deleted(self, organization_id: str, *, limit: int = 100) -> list[CreativeAsset]:
+        """Trash listing of one organization, most recently deleted first."""
+        assets = [asset for asset in self._assets.values() if asset.organization_id == organization_id and asset.deleted_at]
+        assets.sort(key=lambda asset: (asset.deleted_at, asset.asset_id), reverse=True)
+        return assets[:max(0, limit)]
+
+    def list_expired(self, organization_id: str, before: str, *, limit: int = 1000) -> list[CreativeAsset]:
+        """Trashed works whose ``deleted_at`` is at or before ``before`` (ISO-8601)."""
+        assets = [asset for asset in self._assets.values() if asset.organization_id == organization_id and asset.deleted_at and asset.deleted_at <= before]
+        assets.sort(key=lambda asset: (asset.deleted_at, asset.asset_id))
+        return assets[:max(0, limit)]
 
     def review(self, asset_id: str, organization_id: str, state: str, featured: bool) -> CreativeAsset:
         asset = self.get(asset_id, organization_id)
@@ -171,8 +293,32 @@ class CreativeAssetCatalog:
         self._persist(updated)
         return updated
 
+    def soft_delete(self, asset_id: str, organization_id: str, *, actor_id: str = "", reason: str = "", at: str | None = None) -> CreativeAsset:
+        """Moves a work into the trash by stamping the three delete markers.
+
+        Nothing else is touched: the artifact file, the showcase media, the
+        deployment records, the interactions and the html versions all stay
+        exactly where they are so ``restore`` is lossless.
+        """
+        asset = self.get(asset_id, organization_id)
+        trashed = replace(asset, deleted_at=at or _now(), deleted_by=actor_id.strip(), deleted_reason=reason.strip()[:200])
+        self._assets[asset_id] = trashed
+        self._persist(trashed)
+        return trashed
+
+    def restore(self, asset_id: str, organization_id: str) -> CreativeAsset:
+        """Brings a trashed work back. Restoring a live work is a no-op."""
+        asset = self.get(asset_id, organization_id, include_deleted=True)
+        if not asset.deleted_at:
+            return asset
+        restored = replace(asset, deleted_at="", deleted_by="", deleted_reason="")
+        self._assets[asset_id] = restored
+        self._persist(restored)
+        return restored
+
     def delete(self, asset_id: str, organization_id: str) -> None:
-        self.get(asset_id, organization_id)
+        """Irreversibly removes the asset row (used by the purge endpoint only)."""
+        self.get(asset_id, organization_id, include_deleted=True)
         del self._assets[asset_id]
         if self._storage_path:
             with self._connect() as connection:
@@ -197,7 +343,9 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
                 prompt text not null, review_state text not null, featured boolean not null,
                 cover_url text not null default '', process_steps jsonb not null default '[]'::jsonb,
                 grade_min integer not null default 3, grade_max integer not null default 6,
-                visibility text not null default 'organization', is_example boolean not null default false, lyrics text not null default '', duration_seconds integer, content text not null default '')""")
+                visibility text not null default 'organization', is_example boolean not null default false, lyrics text not null default '', duration_seconds integer, content text not null default '', version_id text not null default '',
+                deleted_at text not null default '', deleted_by text not null default '', deleted_reason text not null default '',
+                origin text not null default 'student', origin_ref text not null default '')""")
             cursor.execute("alter table runtime_creative_assets add column if not exists cover_url text not null default ''")
             cursor.execute("alter table runtime_creative_assets add column if not exists process_steps jsonb not null default '[]'::jsonb")
             cursor.execute("alter table runtime_creative_assets add column if not exists grade_min integer not null default 3")
@@ -207,6 +355,19 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
             cursor.execute("alter table runtime_creative_assets add column if not exists lyrics text not null default ''")
             cursor.execute("alter table runtime_creative_assets add column if not exists duration_seconds integer")
             cursor.execute("alter table runtime_creative_assets add column if not exists content text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists version_id text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists deleted_at text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists deleted_by text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists deleted_reason text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists origin text not null default 'student'")
+            cursor.execute("alter table runtime_creative_assets add column if not exists origin_ref text not null default ''")
+            # 与 SQLite 侧同一套启发式回填：只有教师上传接口写过 ``upload-`` 前缀的
+            # project_id，所以这些行的来源就是 teacher_upload。条件里的
+            # ``origin = 'student'`` 让这条语句可以每次启动重复执行而不重复改写。
+            cursor.execute(
+                "update runtime_creative_assets set origin = 'teacher_upload' "
+                "where origin = 'student' and project_id like 'upload-%'"
+            )
         self._refresh()
 
     def _connect_postgres(self):
@@ -214,21 +375,40 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
 
     def _refresh(self) -> None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content from runtime_creative_assets")
+            cursor.execute("select asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id, deleted_at, deleted_by, deleted_reason, origin, origin_ref from runtime_creative_assets")
             rows = cursor.fetchall()
-        self._assets = {str(row[0]): CreativeAsset(str(row[0]), str(row[1]), str(row[2]), str(row[3]), row[4], str(row[5]), str(row[6]), str(row[7]), str(row[8]), bool(row[9]), str(row[10]), tuple(str(step) for step in row[11]), int(row[12]), int(row[13]), str(row[14]), bool(row[15]), str(row[16] or ""), row[17], str(row[18] or "")) for row in rows}
+        self._assets = {str(row[0]): self._row_to_asset(row) for row in rows}
+
+    @staticmethod
+    def _row_to_asset(row) -> CreativeAsset:
+        """Maps one runtime_creative_assets row (25 columns) onto CreativeAsset."""
+        return CreativeAsset(
+            asset_id=str(row[0]), project_id=str(row[1]), organization_id=str(row[2]), owner_user_id=str(row[3]),
+            kind=row[4], title=str(row[5]), preview_url=str(row[6]), prompt=str(row[7]), review_state=str(row[8]),
+            featured=bool(row[9]), cover_url=str(row[10]), process_steps=tuple(str(step) for step in row[11]),
+            grade_min=int(row[12]), grade_max=int(row[13]), visibility=str(row[14]), is_example=bool(row[15]),
+            lyrics=str(row[16] or ""), duration_seconds=row[17], content=str(row[18] or ""), version_id=str(row[19] or ""),
+            deleted_at=str(row[20] or ""), deleted_by=str(row[21] or ""), deleted_reason=str(row[22] or ""),
+            origin=normalize_origin(row[23]), origin_ref=str(row[24] or ""),
+        )
 
     def _persist(self, asset: CreativeAsset) -> None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("""insert into runtime_creative_assets values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s)
+            cursor.execute("""insert into runtime_creative_assets (
+                asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, review_state,
+                featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id,
+                deleted_at, deleted_by, deleted_reason, origin, origin_ref
+            ) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 on conflict(asset_id) do update set title=excluded.title, preview_url=excluded.preview_url,
                 prompt=excluded.prompt, review_state=excluded.review_state, featured=excluded.featured,
                 cover_url=excluded.cover_url, process_steps=excluded.process_steps, grade_min=excluded.grade_min,
-                grade_max=excluded.grade_max, visibility=excluded.visibility, is_example=excluded.is_example, lyrics=excluded.lyrics, duration_seconds=excluded.duration_seconds, content=excluded.content""", (asset.asset_id, asset.project_id, asset.organization_id, asset.owner_user_id, asset.kind, asset.title, asset.preview_url, asset.prompt, asset.review_state, asset.featured, asset.cover_url, json.dumps(asset.process_steps), asset.grade_min, asset.grade_max, asset.visibility, asset.is_example, asset.lyrics, asset.duration_seconds, asset.content))
+                grade_max=excluded.grade_max, visibility=excluded.visibility, is_example=excluded.is_example, lyrics=excluded.lyrics, duration_seconds=excluded.duration_seconds, content=excluded.content, version_id=excluded.version_id,
+                deleted_at=excluded.deleted_at, deleted_by=excluded.deleted_by, deleted_reason=excluded.deleted_reason,
+                origin=excluded.origin, origin_ref=excluded.origin_ref""", (asset.asset_id, asset.project_id, asset.organization_id, asset.owner_user_id, asset.kind, asset.title, asset.preview_url, asset.prompt, asset.review_state, asset.featured, asset.cover_url, json.dumps(asset.process_steps), asset.grade_min, asset.grade_max, asset.visibility, asset.is_example, asset.lyrics, asset.duration_seconds, asset.content, asset.version_id, asset.deleted_at, asset.deleted_by, asset.deleted_reason, asset.origin, asset.origin_ref))
 
-    def get(self, asset_id: str, organization_id: str) -> CreativeAsset:
+    def get(self, asset_id: str, organization_id: str, *, include_deleted: bool = False) -> CreativeAsset:
         self._refresh()
-        return super().get(asset_id, organization_id)
+        return super().get(asset_id, organization_id, include_deleted=include_deleted)
 
     def list_for_owner(self, owner_user_id: str, organization_id: str) -> list[CreativeAsset]:
         self._refresh()
@@ -242,8 +422,16 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
         self._refresh()
         return super().list_showcase(organization_id, **kwargs)
 
+    def list_deleted(self, organization_id: str, **kwargs) -> list[CreativeAsset]:
+        self._refresh()
+        return super().list_deleted(organization_id, **kwargs)
+
+    def list_expired(self, organization_id: str, before: str, **kwargs) -> list[CreativeAsset]:
+        self._refresh()
+        return super().list_expired(organization_id, before, **kwargs)
+
     def delete(self, asset_id: str, organization_id: str) -> None:
-        self.get(asset_id, organization_id)
+        self.get(asset_id, organization_id, include_deleted=True)
         with self._connect_postgres() as connection, connection.cursor() as cursor:
             cursor.execute("delete from runtime_creative_assets where asset_id = %s", (asset_id,))
         self._assets.pop(asset_id, None)

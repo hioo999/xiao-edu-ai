@@ -170,8 +170,7 @@ def create_classroom_router(auth_service: AuthService, manager: AssistanceManage
         classroom = classroom_for(class_id, session)
         if session.role == "teacher" and session.user_id not in classroom.teachers:
             raise HTTPException(status_code=403, detail="teacher is not assigned to this classroom")
-        classroom.state = "paused"
-        manager._persist(classroom)
+        manager.pause(class_id)
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="classroom.paused", target_type="classroom", target_id=class_id)
         return {"classId": class_id, "state": "paused"}

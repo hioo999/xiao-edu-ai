@@ -15,5 +15,7 @@ def test_course_export_keeps_teacher_content_and_marks_online_ai_features() -> N
     html = export_offline_html(course)
 
     assert "先观察网页结构" in html
-    assert "<button>开始</button>" in html
-    assert "AI 功能需要联网" in html
+    # 代码块现在会被转义后放进 <pre><code>，避免把学员内容当成标签执行。
+    assert "&lt;button&gt;开始&lt;/button&gt;" in html
+    assert "<pre class=\"block-code\"><code>" in html
+    assert "AI 生成内容，需联网核对" in html

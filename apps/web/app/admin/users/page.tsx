@@ -9,9 +9,11 @@ import {
   createStaff,
   currentSession,
   listStaff,
+  listExpiringStaff,
   listStudents,
   ManagedStaff,
   ManagedStudent,
+  ExpiringStaff,
   resetStudentPassword,
   setAccountsExpiry,
   setAccountsState,
@@ -22,8 +24,10 @@ type AccountRow = { username: string; userId: string; role: string; classId: str
 export default function UsersAdminPage() {
   const [students, setStudents] = useState<ManagedStudent[]>([]);
   const [staff, setStaff] = useState<ManagedStaff[]>([]);
+  const [expiringStaff, setExpiringStaff] = useState<ExpiringStaff[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string[]>([]);
   const [staffUsername, setStaffUsername] = useState("");
   const [staffPassword, setStaffPassword] = useState("");
@@ -42,15 +46,17 @@ export default function UsersAdminPage() {
   async function refresh() {
     if (!session) return;
     try {
-      const [nextStudents, nextStaff] = await Promise.all([
+      const [nextStudents, nextStaff, nextExpiringStaff] = await Promise.all([
         listStudents(session.accessToken, session.organizationId),
         listStaff(session.accessToken, session.organizationId),
+        listExpiringStaff(session.accessToken, session.organizationId),
       ]);
       setStudents(nextStudents);
       setStaff(nextStaff);
+      setExpiringStaff(nextExpiringStaff);
     } catch {
       setStatus("无法读取账号列表，请确认管理员已登录。");
-    }
+    } finally { setLoading(false); }
   }
 
   useEffect(() => { void refresh(); }, [session]);
@@ -108,12 +114,12 @@ export default function UsersAdminPage() {
 
   return (
     <AdminShell active="/admin/users">
-      <AdminPageLayout eyebrow="ACCOUNT LIFECYCLE" title="账号管理" description="统一查看学生与教师账号，批量启停、设置有效期和重置密码。" actions={<>
+      <AdminPageLayout eyebrow="ACCOUNT DIRECTORY" title="账号目录" description="统一查看学生与老师账号，批量启停、设置有效期和重置密码。" actions={<>
             <button className="admin-primary-button" type="button" onClick={() => void bulkSetEnabled(true)}>批量启用</button>
             <button className="admin-button--quiet" type="button" onClick={() => void bulkSetEnabled(false)}>批量停用</button>
             <button className="admin-button--quiet" type="button" onClick={() => void bulkSetExpiry()}>批量设置有效期</button>
           </>}>
-        <AdminSection title="创建工作人员账号" description="教师和机构管理员用于教学运营，不与学生账号混用。">
+        <AdminSection title="添加老师账号" description="老师和机构管理员账号用于登录后台与教学端，不与学生账号混用。">
           <form className="settings-form" onSubmit={createTeacher}>
             <label>教师/管理员账号<input value={staffUsername} onChange={(event) => setStaffUsername(event.target.value)} placeholder="teacher-01" required /></label>
             <label>初始密码<input type="password" minLength={8} value={staffPassword} onChange={(event) => setStaffPassword(event.target.value)} required /></label>
@@ -126,11 +132,12 @@ export default function UsersAdminPage() {
             <label>搜索账号<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="账号、用户 ID 或班级" /></label>
           </div>
         </AdminSection>
+        {expiringStaff.length > 0 && <AdminSection title="即将到期提醒" description="以下工作人员将在 7 天内失去登录和教学写入权限；教师请先完成交接。"><div className="admin-log-table"><div className="admin-log-head"><span>账号</span><span>角色</span><span>剩余时间</span><span>未完成任务</span><span>操作</span></div>{expiringStaff.map((item) => <div key={item.userId}><span>{item.username}</span><span>{item.role === "teacher" ? "教师" : "机构管理员"}</span><span>{item.daysRemaining === 0 ? "今天到期" : `${item.daysRemaining} 天后`}<small> · {new Date(item.expiresAt).toLocaleString("zh-CN", { hour12: false })}</small></span><span>{item.pendingTaskCount ? `${item.pendingTaskCount} 个生成任务` : "无"}</span><span><button type="button" onClick={() => setManagedUsername(item.username)}>打开管理</button></span></div>)}</div></AdminSection>}
         <AdminSection title="账号目录" description={`${filtered.length} 个账号匹配当前搜索条件。`}>
           <div className="admin-log-table">
             <div className="admin-log-head"><span>全选 <input type="checkbox" checked={filtered.length > 0 && filtered.every((row) => selected.includes(row.username))} onChange={(event) => setSelected(event.target.checked ? filtered.map((row) => row.username) : [])} /></span><span>账号</span><span>角色 / 班级</span><span>状态</span><span>操作</span></div>
-            {filtered.map((row) => <div key={row.userId}><span><input type="checkbox" checked={selected.includes(row.username)} onChange={(event) => setSelected((prev) => event.target.checked ? [...prev, row.username] : prev.filter((item) => item !== row.username))} /></span><span>{row.username}<small> · {row.userId}</small></span><span>{row.role}{row.classId ? ` · ${row.classId}` : ""}</span><span>{row.enabled ? "已启用" : "已停用"}{row.expiresAt ? ` · 至 ${new Date(row.expiresAt).toLocaleString("zh-CN", { hour12: false })}` : " · 永久"}</span><span>{row.role === "学生" ? <button type="button" onClick={() => void resetPassword(row.username)}>重置密码</button> : <button type="button" aria-label={`管理 ${row.username}`} disabled={row.userId === session?.userId} onClick={() => setManagedUsername(row.username)}>管理账号</button>}</span></div>)}
-            {filtered.length === 0 && <div><span>暂无匹配账号</span><span>—</span><span>—</span><span>—</span><span>—</span></div>}
+            {loading ? <div><span>正在读取账号目录…</span><span>—</span><span>—</span><span>—</span><span>—</span></div> : filtered.map((row) => <div key={row.userId}><span><input type="checkbox" checked={selected.includes(row.username)} onChange={(event) => setSelected((prev) => event.target.checked ? [...prev, row.username] : prev.filter((item) => item !== row.username))} /></span><span>{row.username}<small> · {row.userId}</small></span><span>{row.role}{row.classId ? ` · ${row.classId}` : ""}</span><span>{row.enabled ? "已启用" : "已停用"}{row.expiresAt ? ` · 至 ${new Date(row.expiresAt).toLocaleString("zh-CN", { hour12: false })}` : " · 永久"}</span><span>{row.role === "学生" ? <button type="button" onClick={() => void resetPassword(row.username)}>重置密码</button> : <button type="button" aria-label={`管理 ${row.username}`} disabled={row.userId === session?.userId} onClick={() => setManagedUsername(row.username)}>管理账号</button>}</span></div>)}
+            {!loading && filtered.length === 0 && <div><span>暂无匹配账号</span><span>—</span><span>—</span><span>—</span><span>—</span></div>}
           </div>
         </AdminSection>
         {managedStaff && session && <StaffLifecyclePanel key={managedStaff.userId} staff={managedStaff} colleagues={staff} session={session} onChanged={refresh} onClose={() => setManagedUsername("")} />}

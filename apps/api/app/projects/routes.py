@@ -133,6 +133,11 @@ def create_project_router(
                 title=version.title,
                 preview_url="",
                 prompt=request.prompt,
+                # 记住作品对应哪个版本，下载时按版本精确取回被审核的内容。
+                version_id=version.version_id,
+                # 学生本人在网页工作台生成的作品。
+                origin="student",
+                origin_ref="",
             )
             asset_id = asset.asset_id
             if artifact_store is not None:

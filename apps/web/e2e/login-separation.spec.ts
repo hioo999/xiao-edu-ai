@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const adminSession = { userId: "admin-e2e", organizationId: "org-e2e", role: "platform_admin", accessToken: "admin-token", expiresAt: "2099-01-01T00:00:00.000Z" };
 
-test("ordinary login stays for students, teachers and parents", async ({ page }) => {
+test("ordinary login stays for students and teachers", async ({ page }) => {
   await page.goto("/login?next=%2Fadmin%2Fusers");
   await expect(page.getByRole("heading", { name: "欢迎回来！" })).toBeVisible();
   await expect(page.getByText("管理员登录")).toHaveCount(0);

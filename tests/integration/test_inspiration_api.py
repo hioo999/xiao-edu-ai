@@ -27,10 +27,13 @@ def test_teacher_manages_case_and_student_can_recommend_and_favorite_it() -> Non
     listed = client.get("/inspiration?grade=4&interests=海洋", headers=student_headers)
     favorite = client.post(f"/inspiration/{case_id}/favorite", headers=student_headers, json={"enabled": True})
 
+    # The catalog is also pre-populated with platform-level seed cases, so the
+    # listing is asserted by membership rather than by exact equality.
     assert saved.status_code == 200
-    assert listed.json()["cases"] == [{**saved.json(), "favorite": False}]
+    assert {**saved.json(), "favorite": False} in listed.json()["cases"]
     assert favorite.json() == {"caseId": case_id, "favorite": True}
-    assert client.get("/inspiration?grade=4", headers=student_headers).json()["cases"][0]["favorite"] is True
+    listed_by_id = {case["caseId"]: case for case in client.get("/inspiration?grade=4", headers=student_headers).json()["cases"]}
+    assert listed_by_id[case_id]["favorite"] is True
 
 
 def test_student_cannot_create_inspiration_case() -> None:

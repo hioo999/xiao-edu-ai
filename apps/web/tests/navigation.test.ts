@@ -11,9 +11,20 @@ test("student navigation covers every planned student section", () => {
 });
 
 test("teacher and administrator navigation expose their complete workbenches", () => {
-  assert.equal(teacherNavigation.length, 10);
-  assert.equal(adminNavigation.length, 12);
+  assert.equal(teacherNavigation.length, 8);
+  assert.equal(adminNavigation.length, 8);
   assert.ok(teacherNavigation.some((item) => item.id === "review"));
-  assert.ok(teacherNavigation.some((item) => item.id === "parents"));
   assert.ok(adminNavigation.some((item) => item.id === "providers"));
+});
+
+test("knowledge, skill and MCP management entries stay removed from navigation", () => {
+  const removedIds = ["knowledge", "skills", "mcp"];
+  for (const navigation of [studentNavigation, teacherNavigation, adminNavigation]) {
+    for (const id of removedIds) {
+      assert.ok(!navigation.some((item) => item.id === id), `unexpected navigation entry: ${id}`);
+    }
+    for (const href of ["/admin/knowledge", "/admin/skills", "/admin/mcp", "/teacher/knowledge"]) {
+      assert.ok(!navigation.some((item) => item.href === href), `unexpected navigation href: ${href}`);
+    }
+  }
 });

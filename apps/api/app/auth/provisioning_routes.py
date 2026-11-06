@@ -10,6 +10,7 @@ from apps.api.app.classrooms.assistance import AssistanceManager
 from .access import TeachingAccess
 from .staff_lifecycle import StaffLifecycle, normalize_account_expiry
 from apps.api.app.usage.service import UsageLedger
+from apps.api.app.media.jobs import MediaJobLedger, JobState
 
 
 class BatchProvisionRequest(BaseModel):
@@ -50,7 +51,7 @@ class BulkAccountExpiryRequest(BaseModel):
     expiresAt: datetime | None = None
 
 
-def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, staff_lifecycle: StaffLifecycle | None = None, usage: UsageLedger | None = None) -> APIRouter:
+def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, staff_lifecycle: StaffLifecycle | None = None, usage: UsageLedger | None = None, media: MediaJobLedger | None = None) -> APIRouter:
     router = APIRouter(prefix="/organizations", tags=["students"])
     session_dependency = require_session(auth_service)
     staff_dependency = require_role(
@@ -85,6 +86,39 @@ def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | 
                 if user.role in {"teacher", "organization_admin"}
             ]
         }
+
+    @router.get("/{organization_id}/staff/expiring")
+    def expiring_staff(
+        organization_id: str,
+        days: int = Query(default=7, ge=1, le=90),
+        session: SessionContext = Depends(account_admin_dependency),
+    ) -> dict[str, object]:
+        """Return enabled staff whose account expires within the alert window.
+
+        The endpoint is intentionally read-only so the admin dashboard can show
+        an actionable warning before an account becomes unable to teach.
+        """
+        if session.role != "platform_admin" and session.organization_id != organization_id:
+            raise HTTPException(status_code=403, detail="organization access denied")
+        now = datetime.now(timezone.utc)
+        cutoff = now.timestamp() + days * 86400
+        result: list[dict[str, object]] = []
+        for username, user in auth_service.users_for_organization(organization_id):
+            if user.role not in {"teacher", "organization_admin"} or not user.enabled or not user.expires_at:
+                continue
+            expiry = user.expires_at.astimezone(timezone.utc)
+            if expiry.timestamp() <= now.timestamp() or expiry.timestamp() > cutoff:
+                continue
+            result.append({
+                "username": username,
+                "userId": user.user_id,
+                "role": user.role,
+                "expiresAt": expiry.isoformat(),
+                "daysRemaining": max(0, (expiry - now).days),
+                "pendingTaskCount": len([job for job in media.list_for_owner(user.user_id, organization_id) if job.state in {JobState.QUEUED, JobState.RUNNING}]) if media else 0,
+            })
+        result.sort(key=lambda item: str(item["expiresAt"]))
+        return {"days": days, "staff": result}
 
     @router.post("/{organization_id}/staff")
     def create_staff(organization_id: str, request: StaffAccountRequest, session: SessionContext = Depends(account_admin_dependency)) -> dict[str, object]:
@@ -161,6 +195,9 @@ def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | 
         if usage is not None:
             for student in students:
                 usage.set_limit("student", student.username, "credits", request.initialCredits)
+                # The allowance itself stays an overwrite; the ledger only needs the
+                # one-off audit line so "granted" always reconciles with the entries.
+                usage.record_initial_grant("student", student.username, "credits", request.initialCredits, actor_id=session.user_id)
         if audit_log:
             audit_log.record(organization_id=organization_id, actor_id=session.user_id, action="students.provisioned", target_type="classroom", target_id=request.classId)
         return {

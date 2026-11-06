@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import time
 
@@ -8,6 +9,7 @@ from dotenv import load_dotenv
 import httpx
 
 from apps.api.app.core.deployment import deployment_storage_from_env
+from apps.api.app.models.keys import resolve_provider_encryption_keys
 from apps.api.app.models.registry import ModelCapability, PostgresProviderRegistry, ProviderRegistry, SecretVault
 from apps.api.app.models.calls import ModelCallLog, PostgresModelCallLog
 from apps.api.app.projects.catalog import CreativeAssetCatalog, PostgresCreativeAssetCatalog
@@ -17,6 +19,9 @@ from .gateway import MediaProviderGateway
 from .jobs import JobState, MediaJob, MediaJobLedger, PostgresMediaJobLedger
 from .queue import MediaJobQueue, build_media_job_queue
 from .storage import AssetStore, build_asset_store
+
+
+logger = logging.getLogger(__name__)
 
 
 class MediaGenerationWorker:
@@ -120,6 +125,9 @@ class MediaGenerationWorker:
             lyrics=lyrics,
             duration_seconds=result.duration_seconds,
             content=job.prompt if job.kind == "music" else "",
+            # 图/音/视频作品的产出点，来源同样是学生自建。
+            origin="student",
+            origin_ref="",
         )
         self._ledger.succeed(job_id, asset_id=asset.asset_id)
         if self._usage:
@@ -154,10 +162,12 @@ def build_worker() -> MediaGenerationWorker:
     storage_path = os.getenv("PLATFORM_DB_PATH", "var/platform.db")
     deployment_storage = deployment_storage_from_env()
     encryption_key = os.getenv("PROVIDER_ENCRYPTION_KEY")
-    if not encryption_key:
+    if not encryption_key and not os.path.exists(f"{storage_path}.provider-key"):
         raise RuntimeError("PROVIDER_ENCRYPTION_KEY is required to run the media worker")
     postgres_url = deployment_storage.database_url if deployment_storage.mode == "postgres" else None
-    providers = PostgresProviderRegistry(SecretVault(encryption_key.encode()), postgres_url) if postgres_url else ProviderRegistry(SecretVault(encryption_key.encode()), storage_path=storage_path)
+    # Same key ring as the API: a provider sealed by either key stays usable.
+    vault = SecretVault(resolve_provider_encryption_keys())
+    providers = PostgresProviderRegistry(vault, postgres_url) if postgres_url else ProviderRegistry(vault, storage_path=storage_path)
     ledger = PostgresMediaJobLedger(postgres_url) if postgres_url else MediaJobLedger(storage_path)
     return MediaGenerationWorker(
         ledger,
@@ -175,7 +185,24 @@ def main() -> None:
     worker = build_worker()
     interval_seconds = float(os.getenv("MEDIA_WORKER_INTERVAL_SECONDS", "3"))
     while True:
-        worker.process_once()
+        try:
+            worker.process_once()
+        except (KeyboardInterrupt, SystemExit):
+            # Ctrl-C / a deliberate exit must still stop the process.
+            raise
+        except Exception as exc:
+            # process_once() only catches LookupError/ValueError/OSError/httpx.HTTPError.
+            # Anything else escaping a tick used to kill the loop for good, leaving
+            # every QUEUED job and its credit reservation stuck with no owner.
+            # Log it and keep the loop alive; nothing is retried or released here,
+            # just the next tick. The sleep below stays in place so repeated
+            # failures cannot turn into a tight, unthrottled spin.
+            logger.error(
+                "媒体 worker 本轮处理失败，已跳过并继续下一轮（%s: %s）",
+                type(exc).__name__,
+                exc,
+                exc_info=True,
+            )
         time.sleep(interval_seconds)
 
 

@@ -1,4 +1,4 @@
-from .models import InspirationCase
+from .models import InspirationCase, is_visible_to
 
 
 def recommend_cases(
@@ -10,7 +10,7 @@ def recommend_cases(
 ) -> list[InspirationCase]:
     scored: list[tuple[int, InspirationCase]] = []
     for case in cases:
-        if organization_id not in case.approved_organization_ids:
+        if not is_visible_to(case, organization_id):
             continue
         if not case.grade_range[0] <= grade <= case.grade_range[1]:
             continue

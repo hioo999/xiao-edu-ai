@@ -6,9 +6,14 @@ from apps.api.app.auth.access import TeachingAccess
 from apps.api.app.classrooms.assistance import AssistanceManager
 from apps.api.app.auth.service import AuthService, SessionContext
 from apps.api.app.audit.service import AuditLog
+from apps.api.app.projects.catalog import CreativeAsset, CreativeAssetCatalog
+from apps.api.app.projects.html_service import HtmlWorkspaceService
+from apps.api.app.projects.versioning import current_version
 from apps.api.app.reports.service import LearningEvent, ReportService
 from .catalog import CourseCatalog
-from .learning import LearningStore, progress_payload, submission_payload
+from .learning import HomeworkSubmission, LearningStore, progress_payload, submission_payload
+
+ARCHIVED_SUBMISSION_MESSAGE = "课程已结课，不能再提交作业"
 
 
 class ProgressRequest(BaseModel):
@@ -19,6 +24,7 @@ class ProgressRequest(BaseModel):
 
 class SubmissionRequest(BaseModel):
     content: str = Field(min_length=1, max_length=6000)
+    assetId: str | None = Field(default=None, max_length=64)
 
 
 class AnnotationRequest(BaseModel):
@@ -26,7 +32,7 @@ class AnnotationRequest(BaseModel):
     status: str = Field(default="reviewed", pattern="^(reviewed|rejected)$")
 
 
-def create_learning_router(auth_service: AuthService, courses: CourseCatalog, learning: LearningStore, audit_log: AuditLog | None = None, reports: ReportService | None = None, classrooms: AssistanceManager | None = None) -> APIRouter:
+def create_learning_router(auth_service: AuthService, courses: CourseCatalog, learning: LearningStore, audit_log: AuditLog | None = None, reports: ReportService | None = None, classrooms: AssistanceManager | None = None, creative_assets: CreativeAssetCatalog | None = None, html_service: HtmlWorkspaceService | None = None) -> APIRouter:
     router = APIRouter(prefix="/learning", tags=["learning"])
     session_dependency = require_session(auth_service)
     student_dependency = require_role(session_dependency, "student")
@@ -41,6 +47,70 @@ def create_learning_router(auth_service: AuthService, courses: CourseCatalog, le
         if course_id not in published:
             raise HTTPException(status_code=404, detail="course not published to your class")
         return published[course_id]
+
+    def require_open_course(organization_id: str, course_id: str) -> None:
+        """Reject homework for a finished course even though it left the classroom."""
+        try:
+            course = courses.get(course_id, organization_id)
+        except (KeyError, PermissionError):
+            return
+        if course.archived:
+            raise HTTPException(status_code=409, detail=ARCHIVED_SUBMISSION_MESSAGE)
+
+    def checked_asset(asset_id: str, student_id: str, organization_id: str) -> CreativeAsset | None:
+        """Only the submitting student's own work may be attached to homework."""
+        if not asset_id:
+            return None
+        if creative_assets is None:
+            raise HTTPException(status_code=422, detail="关联的作品不存在")
+        try:
+            asset = creative_assets.get(asset_id, organization_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=422, detail="关联的作品不存在") from exc
+        if asset.owner_user_id != student_id:
+            raise HTTPException(status_code=403, detail="只能关联自己的作品")
+        return asset
+
+    def live_asset_version(asset: CreativeAsset | None) -> str | None:
+        """Current version of a web page, or ``None`` when it cannot be resolved.
+
+        Only web pages carry real versions; every other kind is a single file and is
+        reported as ``None`` (unknown) instead of "no version".
+        """
+        if asset is None or asset.kind != "webpage" or html_service is None:
+            return None
+        try:
+            return current_version(html_service.get(asset.project_id, asset.owner_user_id)).version_id
+        except (LookupError, PermissionError, StopIteration):
+            return None
+
+    def version_at_submission(asset: CreativeAsset | None) -> str:
+        """Snapshot the version during submit; never fail the submission over it."""
+        return live_asset_version(asset) or ""
+
+    def current_versions_for(submissions: list[HomeworkSubmission]) -> dict[str, str | None]:
+        """Map asset_id -> current web page version, one lookup per project.
+
+        Keeps the teacher/student list endpoints free of an N+1 query per row. Only
+        rows that actually recorded a version are resolved; the rest stay absent.
+        """
+        versions: dict[str, str | None] = {}
+        project_versions: dict[str, str | None] = {}
+        for submission in submissions:
+            asset_id = submission.asset_id
+            if not asset_id or not submission.asset_version or asset_id in versions:
+                continue
+            try:
+                asset = creative_assets.get(asset_id, submission.organization_id) if creative_assets is not None else None
+            except (KeyError, PermissionError):
+                asset = None
+            if asset is None:
+                versions[asset_id] = None
+                continue
+            if asset.project_id not in project_versions:
+                project_versions[asset.project_id] = live_asset_version(asset)
+            versions[asset_id] = project_versions[asset.project_id]
+        return versions
 
     @router.put("/progress/{course_id}")
     def upsert_progress(course_id: str, request: ProgressRequest, session: SessionContext = Depends(student_dependency)) -> dict[str, object]:
@@ -61,15 +131,21 @@ def create_learning_router(auth_service: AuthService, courses: CourseCatalog, le
 
     @router.post("/courses/{course_id}/submissions")
     def submit_homework(course_id: str, request: SubmissionRequest, session: SessionContext = Depends(student_dependency)) -> dict[str, object]:
+        require_open_course(session.organization_id, course_id)
         course = published_course_for_student(session.user_id, session.organization_id, course_id)
-        submission = learning.submit_homework(session.user_id, course_id, session.organization_id, request.content)
+        asset = checked_asset((request.assetId or "").strip(), session.user_id, session.organization_id)
+        asset_id = asset.asset_id if asset is not None else ""
+        # 记下交作业这一刻的网页版本：学生之后继续改作品，老师看到的仍是这次交的版本。
+        submission = learning.submit_homework(session.user_id, course_id, session.organization_id, request.content, asset_id, version_at_submission(asset))
         if reports:
             reports.record(LearningEvent(session.user_id, "homework.submitted", course.title))
         return submission_payload(submission)
 
     @router.get("/me/submissions")
     def my_submissions(session: SessionContext = Depends(student_dependency)) -> dict[str, list[dict[str, object]]]:
-        return {"submissions": [submission_payload(submission) for submission in learning.list_submissions_for_student(session.user_id, session.organization_id)]}
+        submissions = learning.list_submissions_for_student(session.user_id, session.organization_id)
+        versions = current_versions_for(submissions)
+        return {"submissions": [submission_payload(submission, versions.get(submission.asset_id)) for submission in submissions]}
 
     @router.get("/courses/{course_id}/progress")
     def course_progress(course_id: str, session: SessionContext = Depends(teacher_dependency)) -> dict[str, list[dict[str, object]]]:
@@ -85,7 +161,9 @@ def create_learning_router(auth_service: AuthService, courses: CourseCatalog, le
             courses.get(course_id, session.organization_id)
         except (KeyError, PermissionError) as exc:
             raise HTTPException(status_code=404, detail="course not found") from exc
-        return {"submissions": [submission_payload(submission) for submission in learning.list_submissions_for_course(course_id, session.organization_id) if access.can_manage_student(session, submission.student_id)]}
+        submissions = [submission for submission in learning.list_submissions_for_course(course_id, session.organization_id) if access.can_manage_student(session, submission.student_id)]
+        versions = current_versions_for(submissions)
+        return {"submissions": [submission_payload(submission, versions.get(submission.asset_id)) for submission in submissions]}
 
     @router.post("/submissions/{submission_id}/annotate")
     def annotate_submission(submission_id: str, request: AnnotationRequest, session: SessionContext = Depends(teacher_dependency)) -> dict[str, object]:
@@ -99,6 +177,7 @@ def create_learning_router(auth_service: AuthService, courses: CourseCatalog, le
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="homework.annotated", target_type="homework_submission", target_id=submission_id)
         if reports:
             reports.record(LearningEvent(submission.student_id, "homework.reviewed", submission.course_id))
-        return submission_payload(submission)
+        # 教师批注后前端会用这个返回体替换列表里的那条，标记必须一起带上，否则提示会一闪而过。
+        return submission_payload(submission, current_versions_for([submission]).get(submission.asset_id))
 
     return router

@@ -1,5 +1,11 @@
+import logging
+from types import SimpleNamespace
+
+import pytest
+
+from apps.api.app.media import worker as worker_module
 from apps.api.app.media.gateway import MediaGenerationResult
-from apps.api.app.media.jobs import JobState, MediaJobLedger
+from apps.api.app.media.jobs import JobState, MediaJob, MediaJobLedger
 from apps.api.app.media.worker import MediaGenerationWorker
 from apps.api.app.models.registry import ModelCapability, ModelProvider, ProviderRegistry, SecretVault
 from apps.api.app.models.calls import ModelCallLog
@@ -115,3 +121,79 @@ def test_worker_respects_max_concurrency(monkeypatch) -> None:
     assert processed == 1
     assert ledger.get(first.job_id).state is JobState.SUCCEEDED
     assert ledger.get(second.job_id).state is JobState.QUEUED
+
+
+def test_main_keeps_ticking_after_an_unexpected_process_once_error(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A single escaped exception must not end the loop forever.
+
+    ``RuntimeError`` is deliberately outside ``process_once``'s catch tuple
+    (LookupError/ValueError/OSError/httpx.HTTPError), and it escapes from a real
+    worker's ledger call rather than from a stubbed ``process_once`` method.
+    Without the loop-level guard the worker exits on the first tick, leaving
+    every QUEUED job and its credit reservation with no owner to drain them.
+    """
+
+    class FlakyLedger(MediaJobLedger):
+        def __init__(self) -> None:
+            super().__init__()
+            self.list_pending_calls = 0
+
+        def list_pending(self) -> list[MediaJob]:
+            self.list_pending_calls += 1
+            if self.list_pending_calls == 1:
+                raise RuntimeError("ledger storage exploded")
+            return super().list_pending()
+
+    ledger = FlakyLedger()
+    running_worker = MediaGenerationWorker(
+        ledger,
+        ProviderRegistry(SecretVault(b"azM6hQeWYBhU6oFFUAhzwSctltmU3TdoQ-lxYj-2OCQ=")),
+        CreativeAssetCatalog(),
+        FakeMediaGateway(),
+    )
+    monkeypatch.setattr(worker_module, "build_worker", lambda: running_worker)
+    monkeypatch.setenv("MEDIA_WORKER_INTERVAL_SECONDS", "0.01")
+
+    class StopLoop(KeyboardInterrupt):
+        """A normal shutdown signal, used only to break ``while True`` in the test."""
+
+    sleeps: list[float] = []
+
+    def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        if len(sleeps) >= 3:
+            raise StopLoop()
+
+    monkeypatch.setattr(worker_module, "time", SimpleNamespace(sleep=fake_sleep))
+
+    with caplog.at_level(logging.ERROR, logger=worker_module.__name__):
+        with pytest.raises(StopLoop):
+            worker_module.main()
+
+    # The first tick failed, but later ticks still ran: the process did not exit.
+    assert ledger.list_pending_calls == 3
+    # Every tick — including the failed one — still sleeps at the end of the round.
+    assert sleeps == [0.01, 0.01, 0.01]
+    # The log carries both the exception type and its message for triage.
+    assert "RuntimeError" in caplog.text
+    assert "ledger storage exploded" in caplog.text
+
+
+@pytest.mark.parametrize("shutdown_signal", [KeyboardInterrupt, SystemExit])
+def test_main_does_not_swallow_shutdown_signals(
+    monkeypatch: pytest.MonkeyPatch, shutdown_signal: type[BaseException]
+) -> None:
+    """Ctrl-C / a deliberate exit raised inside a tick must still stop the worker."""
+
+    class StoppingWorker:
+        def process_once(self) -> int:
+            raise shutdown_signal()
+
+    monkeypatch.setattr(worker_module, "build_worker", lambda: StoppingWorker())
+    monkeypatch.setenv("MEDIA_WORKER_INTERVAL_SECONDS", "0")
+    monkeypatch.setattr(worker_module, "time", SimpleNamespace(sleep=lambda _seconds: None))
+
+    with pytest.raises(shutdown_signal):
+        worker_module.main()

@@ -33,32 +33,12 @@ test("administrator reaches account, moderation, and operations sections", async
   await expect(page.getByRole("button", { name: "刷新状态" })).toBeVisible();
 });
 
-test("administrator can edit a Skill teaching rule before saving", async ({ page }) => {
-  await loginAsAdmin(page);
-  await page.route("**/agents/skills", async (route) => {
-    if (route.request().method() === "GET") {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ skills: [{ tool_id: "story-outline", kind: "skill", name: "故事创作步骤", capabilities: "text", enabled: true, instruction: "先鼓励学生说出主角。" }] }) });
-      return;
-    }
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ tool_id: "story-outline", kind: "skill", name: "故事创作步骤", capabilities: "text", enabled: true, instruction: "先选角色，再给出三步提示。" }) });
-  });
-
-  await page.goto("/admin/skills");
-  await expect(page.getByText("故事创作步骤")).toBeVisible();
-  await page.getByRole("button", { name: "编辑" }).click();
-  await expect(page.getByLabel("教学规则")).toHaveValue("先鼓励学生说出主角。");
-  await page.getByLabel("教学规则").fill("先选角色，再给出三步提示。");
-  await page.getByRole("button", { name: "保存修改" }).click();
-  await expect(page.getByText("配置已更新。")).toBeVisible();
-});
-
 test("teacher workbench sections render their real tools", async ({ page }) => {
   const sections = [
     { path: "/teacher/classes", heading: "班级管理" },
     { path: "/teacher/flows", heading: "教学流程" },
     { path: "/teacher/review", heading: "作品审核" },
     { path: "/teacher/reports", heading: "学习报告" },
-    { path: "/teacher/knowledge", heading: "知识库" },
     { path: "/teacher/exports", heading: "课程导出" },
   ];
 

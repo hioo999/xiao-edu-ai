@@ -152,6 +152,20 @@ class DeploymentService:
         self._persist(published)
         return published
 
+    def delete_for_asset(self, asset_id: str, organization_id: str) -> int:
+        """Drops every deployment record of one work; returns records removed.
+
+        Only the irreversible purge calls this — a trashed work keeps its
+        deployment history so restoring it does not lose the published URL.
+        """
+        stale = [key for key, record in self._records.items() if record.asset_id == asset_id and record.organization_id == organization_id]
+        for key in stale:
+            del self._records[key]
+        if stale and self._storage_path:
+            with self._connect() as connection:
+                connection.execute("delete from deployments where asset_id = ? and organization_id = ?", (asset_id, organization_id))
+        return len(stale)
+
 
 def deployment_payload(record: DeploymentRecord) -> dict[str, object]:
     return {"deploymentId": record.deployment_id, "assetId": record.asset_id, "projectType": record.project_type, "state": record.state, "manifest": record.manifest, "envTemplate": record.env_template, "createdAt": record.created_at, "updatedAt": record.updated_at, "publishedUrl": record.published_url}

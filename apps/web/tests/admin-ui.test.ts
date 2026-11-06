@@ -15,10 +15,13 @@ test("admin shell has accessible navigation and operational status", async () =>
 
 test("admin navigation keeps all operational domains visible", async () => {
   const source = await readFile(new URL("../app/admin/components/admin-shell.tsx", import.meta.url), "utf8");
-  for (const label of ["教学运营", "AI 能力中心", "平台治理", "课程与教学", "安全与审计", "Skills", "MCP 工具", "知识库"]) {
+  for (const label of ["平台概览", "教学运营", "AI 能力", "内容与安全", "系统", "AI 能力中心", "智能体"]) {
     assert.match(source, new RegExp(label));
   }
   assert.doesNotMatch(source, /admin-utility-links/);
+  assert.doesNotMatch(source, /\/admin\/skills/);
+  assert.doesNotMatch(source, /\/admin\/mcp/);
+  assert.doesNotMatch(source, /\/admin\/knowledge/);
   assert.match(source, /active === item\.href/);
 });
 
@@ -31,13 +34,6 @@ test("admin inner pages use a shared hierarchy", async () => {
   assert.match(styles, /\.admin-section__toolbar/);
   assert.match(styles, /\.admin-page-layout \.admin-log-table/);
   assert.match(styles, /max-height:none/);
-});
-
-test("tool management pages expose their own active navigation", async () => {
-  const skills = await readFile(new URL("../app/admin/skills/page.tsx", import.meta.url), "utf8");
-  const mcp = await readFile(new URL("../app/admin/mcp/page.tsx", import.meta.url), "utf8");
-  assert.match(skills, /active="\/admin\/skills"/);
-  assert.match(mcp, /active="\/admin\/mcp"/);
 });
 
 test("admin visual system isolates reused course content from student styling", async () => {

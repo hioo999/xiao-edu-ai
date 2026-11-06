@@ -1,7 +1,6 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from cryptography.fernet import Fernet
 
 from .auth.routes import create_auth_router
 from .auth.provisioning_routes import create_provisioning_router
@@ -9,6 +8,7 @@ from .auth.staff_lifecycle import StaffLifecycle
 from .auth.staff_routes import create_staff_router
 from .auth.service import AuthService, PostgresAuthService
 from .models.registry import PostgresProviderRegistry, ProviderRegistry, SecretVault
+from .models.keys import resolve_provider_encryption_keys
 from .models.environment import register_environment_providers
 from .models.gateway import ModelGateway
 from .models.calls import ModelCallLog, PostgresModelCallLog
@@ -16,7 +16,7 @@ from .models.routes import create_model_router
 from .agents.routes import create_agent_router
 from .agents.catalog import AgentCatalog, PostgresAgentCatalog
 from .agents.runtime import AgentRuntime, agentscope_readiness, build_agent_runtime
-from .media.jobs import MediaJobLedger, PostgresMediaJobLedger
+from .media.jobs import MediaJobLedger, PostgresMediaJobLedger, job_verdict
 from .media.routes import create_media_router
 from .media.queue import build_media_job_queue
 from .media.files import GeneratedFileAccess, create_generated_file_router
@@ -41,9 +41,7 @@ from .courses.storage import CourseMaterialStore, PostgresCourseMaterialStore, b
 from .courses.catalog import CourseCatalog, PostgresCourseCatalog
 from .courses.learning import LearningStore, PostgresLearningStore
 from .courses.learning_routes import create_learning_router
-from .parents.service import ParentPortalStore
-from .parents.routes import create_parent_router
-from .usage.service import PostgresUsageLedger, UsageLedger
+from .usage.service import PostgresUsageLedger, UsageLedger, sweep_orphan_reservations
 from .usage.routes import create_usage_router
 from .reports.service import PostgresReportService, ReportService
 from .reports.routes import create_report_router
@@ -52,7 +50,6 @@ from .moderation.routes import create_moderation_router
 from .audit.service import AuditLog, PostgresAuditLog
 from .audit.routes import create_audit_router
 from .knowledge.catalog import KnowledgeCatalog, PostgresKnowledgeCatalog
-from .knowledge.routes import create_knowledge_router
 from .settings.routes import create_settings_router
 from .settings.service import PostgresSettingsStore, SettingsStore
 from .inspiration.catalog import InspirationCatalog, PostgresInspirationCatalog
@@ -93,21 +90,8 @@ def create_app(
     configure_structured_logging()
     deployment_storage = deployment_storage_from_env()
     service = auth_service or (PostgresAuthService({}, deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else AuthService(users={}, storage_path=os.getenv("PLATFORM_DB_PATH")))
-    provider_encryption_key = os.getenv("PROVIDER_ENCRYPTION_KEY")
-    if provider_encryption_key:
-        vault_key = provider_encryption_key.encode()
-    elif os.getenv("PLATFORM_DB_PATH"):
-        key_path = os.getenv("PROVIDER_ENCRYPTION_KEY_FILE") or f"{os.getenv('PLATFORM_DB_PATH')}.provider-key"
-        if os.path.exists(key_path):
-            vault_key = open(key_path, "rb").read().strip()
-        else:
-            vault_key = Fernet.generate_key()
-            with open(key_path, "wb") as key_file:
-                key_file.write(vault_key)
-            os.chmod(key_path, 0o600)
-    else:
-        vault_key = Fernet.generate_key()
-    models = provider_registry or (PostgresProviderRegistry(SecretVault(vault_key), deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else ProviderRegistry(SecretVault(vault_key), storage_path=os.getenv("PLATFORM_DB_PATH")))
+    vault_keys = resolve_provider_encryption_keys()
+    models = provider_registry or (PostgresProviderRegistry(SecretVault(vault_keys), deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else ProviderRegistry(SecretVault(vault_keys), storage_path=os.getenv("PLATFORM_DB_PATH")))
     if provider_registry is None:
         register_environment_providers(models)
     media = media_ledger or (PostgresMediaJobLedger(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else MediaJobLedger(os.getenv("PLATFORM_DB_PATH")))
@@ -120,9 +104,29 @@ def create_app(
     courses = course_catalog or (PostgresCourseCatalog(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else CourseCatalog(os.getenv("PLATFORM_DB_PATH")))
     learning = PostgresLearningStore(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else LearningStore(os.getenv("LEARNING_STORAGE_PATH", "var/learning"))
     usage = usage_ledger or (PostgresUsageLedger(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else UsageLedger({}, os.getenv("PLATFORM_DB_PATH")))
-    for student_id in service.student_user_ids():
-        if not usage.is_configured("student", student_id, "credits"):
-            usage.set_limit("student", student_id, "credits", 100)
+    # Production-created ledgers receive the default credit grant. Injected
+    # ledgers are test/deployment fixtures and must retain their explicit limits.
+    if usage_ledger is None:
+        for student_id in service.student_user_ids():
+            if not usage.is_configured("student", student_id, "credits"):
+                usage.set_limit("student", student_id, "credits", 100)
+    # 上一次进程可能是被 kill -9 干掉的：它留下的预留会随重启继续压低学生余额，
+    # 而且没有任何接口能清掉。这里收敛一次。清理失败只记 error——「清理不了旧预留」
+    # 不该阻止整个平台启动。
+    sweep_logger = logging.getLogger("platform.usage")
+    try:
+        swept = sweep_orphan_reservations(usage, job_state_for=lambda reservation_id: job_verdict(media, reservation_id))
+        sweep_logger.info(
+            "启动清理释放了 %d 笔遗留预留（金额合计 %d 点），补扣 %d 笔，保留 %d 笔任务仍在进行",
+            swept["released"],
+            swept["released_amount"],
+            swept["finalized"],
+            swept["kept"],
+        )
+        if swept["skipped"]:
+            sweep_logger.warning("启动清理有 %d 笔预留处理失败，已跳过，明细见上方 warning", swept["skipped"])
+    except Exception:
+        sweep_logger.error("启动清理遗留预留失败，已跳过，本次启动不做清理", exc_info=True)
     reports = report_service or (PostgresReportService(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else ReportService(storage_path=os.getenv("PLATFORM_DB_PATH")))
     moderation = moderation_service or ModerationService(store=ModerationPolicyStore(os.getenv("PLATFORM_DB_PATH")))
     creative_assets = creative_asset_catalog or (PostgresCreativeAssetCatalog(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else CreativeAssetCatalog(os.getenv("PLATFORM_DB_PATH")))
@@ -171,7 +175,7 @@ def create_app(
         return response
     application.include_router(create_auth_router(service), prefix="/auth")
     staff_lifecycle = StaffLifecycle(service, classrooms, courses, audit)
-    application.include_router(create_provisioning_router(service, audit, classrooms, staff_lifecycle, usage))
+    application.include_router(create_provisioning_router(service, audit, classrooms, staff_lifecycle, usage, media))
     application.include_router(create_staff_router(service, staff_lifecycle, audit))
     application.include_router(create_model_router(service, models, gateway, audit, calls, settings, usage, classrooms, knowledge, courses))
     def approved_mcp_servers(organization_id: str) -> list[McpServer]:
@@ -198,18 +202,15 @@ def create_app(
     application.include_router(create_project_router(service, workspace, creative_assets, settings, classrooms, work_artifacts, usage))
     work_interactions = WorkInteractionStore(os.getenv("WORK_INTERACTION_STORAGE_PATH", "var/work-interactions"))
     deployments = DeploymentService(os.getenv("DEPLOYMENT_STORAGE_PATH", "var/deployments"))
-    application.include_router(create_asset_router(service, creative_assets, settings, audit, classrooms, work_artifacts, work_interactions, deployments, html_service=workspace))
-    application.include_router(create_share_router(service, shares, creative_assets, artifact_store=work_artifacts, classrooms=classrooms, generated_files=generated_files))
+    application.include_router(create_asset_router(service, creative_assets, settings, audit, classrooms, work_artifacts, work_interactions, deployments, html_service=workspace, shares=shares))
+    application.include_router(create_share_router(service, shares, creative_assets, artifact_store=work_artifacts, classrooms=classrooms, generated_files=generated_files, audit_log=audit))
     application.include_router(create_tenant_router(service))
     application.include_router(create_course_router(service, course_materials, courses, audit, classrooms, staff_lifecycle))
-    application.include_router(create_learning_router(service, courses, learning, audit, reports, classrooms))
-    parent_store = ParentPortalStore(os.getenv("PLATFORM_DB_PATH"))
-    application.include_router(create_parent_router(service, parent_store, courses, audit, learning, creative_assets, classrooms))
-    application.include_router(create_usage_router(service, usage, audit))
+    application.include_router(create_learning_router(service, courses, learning, audit, reports, classrooms, creative_assets, html_service=workspace))
+    application.include_router(create_usage_router(service, usage, audit, classrooms))
     application.include_router(create_report_router(service, reports, classrooms))
     application.include_router(create_moderation_router(service, moderation))
     application.include_router(create_audit_router(service, audit))
-    application.include_router(create_knowledge_router(service, knowledge, classrooms, courses))
     application.include_router(create_settings_router(service, settings, audit))
     application.include_router(create_inspiration_router(service, inspiration, audit, work_artifacts))
 

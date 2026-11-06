@@ -123,10 +123,6 @@ export default function AgentsPage() {
     finally { setBusy(false); }
   }
 
-  function toggle(field: "skillIds" | "mcpIds" | "knowledgeIds", id: string) {
-    setSettings((current) => ({ ...current, [field]: current[field].includes(id) ? current[field].filter((value) => value !== id) : [...current[field], id] }));
-  }
-
   return <main className="student-agent-page creation-surface">
     <CreationHeader title="创建我的智能体" description="设置身份和指令，选择模型，再和自己的学习伙伴对话。" active="/agents"><button type="button" onClick={() => previewRef.current?.scrollIntoView({ behavior: "smooth" })}>去试聊 →</button></CreationHeader>
     <div className="student-agent-layout">
@@ -139,7 +135,6 @@ export default function AgentsPage() {
         <details className="student-agent-tools"><summary>描述与分类</summary><label>描述<textarea disabled={busy} value={draft.description} maxLength={180} onChange={(event) => edit("description", event.target.value)} placeholder="它擅长帮助同学做什么？" rows={2} /></label><label>类别<select disabled={busy} value={draft.category} onChange={(event) => edit("category", event.target.value)}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label></details>
         <label>输出类型<select aria-label="输出类型" disabled={busy} value={settings.capability} onChange={(event) => setSettings((current) => ({ ...current, capability: event.target.value as AgentSettings["capability"] }))}><option value="text">文字回答</option><option value="html">网页与小游戏</option><option value="image">图片作品</option><option value="music">歌词与歌曲</option><option value="video">视频作品</option></select><small>图片、歌曲和视频使用老师在后台开启的对应能力，视频时长由老师设定。</small></label>
         {options.runtimes.length > 1 && <label>智能体模式<select disabled={busy} value={settings.runtime} onChange={(event) => setSettings((current) => ({ ...current, runtime: event.target.value as AgentSettings["runtime"] }))}><option value="gateway">标准模式</option><option value="agentscope">工具推理模式</option></select></label>}
-        <details className="student-agent-tools"><summary>教学规则、工具与知识资料</summary>{([["skills", "skillIds", "教学规则"], ["mcp", "mcpIds", "老师授权的工具"], ["knowledge", "knowledgeIds", "知识资料"]] as const).map(([group, field, label]) => <div key={group}><h3>{label}</h3>{options[group].length ? options[group].map((option) => <label key={option.id}><input type="checkbox" disabled={busy} checked={settings[field].includes(option.id)} onChange={() => toggle(field, option.id)} />{option.name}</label>) : <small>老师还没有上架可用的{label}。</small>}</div>)}</details>
         {!signedIn && <p className="student-agent-editor__note"><a href="/login?next=%2Fagents">使用平台学生账号登录 →</a></p>}
         <div className="student-agent-editor__actions"><button type="button" disabled={busy || !signedIn} onClick={() => void save()}><Save size={16} /> 保存设置</button>{selectedId && <button type="button" className="student-agent-delete" disabled={busy} onClick={() => void remove()}><Trash2 size={16} /> 删除</button>}</div>
       </section>

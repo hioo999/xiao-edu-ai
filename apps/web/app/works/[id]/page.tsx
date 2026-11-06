@@ -1,9 +1,20 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { apiUrl, commentOnWork, CreativeWork, createShare, currentSession, favoriteWork, fetchWorkMedia, protectedMediaPath, getWork, getWorkInteractions, likeWork, resolveWorkMediaUrl, WorkComment } from "../../../src/api-client";
+import { apiUrl, commentOnWork, CreativeWork, createShare, currentSession, favoriteWork, fetchWorkMedia, protectedMediaPath, getWork, getWorkInteractions, likeWork, listWorkShares, resolveWorkMediaUrl, revokeShare, WorkComment, WorkShareLink } from "../../../src/api-client";
 import { useWorkMediaUrl } from "../../components/use-work-media-url";
 const workspaces: Record<string, string> = { webpage: "html", image: "image", music: "music", video: "video", text: "chat" };
+// Turns a link expiry into "剩余 2 天 3 小时" so families can tell live links apart.
+function remainingValidity(expiresAt: string | null): string {
+  if (!expiresAt) return "长期有效";
+  const millis = new Date(expiresAt).getTime() - Date.now();
+  if (!Number.isFinite(millis) || millis <= 0) return "已过期";
+  const hours = Math.floor(millis / 3600000);
+  const days = Math.floor(hours / 24);
+  if (days > 0) return `剩余 ${days} 天 ${hours % 24} 小时`;
+  const minutes = Math.max(1, Math.floor((millis % 3600000) / 60000));
+  return hours > 0 ? `剩余 ${hours} 小时 ${minutes} 分` : `剩余 ${minutes} 分钟`;
+}
 function WorkPreview({ work, html }: { work: CreativeWork; html: string | null }) {
   const cover = work.kind === "image" ? work.coverUrl || work.previewUrl : "";
   const coverSource = useWorkMediaUrl(cover);
@@ -11,7 +22,7 @@ function WorkPreview({ work, html }: { work: CreativeWork; html: string | null }
   if (work.kind === "image" && cover) return coverSource ? <img className="work-detail__media" src={coverSource} alt={`${work.title}作品预览`} /> : <p>正在加载作品图片…</p>;
   if (work.kind === "video" && work.previewUrl) return previewSource ? <video className="work-detail__media" controls autoPlay muted playsInline src={previewSource}>你的浏览器暂不支持视频播放。</video> : <p>正在加载作品视频…</p>;
   if (work.kind === "music" && work.previewUrl) return <div className="work-detail__audio"><span>♫</span>{previewSource ? <audio controls src={previewSource}>你的浏览器暂不支持音频播放。</audio> : <p>正在加载作品音乐…</p>}{work.lyrics ? <details open><summary>查看歌词</summary><pre className="work-detail__lyrics">{work.lyrics}</pre></details> : <small>这首歌暂未返回歌词。</small>}</div>;
-  if (work.kind === "webpage" && work.previewUrl) return <iframe className="work-detail__iframe" title={`${work.title}在线预览`} sandbox="allow-forms allow-modals allow-popups allow-scripts" src={work.previewUrl} />;
+  if (work.kind === "webpage" && work.previewUrl) return <div><iframe className="work-detail__iframe" title={`${work.title}在线预览`} sandbox="allow-forms allow-modals allow-popups allow-scripts allow-same-origin" src={work.previewUrl} /><a className="teacher-primary-link" href={work.previewUrl} target="_blank" rel="noreferrer">打开游戏</a></div>;
   if (work.kind === "webpage" && html) return <iframe className="work-detail__iframe" title={`${work.title}预览`} sandbox="allow-scripts" srcDoc={html} />;
   return <div className="work-detail__cover" style={{ background: "linear-gradient(145deg, #7e8df5, #55d7e8 55%, #fff0a8)" }}><span>{work.kind}</span><strong>{work.kind === "webpage" ? "⌘" : work.kind === "image" ? "◉" : work.kind === "music" ? "♫" : "▶"}</strong><small>作品预览</small></div>;
 }
@@ -27,28 +38,70 @@ export default function WorkDetailPage() {
   const [favorited, setFavorited] = useState(false);
   const [commentBody, setCommentBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shareLinks, setShareLinks] = useState<WorkShareLink[]>([]);
+  const [sharePanelVisible, setSharePanelVisible] = useState(false);
+  const [revokingToken, setRevokingToken] = useState("");
 
   useEffect(() => {
     const session = currentSession();
-    if (session && params.id) {
+    let hasCachedWork = false;
+    try {
+      const cached = window.sessionStorage.getItem("showcase-work-preview");
+      if (cached) {
+        const preview = JSON.parse(cached) as CreativeWork;
+        if (preview.assetId === params.id) { setWork(preview); hasCachedWork = true; }
+      }
+    } catch {}
+    if (session && params.id && !hasCachedWork) {
       void getWork(session.accessToken, params.id).then(setWork).catch(() => setMessage("无法读取作品详情。"));
+    }
+    if (session && params.id) {
+      // Interaction data is secondary; never block the first screen on it.
       void getWorkInteractions(session.accessToken, params.id).then((data) => { setComments(data.comments); setLikeCount(data.likeCount); setLiked(data.liked); setFavoriteCount(data.favoriteCount); setFavorited(data.favorited); }).catch(() => {});
     }
   }, [params.id]);
 
   useEffect(() => {
     const session = currentSession();
-    if (!session || !params.id || work?.kind !== "webpage") return;
+    // Imported and deployed webpages already have a runnable preview URL.
+    // Avoid downloading the full project again; large games can otherwise make
+    // the detail page appear stuck while the iframe is already able to load.
+    if (!session || !params.id || work?.kind !== "webpage" || work.previewUrl) return;
     void fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"}/works/${params.id}/download`, { headers: { Authorization: `Bearer ${session.accessToken}` } })
-      .then((response) => response.ok && response.headers.get("content-type")?.includes("text/html") ? response.text() : null)
+      .then((response) => response.ok ? response.text() : null)
       .then(setHtml).catch(() => setHtml(null));
   }, [work, params.id]);
 
-  async function share() { const session = currentSession(); if (!session || !work) return; try { const result = await createShare(session.accessToken, work.assetId); const shareUrl = `${window.location.origin}/share/${result.token}`; await navigator.clipboard?.writeText(shareUrl); setMessage(`分享链接已复制，有效至 ${new Date(result.expiresAt).toLocaleString()}。`); } catch (error) { setMessage(error instanceof Error ? error.message : "作品暂不能分享，请先等待老师审核通过。"); } }
+  useEffect(() => {
+    const session = currentSession();
+    // Only authors and the staff who manage them may list links; everyone else
+    // gets 403, so the panel simply stays hidden instead of showing an error.
+    if (!session || !work) return;
+    void listWorkShares(session.accessToken, work.assetId)
+      .then((items) => { setShareLinks(items); setSharePanelVisible(true); })
+      .catch(() => { setShareLinks([]); setSharePanelVisible(false); });
+  }, [work]);
+
+  async function share() { const session = currentSession(); if (!session || !work) return; try { const result = await createShare(session.accessToken, work.assetId); const shareUrl = `${window.location.origin}/share/${result.token}`; await navigator.clipboard?.writeText(shareUrl); setMessage(`分享链接已复制，有效至 ${new Date(result.expiresAt).toLocaleString()}。`); void listWorkShares(session.accessToken, work.assetId).then((items) => { setShareLinks(items); setSharePanelVisible(true); }).catch(() => {}); } catch (error) { setMessage(error instanceof Error ? error.message : "作品暂不能分享，请先等待老师审核通过。"); } }
+  async function revokeLink(token: string) {
+    const session = currentSession();
+    if (!session) return;
+    if (!window.confirm("撤销后这个分享链接立刻失效，其他人将无法继续访问，确定撤销吗？")) return;
+    setRevokingToken(token);
+    try {
+      await revokeShare(session.accessToken, token);
+      setShareLinks((items) => items.filter((item) => item.token !== token));
+      setMessage("链接已失效，立刻生效。");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "撤销分享链接失败。");
+    } finally {
+      setRevokingToken("");
+    }
+  }
   async function toggleLike() { const session = currentSession(); if (!session || !work) return; try { const data = await likeWork(session.accessToken, work.assetId, !liked); setLiked(data.liked); setLikeCount(data.likeCount); } catch (error) { setMessage(error instanceof Error ? error.message : "点赞失败。"); } }
   async function toggleFavorite() { const session = currentSession(); if (!session || !work) return; try { const data = await favoriteWork(session.accessToken, work.assetId, !favorited); setFavorited(data.favorited); setFavoriteCount(data.favoriteCount); } catch (error) { setMessage(error instanceof Error ? error.message : "收藏失败。"); } }
   async function submitComment() { const session = currentSession(); if (!session || !work || !commentBody.trim()) return; setBusy(true); try { const comment = await commentOnWork(session.accessToken, work.assetId, commentBody); setComments((items) => [...items, comment]); setCommentBody(""); } catch (error) { setMessage(error instanceof Error ? error.message : "点评发送失败。"); } finally { setBusy(false); } }
-  async function downloadUpload() { const session = currentSession(); if (!session || !work) return; const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"}/works/${work.assetId}/download`, { headers: { Authorization: `Bearer ${session.accessToken}` } }); if (!response.ok) return setMessage("这件作品没有可下载的上传文件。"); const blobUrl = URL.createObjectURL(await response.blob()); const link = document.createElement("a"); link.href = blobUrl; link.download = work.title; link.click(); URL.revokeObjectURL(blobUrl); }
+  async function downloadUpload() {}
   async function downloadPreview() {
     const session = currentSession();
     if (!session || !work?.previewUrl) return;
@@ -70,5 +123,6 @@ export default function WorkDetailPage() {
   const canComment = ["teacher", "organization_admin", "platform_admin"].includes(currentSession()?.role ?? "");
   const createRoute = `/workspace/${workspace}?prompt=${encodeURIComponent(work.prompt || `参考《${work.title}》的灵感，帮我做一个适合小学生的新作品`)}`;
   const steps = work.processSteps.length ? work.processSteps : [`选定主题：${work.title}`, "把自己的想法告诉 AI，并补充画面、角色或故事细节。", "预览作品，修改成自己最喜欢的样子。"];
-  return <main className="work-detail-page"><a href="/showcase" className="work-detail-page__back">← 作品展示墙</a><div className="work-detail-page__layout"><section className="work-detail__preview"><WorkPreview work={work} html={html} /><div className="work-detail__preview-bar"><span>{work.reviewState === "approved" ? "审核已通过" : "等待老师审核"}</span><button type="button" onClick={() => void toggleLike()}>{liked ? "❤ 已点赞" : "♡ 点赞"} {likeCount}</button><button type="button" onClick={() => void toggleFavorite()}>{favorited ? "★ 已收藏" : "☆ 收藏"} {favoriteCount}</button><button type="button" onClick={() => void share()}>分享作品</button>{work.previewUrl && (protectedMediaPath(work.previewUrl) !== null ? <button type="button" onClick={() => void downloadPreview()}>下载作品</button> : <a href={resolveWorkMediaUrl(work.previewUrl)} download>下载作品</a>)}<button type="button" onClick={() => void downloadUpload()}>下载上传文件</button></div></section><article className="work-detail__content"><div className="work-detail__eyebrow">{work.kind}作品 · 小小创造家</div><h1>{work.title}</h1><p className="work-detail__student">✦ 小小创作者 · 适合 {work.gradeMin}-{work.gradeMax} 年级</p><p className="work-detail__description">{work.content || "这是我用 AI 完成的创作作品。"}</p><section><h2>我是怎样做出来的？</h2><ol className="work-detail__steps">{steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}</ol></section><section><h2>我的创作小提示</h2><div className="work-detail__prompt">{work.prompt || "继续用自己的想法完善作品。"}</div></section><section><h2>老师点评</h2><div className="work-comment-list">{comments.length === 0 ? <p className="work-comment-empty">老师点评会出现在这里；喜欢这件作品可以点一颗小心心。</p> : comments.map((comment) => <div className="work-comment" key={comment.commentId}><span className="work-comment__teacher">老师点评 · {new Date(comment.createdAt).toLocaleString()}</span><p>{comment.body}</p></div>)}</div>{canComment && <div className="work-comment-form"><input value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="写下给学生的鼓励与建议…" maxLength={2000} /><button type="button" disabled={busy} onClick={() => void submitComment()}>{busy ? "发送中…" : "发布点评"}</button></div>}</section>{message && <div className="settings-note">{message}</div>}<div className="work-detail__actions"><a href={createRoute}>用这个灵感创作</a><a href="/">继续逛逛</a></div></article></div></main>;
+  const playLink = work.kind === "webpage" && work.previewUrl ? <a href={work.previewUrl} target="_blank" rel="noreferrer">打开游戏</a> : null;
+  return <main className="work-detail-page"><a href="/showcase" className="work-detail-page__back">← 作品展示墙</a><div className="work-detail-page__layout"><section className="work-detail__preview"><WorkPreview work={work} html={html} /><div className="work-detail__preview-bar"><span>{work.reviewState === "approved" ? "审核已通过" : "等待老师审核"}</span><button type="button" onClick={() => void toggleLike()}>{liked ? "❤ 已点赞" : "♡ 点赞"} {likeCount}</button><button type="button" onClick={() => void toggleFavorite()}>{favorited ? "★ 已收藏" : "☆ 收藏"} {favoriteCount}</button><button type="button" onClick={() => void share()}>分享作品</button>{work.previewUrl && (protectedMediaPath(work.previewUrl) !== null ? <button type="button" onClick={() => void downloadPreview()}>下载作品</button> : <a href={resolveWorkMediaUrl(work.previewUrl)} download>下载作品</a>)}<button type="button" onClick={() => void downloadUpload()}>下载上传文件</button></div>{sharePanelVisible && <div className="work-share-panel"><h2>已分享链接</h2>{shareLinks.length === 0 ? <p className="work-share-panel__empty">还没有分享链接。点「分享作品」生成一个，随时可以在这里撤销。</p> : <ul className="work-share-panel__list">{shareLinks.map((link) => <li key={link.token} className="work-share-panel__item"><code>{link.token.slice(0, 8)}…</code><span>{remainingValidity(link.expiresAt)}</span><button type="button" disabled={revokingToken === link.token} onClick={() => void revokeLink(link.token)}>{revokingToken === link.token ? "撤销中…" : "撤销"}</button></li>)}</ul>}</div>}</section><article className="work-detail__content"><div className="work-detail__eyebrow">{work.kind}作品 · 小小创造家</div><h1>{work.title}</h1><p className="work-detail__student">✦ 小小创作者 · 适合 {work.gradeMin}-{work.gradeMax} 年级</p><p className="work-detail__description">{work.content || "这是我用 AI 完成的创作作品。"}</p><section><h2>我是怎样做出来的？</h2><ol className="work-detail__steps">{steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}</ol></section><section><h2>我的创作小提示</h2><div className="work-detail__prompt">{work.prompt || "继续用自己的想法完善作品。"}</div></section><section><h2>老师点评</h2><div className="work-comment-list">{comments.length === 0 ? <p className="work-comment-empty">老师点评会出现在这里；喜欢这件作品可以点一颗小心心。</p> : comments.map((comment) => <div className="work-comment" key={comment.commentId}><span className="work-comment__teacher">老师点评 · {new Date(comment.createdAt).toLocaleString()}</span><p>{comment.body}</p></div>)}</div>{canComment && <div className="work-comment-form"><input value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="写下给学生的鼓励与建议…" maxLength={2000} /><button type="button" disabled={busy} onClick={() => void submitComment()}>{busy ? "发送中…" : "发布点评"}</button></div>}</section>{message && <div className="settings-note">{message}</div>}<div className="work-detail__actions"><a href={createRoute}>用这个灵感创作</a><a href="/">继续逛逛</a></div></article></div></main>;
 }

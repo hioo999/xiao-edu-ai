@@ -25,6 +25,8 @@ export default function OrganizationsPage() {
   const [password, setPassword] = useState("welcome123");
   const [batchExpiry, setBatchExpiry] = useState("");
   const [students, setStudents] = useState<ProvisionedStudent[]>([]);
+  const [batchId, setBatchId] = useState("");
+  const [batchCreatedAt, setBatchCreatedAt] = useState("");
   const [managed, setManaged] = useState<ManagedStudent[]>([]);
   const [search, setSearch] = useState("");
   const [filterClassId, setFilterClassId] = useState("");
@@ -61,6 +63,8 @@ export default function OrganizationsPage() {
     if (!session) return setStatus("请先登录平台管理员账号。");
     try {
       setStudents(await provisionStudents(session.accessToken, session.organizationId, { prefix, count, classId, initialPassword: password, initialCredits, ...(batchExpiry ? { expiresAt: new Date(batchExpiry).toISOString() } : {}) }));
+      setBatchId(`STU-${new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14)}`);
+      setBatchCreatedAt(new Date().toLocaleString("zh-CN", { hour12: false }));
       await refresh();
       setStatus("学生账号已生成。请下载或安全地发放下方的初始凭据。");
     } catch (error) {
@@ -131,18 +135,18 @@ export default function OrganizationsPage() {
 
   return (
     <AdminShell active="/admin/organizations">
-      <AdminPageLayout eyebrow="ORGANIZATIONS & ACCOUNTS" title="机构与账号" description="批量创建学生账号，并管理密码、有效期和临时停用状态。">
-        <AdminSection title="批量生成学生账号" description="一次设置班级、数量、初始密码、每人初始积分和有效期，生成后可下载凭据。">
+      <AdminPageLayout eyebrow="STUDENT ACCOUNT DISTRIBUTION" title="学生账号分发" description="按班级和数量批量生成学生账号，分配班级并安全导出初始凭据。" actions={<a className="admin-button--quiet" href="/admin/users">管理老师账号</a>}>
+        <AdminSection title="按规则生成账号" description="当前版本按班级、数量和账号前缀生成账号；生成后可下载本批次凭据并单独处理账号。">
           <form className="settings-form" onSubmit={submit}>
             <label>账号前缀<input value={prefix} onChange={(event) => setPrefix(event.target.value)} required /></label>
             <label>生成数量<input type="number" min="1" max="200" value={count} onChange={(event) => setCount(Number(event.target.value))} required /></label>
             <label>班级编号<input value={classId} onChange={(event) => setClassId(event.target.value)} required /></label>
             <label>统一初始密码<input type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-            <label>每位学生初始积分<input type="number" min="0" max="1000000" value={initialCredits} onChange={(event) => setInitialCredits(Number(event.target.value))} required /><small>默认 100 分；AI 创作按实际用量扣除，余额不足时停止生成。</small></label>
+            <label>初始 AI 额度（可选）<input type="number" min="0" max="1000000" value={initialCredits} onChange={(event) => setInitialCredits(Number(event.target.value))} required /><small>仅在平台启用 AI 创作时使用；不影响账号登录和内容分发。</small></label>
             <label>统一截止时间（可选）<input type="datetime-local" value={batchExpiry} onChange={(event) => setBatchExpiry(event.target.value)} /></label>
-            <button className="admin-primary-button" type="submit">批量生成账号</button>
+            <button className="admin-primary-button" type="submit">生成并预览结果</button>
           </form>
-          {students.length > 0 && <div className="admin-feedback">本次已生成 {students.length} 个账号。初始密码只在本次生成结果中显示。<button type="button" onClick={downloadCredentials}>下载初始凭据 CSV</button></div>}
+          {students.length > 0 && <div className="admin-feedback"><strong>批次 {batchId}</strong> · {batchCreatedAt} · 已生成 {students.length} 个账号。初始密码只在本次生成结果中显示。<button type="button" onClick={downloadCredentials}>下载本批次凭据 CSV</button></div>}
           {status && <div className="admin-feedback">{status}</div>}
           <div className="settings-form admin-filter-form">
             <label>搜索账号<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="账号或用户 ID" /></label>

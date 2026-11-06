@@ -1,6 +1,7 @@
 import os
+import uuid
 import zipfile
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
@@ -19,6 +20,7 @@ from .interactions import WorkInteractionStore
 from .deployments import DeploymentService, ZipProjectAnalyzer, deployment_payload
 from .showcase_media import ShowcaseMediaStore
 from .html_service import HtmlWorkspaceService
+from apps.api.app.sharing.links import ShareLinkService, share_url_for
 
 
 class CreateAssetRequest(BaseModel):
@@ -64,7 +66,30 @@ class LikeRequest(BaseModel):
     enabled: bool = True
 
 
-def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog, settings_store: SettingsStore | None = None, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, artifact_store: WorkArtifactStore | None = None, interactions: WorkInteractionStore | None = None, deployments: DeploymentService | None = None, showcase_media: ShowcaseMediaStore | None = None, html_service: HtmlWorkspaceService | None = None) -> APIRouter:
+class DeleteWorkRequest(BaseModel):
+    """Optional body of ``DELETE /works/{asset_id}`` (trash instead of erase)."""
+
+    reason: str = Field(default="", max_length=200)
+
+
+# How long a trashed work stays recoverable before it may be purged.
+TRASH_RETENTION_DAYS = 30
+
+
+def attachment_disposition(filename: str, disposition: str = "attachment") -> str:
+    """Builds a Content-Disposition value that survives non-ASCII names.
+
+    Starlette encodes response headers as latin-1, so a Chinese file name raises
+    UnicodeEncodeError and turns the download into a 500. The ASCII fallback
+    keeps simple clients working while ``filename*`` (RFC 5987) carries the
+    real name.
+    """
+
+    fallback = "".join(character if character.isascii() and (character.isalnum() or character in "-_. ") else "_" for character in filename).strip() or "download"
+    return f"{disposition}; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
+
+
+def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog, settings_store: SettingsStore | None = None, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, artifact_store: WorkArtifactStore | None = None, interactions: WorkInteractionStore | None = None, deployments: DeploymentService | None = None, showcase_media: ShowcaseMediaStore | None = None, html_service: HtmlWorkspaceService | None = None, shares: ShareLinkService | None = None) -> APIRouter:
     router = APIRouter(prefix="/works", tags=["works"])
     session_dependency = require_session(auth_service)
     student_dependency = require_role(session_dependency, "student")
@@ -92,7 +117,7 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
     def create_asset(request: CreateAssetRequest, session: SessionContext = Depends(session_dependency)) -> dict[str, object]:
         if session.role == "student":
             creative_dependency(session)
-        return asset_payload(catalog.create(project_id=request.projectId, organization_id=session.organization_id, owner_user_id=session.user_id, kind=request.kind, title=request.title, preview_url=request.previewUrl, prompt=request.prompt, content=request.content))
+        return asset_payload(catalog.create(project_id=request.projectId, organization_id=session.organization_id, owner_user_id=session.user_id, kind=request.kind, title=request.title, preview_url=request.previewUrl, prompt=request.prompt, content=request.content, origin="student", origin_ref=""))
 
     @router.post("/upload")
     async def upload_external_work(
@@ -122,8 +147,13 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             access.require_student(session, owner.user_id)
             owner_user_id = owner.user_id
         work = catalog.create(
-            project_id=f"upload-{owner_user_id}", organization_id=session.organization_id, owner_user_id=owner_user_id,
+            # 每批上传单独一个 project_id：原先共用 f"upload-{owner_user_id}"，
+            # 同一个老师的所有上传会挤在同一个 project 里，无法按批次追溯。
+            # 保留 ``upload-`` 前缀，让既有的前缀判断与回填启发式仍然有效。
+            project_id=f"upload-{uuid.uuid4().hex[:12]}", organization_id=session.organization_id, owner_user_id=owner_user_id,
             kind="webpage", title=(title.strip() or filename)[:120], preview_url="", prompt="教师上传作品" if is_static_html else "教师上传网站工程包（含数据库项目需部署后配置预览地址）",
+            # origin 明确写成 teacher_upload：这不是学生自己创作的，展示墙不能标成「同学作品」。
+            origin="teacher_upload", origin_ref=filename,
         )
         artifact = uploads.save(work.asset_id, session.organization_id, filename, file.content_type or ("text/html" if is_static_html else "application/zip"), content)
         if audit_log:
@@ -155,16 +185,33 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         review_state: str | None = Query(default=None, alias="reviewState"),
         featured: bool | None = Query(default=None),
         search: str | None = Query(default=None, max_length=80),
+        origin: str | None = Query(default=None, description="来源筛选：student / teacher_upload / platform，不传表示全部"),
         session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin")),
     ) -> dict[str, object]:
-        return {"works": [asset_payload(asset) for asset in catalog.list_for_review(session.organization_id, kind=kind, review_state=review_state, featured=featured, search=search) if can_manage_work(asset, session)]}
+        return {"works": [asset_payload(asset) for asset in catalog.list_for_review(session.organization_id, kind=kind, review_state=review_state, featured=featured, search=search, origin=origin) if can_manage_work(asset, session)]}
 
     @router.get("/showcase")
-    def list_showcase(kind: str | None = Query(default=None), limit: int = Query(default=24, ge=1, le=100), sort: str = Query(default="featured", pattern="^(featured|newest|popular)$"), session: SessionContext = Depends(session_dependency)) -> dict[str, object]:
-        works = [asset for asset in catalog.list_showcase(session.organization_id, kind=kind, limit=100, sort=sort) if asset.visibility == "organization" or asset.owner_user_id == session.user_id]
+    def list_showcase(
+        kind: str | None = Query(default=None),
+        limit: int = Query(default=24, ge=1, le=100),
+        sort: str = Query(default="featured", pattern="^(featured|newest|popular)$"),
+        origin: str | None = Query(default=None, description="来源筛选：student / teacher_upload / platform，不传表示全部"),
+        session: SessionContext = Depends(session_dependency),
+    ) -> dict[str, object]:
+        works = [asset for asset in catalog.list_showcase(session.organization_id, kind=kind, limit=100, sort=sort, origin=origin) if asset.visibility == "organization" or asset.owner_user_id == session.user_id]
         if sort == "popular":
             works.sort(key=lambda asset: (interaction_store.favorite_count(asset.asset_id), interaction_store.like_count(asset.asset_id), asset.featured, asset.asset_id), reverse=True)
         return {"works": [showcase_payload(asset, interaction_store, session.user_id) for asset in works[:limit]]}
+
+    # NOTE: ``/works/trash`` must be registered before ``/works/{asset_id}`` —
+    # FastAPI matches routes in registration order, otherwise "trash" would be
+    # swallowed as an asset id.
+    @router.get("/trash")
+    def list_trashed_assets(session: SessionContext = Depends(require_role(session_dependency, "organization_admin", "platform_admin"))) -> dict[str, object]:
+        return {
+            "works": [trash_payload(asset) for asset in catalog.list_deleted(session.organization_id, limit=200)],
+            "retentionDays": TRASH_RETENTION_DAYS,
+        }
 
     @router.post("/{asset_id}/review")
     def review_asset(asset_id: str, request: ReviewAssetRequest, session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
@@ -253,21 +300,69 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             media = showcase_media_store.get(asset_id, session.organization_id, slot)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="showcase media not found") from exc
-        return Response(showcase_media_store.read(media), media_type=media.content_type, headers={"Content-Disposition": f'inline; filename="{media.filename}"'})
+        try:
+            content = showcase_media_store.read(media)
+        except FileNotFoundError as missing:
+            # The record survived but the blob did not: that is a missing file,
+            # not a server bug, so it must not surface as a 500.
+            raise HTTPException(status_code=404, detail="展示媒体文件缺失") from missing
+        return Response(content, media_type=media.content_type, headers={"Content-Disposition": attachment_disposition(media.filename, "inline")})
 
     @router.delete("/{asset_id}")
-    def delete_asset(asset_id: str, session: SessionContext = Depends(require_role(session_dependency, "organization_admin", "platform_admin"))) -> dict[str, str]:
+    def delete_asset(asset_id: str, payload: DeleteWorkRequest | None = None, session: SessionContext = Depends(require_role(session_dependency, "organization_admin", "platform_admin"))) -> dict[str, object]:
+        """Moves a work into the 30-day trash instead of erasing it.
+
+        The artifact, the showcase media, the deployment records, the
+        interactions and the html versions are intentionally kept so
+        ``POST /works/{id}/restore`` is lossless. Public share links are revoked
+        right away, because the work itself is no longer reachable.
+        """
         try:
-            catalog.delete(asset_id, session.organization_id)
+            asset = catalog.soft_delete(asset_id, session.organization_id, actor_id=session.user_id, reason=payload.reason if payload else "")
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        revoked = shares.revoke_all_for_asset(asset_id, session.organization_id) if shares is not None else 0
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.deleted", target_type="creative_asset", target_id=asset_id)
+        return {"assetId": asset_id, "status": "deleted", "deletedAt": asset.deleted_at, "deletedBy": asset.deleted_by, "deletedReason": asset.deleted_reason, "revokedShares": revoked, "retentionDays": TRASH_RETENTION_DAYS}
+
+    @router.post("/{asset_id}/restore")
+    def restore_asset(asset_id: str, session: SessionContext = Depends(require_role(session_dependency, "organization_admin", "platform_admin"))) -> dict[str, object]:
+        """Brings a trashed work back to its original listings."""
+        try:
+            asset = catalog.restore(asset_id, session.organization_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="work not found") from exc
         if audit_log:
-            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.deleted", target_type="creative_asset", target_id=asset_id)
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.restored", target_type="creative_asset", target_id=asset_id)
+        return asset_payload(asset)
+
+    @router.delete("/{asset_id}/purge")
+    def purge_asset(asset_id: str, session: SessionContext = Depends(require_role(session_dependency, "platform_admin"))) -> dict[str, object]:
+        """Irreversibly deletes a work together with every related record.
+
+        Platform admins only: this is the one operation a backup is needed for.
+        """
+        try:
+            catalog.get(asset_id, session.organization_id, include_deleted=True)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        removed = {
+            "artifacts": 0,
+            "showcaseMedia": showcase_media_store.delete_for_asset(asset_id, session.organization_id),
+            "deployments": deployment_service.delete_for_asset(asset_id, session.organization_id),
+            "interactions": interaction_store.delete_for_asset(asset_id),
+            "shares": shares.delete_for_asset(asset_id, session.organization_id) if shares is not None else 0,
+        }
         try:
             uploads.delete(asset_id, session.organization_id)
+            removed["artifacts"] = 1
         except KeyError:
-            pass
-        return {"assetId": asset_id, "status": "deleted"}
+            removed["artifacts"] = 0
+        catalog.delete(asset_id, session.organization_id)
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.purged", target_type="creative_asset", target_id=asset_id)
+        return {"assetId": asset_id, "status": "purged", "removed": removed}
 
     @router.get("/{asset_id}/download")
     def download_uploaded_work(asset_id: str, session: SessionContext = Depends(session_dependency)) -> Response:
@@ -284,11 +379,33 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
                 raise HTTPException(status_code=404, detail="uploaded work not found") from exc
             try:
                 project = html_service.get(asset.project_id, asset.owner_user_id)
-                version = next(version for version in reversed(project.versions) if version.title == asset.title)
-            except (LookupError, PermissionError, StopIteration) as missing:
+            except (LookupError, PermissionError) as missing:
                 raise HTTPException(status_code=404, detail="webpage file not found") from missing
+            version = reviewed_version(asset, project)
             artifact = uploads.save(asset_id, session.organization_id, "my-webpage.html", "text/html", version.html.encode("utf-8"))
-        return Response(uploads.read(artifact), media_type=artifact.content_type, headers={"Content-Disposition": f'attachment; filename="{artifact.filename}"'})
+        try:
+            content = uploads.read(artifact)
+        except FileNotFoundError as missing:
+            # Separate from the KeyError branch above: the fallback that rebuilds
+            # a missing webpage artifact depends on that branch staying untouched.
+            raise HTTPException(status_code=404, detail="作品文件缺失，无法下载") from missing
+        return Response(content, media_type=artifact.content_type, headers={"Content-Disposition": attachment_disposition(artifact.filename)})
+
+    @router.get("/{asset_id}/shares")
+    def list_work_shares(asset_id: str, session: SessionContext = Depends(session_dependency)) -> dict[str, object]:
+        try:
+            asset = catalog.get(asset_id, session.organization_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        # Authors see their own links; staff who manage the author see them too.
+        if not can_manage_work(asset, session):
+            raise HTTPException(status_code=403, detail="work access denied")
+        if shares is None:
+            return {"shares": []}
+        return {"shares": [
+            {"token": link.token, "shareUrl": share_url_for(link.token), "createdAt": link.created_at, "expiresAt": link.expires_at.isoformat() if link.expires_at else None, "revoked": link.revoked}
+            for link in shares.list_active_for_project(asset_id, session.organization_id)
+        ]}
 
     @router.post("/review/batch")
     def batch_review(request: BatchReviewRequest, session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
@@ -416,6 +533,24 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
     return router
 
 
+def reviewed_version(asset: CreativeAsset, project):
+    """Returns the project version this work was created from.
+
+    Works created after the version_id column exists point at an exact version,
+    so a re-generated prompt with the same title can never masquerade as the
+    reviewed one. Legacy rows fall back to the last version with the same title.
+    """
+    if asset.version_id:
+        matched = next((version for version in project.versions if version.version_id == asset.version_id), None)
+        if matched is None:
+            raise HTTPException(status_code=404, detail="作品文件缺失且版本已不存在")
+        return matched
+    fallback = next((version for version in reversed(project.versions) if version.title == asset.title), None)
+    if fallback is None:
+        raise HTTPException(status_code=404, detail="webpage file not found")
+    return fallback
+
+
 def asset_payload(asset: CreativeAsset) -> dict[str, object]:
     return {
         "assetId": asset.asset_id, "projectId": asset.project_id, "ownerUserId": asset.owner_user_id,
@@ -424,8 +559,16 @@ def asset_payload(asset: CreativeAsset) -> dict[str, object]:
         "processSteps": list(asset.process_steps), "gradeMin": asset.grade_min, "gradeMax": asset.grade_max,
         "visibility": asset.visibility, "isExample": asset.is_example,
         "lyrics": asset.lyrics, "durationSeconds": asset.duration_seconds,
-        "content": asset.content,
+        "content": asset.content, "versionId": asset.version_id,
+        "deletedAt": asset.deleted_at, "deletedBy": asset.deleted_by, "deletedReason": asset.deleted_reason,
+        # 来源出处，与「是否作为示例展示」的 isExample 是两个独立维度。
+        "origin": asset.origin, "originRef": asset.origin_ref,
     }
+
+
+def trash_payload(asset: CreativeAsset) -> dict[str, object]:
+    """One trash row: the full work plus the retention deadline."""
+    return {**asset_payload(asset), "retentionDays": TRASH_RETENTION_DAYS}
 
 
 def showcase_payload(asset: CreativeAsset, interactions: WorkInteractionStore, user_id: str) -> dict[str, object]:

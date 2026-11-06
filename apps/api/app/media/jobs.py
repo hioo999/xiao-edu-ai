@@ -3,9 +3,58 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
 import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
+
+if TYPE_CHECKING:
+    from ..usage.service import JobVerdict
+
+
+# Media reserves credits under two ids per job: ``job-<hex>`` for the per
+# capability quota and ``job-<hex>-credits`` for the credit balance. Both map
+# back to the same job row. This naming convention lives here on purpose — the
+# usage ledger only ever sees the verdict strings, never the pattern.
+CREDIT_RESERVATION_SUFFIX = "-credits"
+
+
+def reservation_job_id(reservation_id: str) -> str | None:
+    """Return the job id behind ``reservation_id``, or ``None`` if it is not ours.
+
+    Accepts ``job-<hex>`` and ``job-<hex>-credits``. Anything else (``text-*``,
+    ``agent-*``, a future prefix) is not a media reservation, and saying so is
+    what keeps the start-up sweep from guessing.
+    """
+    if not reservation_id.startswith("job-"):
+        return None
+    body = reservation_id[len("job-") :]
+    if body.endswith(CREDIT_RESERVATION_SUFFIX):
+        body = body[: -len(CREDIT_RESERVATION_SUFFIX)]
+    if not body or any(character not in "0123456789abcdef" for character in body):
+        return None
+    return f"job-{body}"
+
+
+def job_verdict(ledger: MediaJobLedger, reservation_id: str) -> JobVerdict:
+    """Report what happened to the job behind one reservation.
+
+    Used as the ``job_state_for`` callback of ``sweep_orphan_reservations``:
+    ``no_job`` for foreign ids, ``missing`` when the job row is gone, otherwise
+    the state collapsed into ``succeeded`` / ``failed`` / ``live``.
+    """
+    job_id = reservation_job_id(reservation_id)
+    if job_id is None:
+        return "no_job"
+    try:
+        job = ledger.get(job_id)
+    except KeyError:
+        return "missing"
+    if job.state is JobState.SUCCEEDED:
+        return "succeeded"
+    if job.state is JobState.FAILED:
+        return "failed"
+    return "live"
 
 
 class JobState(StrEnum):

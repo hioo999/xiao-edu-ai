@@ -8,6 +8,11 @@ services:
       PLATFORM_DB_PATH: /data/platform.db
       COURSE_STORAGE_PATH: /data/course-materials
       GENERATED_ASSET_STORAGE_PATH: /data/generated-assets
+      LEARNING_STORAGE_PATH: /data/learning
+      WORK_ARTIFACT_STORAGE_PATH: /data/work-artifacts
+      WORK_INTERACTION_STORAGE_PATH: /data/work-interactions
+      DEPLOYMENT_STORAGE_PATH: /data/deployments
+      SHOWCASE_MEDIA_STORAGE_PATH: /data/showcase-media
       PUBLIC_API_BASE_URL: ${PUBLIC_APP_BASE_URL:-http://localhost}
     volumes:
       - platform-data:/data
@@ -31,6 +36,11 @@ services:
       PLATFORM_DB_PATH: /data/platform.db
       COURSE_STORAGE_PATH: /data/course-materials
       GENERATED_ASSET_STORAGE_PATH: /data/generated-assets
+      LEARNING_STORAGE_PATH: /data/learning
+      WORK_ARTIFACT_STORAGE_PATH: /data/work-artifacts
+      WORK_INTERACTION_STORAGE_PATH: /data/work-interactions
+      DEPLOYMENT_STORAGE_PATH: /data/deployments
+      SHOWCASE_MEDIA_STORAGE_PATH: /data/showcase-media
       PUBLIC_API_BASE_URL: ${PUBLIC_APP_BASE_URL:-http://localhost}
     volumes:
       - platform-data:/data
@@ -41,6 +51,7 @@ services:
       context: .
       dockerfile: infra/docker/api.Dockerfile
     command: ["sh", "-c", "while true; do python /app/scripts/backup_platform.py --data-dir /data --output-dir /backups --keep $${BACKUP_KEEP_COUNT:-7}; sleep 86400; done"]
+    env_file: ${ENV_FILE:-.env}
     environment:
       BACKUP_KEEP_COUNT: ${BACKUP_KEEP_COUNT:-7}
     volumes:
@@ -57,6 +68,14 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:3001:3000"
+    volumes:
+      - ./apps/web/public/imported/asset-0cd8dace0305:/app/apps/web/public/imported/asset-0cd8dace0305:ro
+      - ./apps/web/public/imported/asset-997d8d5763fb:/app/apps/web/public/imported/asset-997d8d5763fb:ro
+      - ./apps/web/public/imported/web---5:/app/apps/web/public/imported/web---5:ro
+      - ./apps/web/public/imported/web---xiao:/app/apps/web/public/imported/web---xiao:ro
+      - ./apps/web/public/imported/web-ai--xiao:/app/apps/web/public/imported/web-ai--xiao:ro
+      - ./apps/web/public/imported/pbl/成品小游戏/汉字探险岛.html:/app/apps/web/public/imported/pbl/成品小游戏/汉字探险岛.html:ro
+      - ./apps/web/public/imported/pbl/成品小游戏/小蝌蚪找妈妈_池塘探险剧场.html:/app/apps/web/public/imported/pbl/成品小游戏/小蝌蚪找妈妈_池塘探险剧场.html:ro
 
   proxy:
     image: caddy:2.8-alpine

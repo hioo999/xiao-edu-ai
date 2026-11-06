@@ -59,7 +59,7 @@ export default function AgentsAdminPage() {
 
   return (
     <AdminShell active="/admin/agents">
-      <AdminPageLayout eyebrow="AGENTS & TOOLS" title="智能体" description="管理学生可直接选择的 AI 伙伴；Skill、MCP 和知识库在 AI 能力中心分别配置。" actions={<><a href="/admin/skills">管理 Skills</a><a className="admin-button--quiet" href="/admin/mcp">管理 MCP</a></>}>
+      <AdminPageLayout eyebrow="AGENTS & TOOLS" title="智能体" description="管理学生可直接选择的 AI 伙伴；模型能力在 AI 能力中心配置。">
         <AdminSection title="创建智能体" description="用清晰的能力范围和年级约束，避免学生选择到不适合的模型。">
           <form className="settings-form" onSubmit={submit}>
             <label>智能体标识<input value={agentId} onChange={(event) => setAgentId(event.target.value)} placeholder="story-coach" required /></label>
@@ -72,7 +72,7 @@ export default function AgentsAdminPage() {
           {status && <div className="admin-feedback">{status}</div>}
         </AdminSection>
         <AdminSection title="AI 伙伴清单" description="学生只会看到已发布的智能体；内置伙伴可启停但不会被删除。">
-          <div className="admin-panel-heading"><div><h2>AI 伙伴清单</h2><p>学生只会看到已发布的智能体；内置伙伴可启停但不会被删除。</p></div><a href="/admin/knowledge">知识库 →</a></div>
+          <div className="admin-panel-heading"><div><h2>AI 伙伴清单</h2><p>学生只会看到已发布的智能体；内置伙伴可启停但不会被删除。</p></div></div>
           <div className="admin-log-table"><div className="admin-log-head"><span>名称</span><span>能力</span><span>适用年级</span><span>状态</span><span>操作</span></div>{agents.map((agent) => <div key={agent.agentId}><span>{agent.name}<small> · {agent.agentId}</small></span><span>{agent.capability}</span><span>{agent.gradeRange} 年级</span><span>{agent.published ? "已发布" : "草稿"}</span><span><button type="button" onClick={() => void toggle(agent)}>{agent.published ? "下线" : "发布"}</button><button type="button" onClick={() => void remove(agent)}>删除</button></span></div>)}</div>
         </AdminSection>
       </AdminPageLayout>

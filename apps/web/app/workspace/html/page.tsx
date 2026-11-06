@@ -104,7 +104,9 @@ export default function HtmlWorkspacePage() {
       window.localStorage.setItem(`html-project:${session.organizationId}:${session.userId}`, selectedProject);
       const saved = await getHtmlProject(session.accessToken, selectedProject).catch(() => null);
       if (saved) showProject(saved as HtmlWorkspaceProject);
-      setMessages((current) => [...current, { role: "assistant", text: "新版本已经生成，可以在右侧预览，并查看每一步学习提示。" }]);
+      const versionNumber = saved?.versions?.length ?? versions.length + 1;
+      const isGame = /游戏|闯关|收集|得分|计时|角色|点击挑战/.test(value);
+      setMessages((current) => [...current, { role: "assistant", text: `第 ${versionNumber} 版已生成。${isGame ? "这是一个小游戏版本，已加入目标、操作、规则和反馈。" : "这是一个网页版本，已整理主题、版块和互动按钮。"} 你可以先看预览，再到“源码”查看代码；继续提出修改时会生成下一版。` }]);
       setActiveTab("preview");
     } catch (error) {
       const message = error instanceof Error ? error.message : "网页创作服务暂时不可用，请稍后再试。";

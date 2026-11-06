@@ -197,7 +197,7 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
         if (promptRequestsTenSeconds) setStatus("已识别为 10 秒视频，本次会消耗更多积分…");
         const mediaPrompt = kind === "music" ? `${title}，${selectedPreset}风格，${musicMood}情绪，${musicInstrumental ? "纯音乐，无人声" : `${musicVoice}，${musicSpeed}` }。${musicInstrumental ? "请制作纯音乐编曲，不要演唱歌词。" : `请用以下歌词谱曲并演唱：\n${lyrics}`}` : kind === "video" ? `${outputDescription}，时长${effectiveVideoDuration}，${videoMotion}：${prompt}` : `${outputDescription}：${prompt}${imageEditHint.trim() ? `，画面修改要求：${imageEditHint.trim()}` : ""}`;
         const mediaReference = kind === "video" && videoMode !== "图生视频" ? undefined : referenceImageUrl || undefined;
-        const response = await createMediaJob(session.accessToken, kind, mediaPrompt, mediaReference, { title, lyrics: kind === "music" ? lyrics : undefined, aspectRatio: kind === "image" ? imageRatio : kind === "video" ? videoRatio : undefined, videoDurationSeconds: kind === "video" ? (promptRequestsTenSeconds ? 10 : 5) : undefined });
+        const response = await createMediaJob(session.accessToken, kind, mediaPrompt, mediaReference, { title, lyrics: kind === "music" ? lyrics : undefined, aspectRatio: kind === "image" ? imageRatio : kind === "video" ? videoRatio : undefined });
         const storageKey = activeJobKey(session.organizationId, session.userId, kind);
         const singleResponse = response as { jobId: string };
         if (kind !== "image") window.sessionStorage.setItem(storageKey, singleResponse.jobId);
@@ -231,7 +231,8 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
       const capability = kind === "chat" ? "text" : kind;
       const result = await polishPrompt(session.accessToken, capability, value.trim());
       apply(result.content);
-      setStatus("润色完成！你可以继续修改，也可以直接生成。 ");
+      const capabilityNames: Record<string, string> = { text: "文字", html: "网页或小游戏", image: "图片", video: "视频", music: "音乐" };
+      setStatus(result.capability && result.capability !== capability ? `已识别为${capabilityNames[result.capability] || result.capability}创作，润色完成！你可以继续修改，也可以直接生成。` : "润色完成！你可以继续修改，也可以直接生成。 ");
     } catch (error) { setStatus(error instanceof Error ? error.message : "润色暂时不可用，请稍后再试。"); }
     finally { setPolishingField(null); }
   }
@@ -306,7 +307,7 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
       {kind === "chat" && <AgentPicker selected={selectedPreset} presets={config.presets} onSelect={setSelectedPreset} />}
       {kind === "music" && <label className="studio-field">歌曲名称<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={20} placeholder="给这首歌起个名字" /><span className="studio-field__bottom"><button type="button" disabled={polishingField === "title"} onClick={() => void polish(title, setTitle, "title")}>{polishingField === "title" ? "润色中…" : "✨ 帮我润色"}</button><small>{title.length}/20</small></span></label>}
       {kind === "music" && <div className="studio-segmented" aria-label="歌词来源"><button type="button" className={musicInputMode === "theme" ? "selected" : ""} onClick={() => { setMusicInputMode("theme"); setPrompt(""); }}>根据主题生成歌词</button><button type="button" className={musicInputMode === "lyrics" ? "selected" : ""} onClick={() => { setMusicInputMode("lyrics"); setPrompt(""); }}>使用自己写的歌词</button></div>}
-      {kind === "video" && <><div className="studio-segmented">{config.presets.map((preset) => <button type="button" key={preset} className={videoMode === preset ? "selected" : ""} onClick={() => setVideoMode(preset)}>{preset}</button>)}</div>{videoMode === "图生视频" && <UploadBox label="上传参考图（必选）" selected={referenceName} onSelect={(file) => void selectReferenceImage(file)} />}<PresetChips label="视频画幅" presets={["16:9", "9:16", "1:1", "4:3", "3:4"]} selected={videoRatio} onSelect={setVideoRatio} /><PresetChips label="视频时长" presets={["5 秒", "10 秒"]} selected={videoDuration} onSelect={setVideoDuration} /><PresetChips label="镜头动作" presets={["镜头推进", "镜头拉远", "左右移动", "环境动态"]} selected={videoMotion} onSelect={setVideoMotion} /></>}
+      {kind === "video" && <><div className="studio-segmented">{config.presets.map((preset) => <button type="button" key={preset} className={videoMode === preset ? "selected" : ""} onClick={() => setVideoMode(preset)}>{preset}</button>)}</div>{videoMode === "图生视频" && <UploadBox label="上传参考图（必选）" selected={referenceName} onSelect={(file) => void selectReferenceImage(file)} />}<PresetChips label="视频画幅" presets={["16:9", "9:16", "1:1", "4:3", "3:4"]} selected={videoRatio} onSelect={setVideoRatio} /><small>视频时长由管理员统一设置</small><PresetChips label="镜头动作" presets={["镜头推进", "镜头拉远", "左右移动", "环境动态"]} selected={videoMotion} onSelect={setVideoMotion} /></>}
       {kind === "image" && promptField}
       {kind === "image" && <ImageControls selected={selectedPreset} presets={config.presets} onSelect={setSelectedPreset} ratio={imageRatio} onRatioChange={setImageRatio} hint={imageHint} onHintChange={setImageHint} onPolish={() => void polish(imageHint, setImageHint, "image-hint")} polishing={polishingField === "image-hint"} />}
       {kind !== "image" && promptField}
@@ -350,7 +351,7 @@ function MediaPreview({ work, source }: { work: CreativeWork; source: string }) 
   if (!work.previewUrl) return null;
   if (!source) return <p role="status">正在安全加载作品…</p>;
   if (work.kind === "image") return <img className="studio-media-preview" src={source} alt={work.title} />;
-  if (work.kind === "video") return <div><video ref={videoRef} key={reloadKey} className="studio-media-preview" controls autoPlay muted playsInline onError={() => setPlaybackError(true)} src={source}>你的浏览器暂不支持播放视频。</video><div className="studio-media-actions"><button type="button" onClick={downloadVideoCover}><Download size={16} /> 下载封面</button></div>{coverError && <p role="alert">当前画面还没准备好，播放视频后再试一次。</p>}{playbackError && <p role="alert">视频暂时无法播放。<button type="button" onClick={retryPlayback}>重新加载</button></p>}</div>;
+  if (work.kind === "video") return <div><video key={reloadKey} className="studio-media-preview" controls ref={videoRef} autoPlay muted playsInline onError={() => setPlaybackError(true)} src={source}>你的浏览器暂不支持播放视频。</video><div className="studio-media-actions"><button type="button" onClick={downloadVideoCover}><Download size={16} /> 下载封面</button></div>{coverError && <p role="alert">当前画面还没准备好，播放视频后再试一次。</p>}{playbackError && <p role="alert">视频暂时无法播放。<button type="button" onClick={retryPlayback}>重新加载</button></p>}</div>;
   if (work.kind === "music" || work.kind === "text") return <div className="studio-player"><div className="studio-player__meta"><strong>🎵 {work.title}</strong>{work.durationSeconds ? <span>{work.durationSeconds} 秒</span> : null}</div><audio key={reloadKey} className="studio-audio-preview" controls onError={() => setPlaybackError(true)} src={source}>你的浏览器暂不支持播放音频。</audio>{playbackError && <p role="alert">歌曲暂时无法播放。<button type="button" onClick={retryPlayback}>重新加载</button></p>}{work.lyrics ? <details open className="studio-player__lyrics"><summary>查看歌词</summary><pre>{work.lyrics}</pre></details> : <p className="studio-player__empty">这首歌暂未返回歌词。</p>}</div>;
   return null;
 }

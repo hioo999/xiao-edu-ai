@@ -56,37 +56,18 @@ def test_agent_dispatch_applies_enabled_matching_skill_instruction() -> None:
     assert "这句话不应该出现。" not in gateway.prompts[-1]
 
 
-def test_admin_saved_skill_is_applied_to_student_agent_dispatch() -> None:
-    auth = AuthService(users={
-        "admin": UserRecord("admin-001", "org-001", "platform_admin", hash_password("password")),
-        "student": UserRecord("student-001", "org-001", "student", hash_password("password")),
-    })
-    gateway = RecordingGateway()
-    client = TestClient(create_app(auth_service=auth, model_gateway=gateway, agent_catalog=AgentCatalog()))
-    admin_token = client.post("/auth/admin/login", json={"username": "admin", "password": "password"}).json()["accessToken"]
-    student_token = client.post("/auth/login", json={"username": "student", "password": "password"}).json()["accessToken"]
+def test_retired_skill_and_mcp_management_endpoints_are_not_exposed() -> None:
+    auth = AuthService(users={"admin": UserRecord("admin-001", "org-001", "platform_admin", hash_password("password"))})
+    client = TestClient(create_app(auth_service=auth, model_gateway=RecordingGateway(), agent_catalog=AgentCatalog()))
+    login = client.post("/auth/admin/login", json={"username": "admin", "password": "password"})
+    headers = {"Authorization": f"Bearer {login.json()['accessToken']}"}
+    payload = {"toolId": "story-outline", "name": "故事创作步骤", "capabilities": "text, html", "enabled": True, "instruction": "先引导学生选角色、地点和目标。"}
 
-    saved = client.post(
-        "/agents/skills",
-        headers={"Authorization": f"Bearer {admin_token}"},
-        json={
-            "toolId": "story-outline",
-            "name": "故事创作步骤",
-            "capabilities": "text, html",
-            "enabled": True,
-            "instruction": "先引导学生选角色、地点和目标，再给出三步创作提示。",
-        },
-    )
-    response = client.post(
-        "/agents/dispatch",
-        headers={"Authorization": f"Bearer {student_token}"},
-        json={"agentId": "writing-coach", "prompt": "写一个海底探险故事"},
-    )
-
-    assert saved.status_code == 200
-    assert saved.json()["instruction"] == "先引导学生选角色、地点和目标，再给出三步创作提示。"
-    assert response.status_code == 200
-    assert "先引导学生选角色、地点和目标，再给出三步创作提示。" in gateway.prompts[-1]
+    # 管理面已下线：路径不再有读写实现，只能命中其余的智能体路由（405/404）。
+    for method, path in (("GET", "/agents/skills"), ("POST", "/agents/skills"), ("GET", "/agents/mcp"), ("POST", "/agents/mcp")):
+        assert client.request(method, path, headers=headers, json=payload).status_code in {404, 405}, f"{method} {path}"
+    assert client.get("/knowledge", headers=headers).status_code == 404
+    assert client.post("/knowledge", headers=headers, json={"title": "课堂资料", "scope": "organization"}).status_code == 404
 
 
 def test_student_cannot_bypass_closed_classroom_when_dispatching_agent() -> None:

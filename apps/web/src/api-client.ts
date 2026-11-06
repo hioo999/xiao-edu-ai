@@ -1,4 +1,4 @@
-export type PlatformRole = "platform_admin" | "organization_admin" | "teacher" | "student" | "parent";
+export type PlatformRole = "platform_admin" | "organization_admin" | "teacher" | "student";
 
 export interface PlatformSession {
   userId: string;
@@ -9,7 +9,7 @@ export interface PlatformSession {
 }
 
 export interface LoginResponse extends PlatformSession {}
-export interface TextGeneration { content: string; providerId: string; modelId: string; }
+export interface TextGeneration { content: string; providerId: string; modelId: string; capability?: string; }
 export interface StudentAgentProfile { agentId: string; name: string; description: string; category: string; instructions: string; providerId: string; }
 export type StudentAgentDraft = Omit<StudentAgentProfile, "agentId">;
 export interface MediaJob { jobId: string; state: string; statusUrl: string; }
@@ -19,7 +19,7 @@ export interface HtmlGeneration { projectId: string; assetId?: string | null; cu
 export interface InspirationCase { caseId: string; title: string; gradeRange: number[]; interests: string[]; difficulty: string; durationMinutes: number; prompt: string; capability: "text" | "html" | "image" | "music" | "video"; favorite: boolean; attachmentId: string; attachmentFilename: string; }
 export interface ProviderSummary { provider_id: string; capability: string; region: string; priority: number; enabled: boolean; api_key: string; provider_kind: string; model_id: string; base_url: string; model_catalog: string[]; }
 export interface CourseMaterial { materialId: string; courseId?: string; lessonId?: string | null; filename: string; contentType: string; size: number; }
-export interface ManagedCourse { courseId: string; title: string; summary: string; blocks: { kind: string; content: string; authoredBy: string }[]; teacherScript: string; promptExamples: string[]; studentFlow: string[]; lessons?: CourseLesson[]; published: boolean; reviewStatus?: string; reviewNote?: string; }
+export interface ManagedCourse { courseId: string; title: string; summary: string; blocks: { kind: string; content: string; authoredBy: string }[]; teacherScript: string; promptExamples: string[]; studentFlow: string[]; lessons?: CourseLesson[]; published: boolean; reviewStatus?: string; reviewNote?: string; archived?: boolean; archivedAt?: string; }
 
 const sessionStorageKey = "ai-workbench-session";
 
@@ -160,7 +160,7 @@ export async function listPromptPolishPolicies(accessToken: string): Promise<Pro
 export async function savePromptPolishPolicy(accessToken: string, capability: PromptPolishPolicy["capability"], policy: Pick<PromptPolishPolicy, "instruction" | "enabled">): Promise<PromptPolishPolicy> { const response = await fetch(apiUrl(`/prompt-polish/policies/${capability}`), { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(policy) }); if (!response.ok) throw new Error("保存润色策略失败"); return await response.json() as PromptPolishPolicy; }
 export async function resetPromptPolishPolicy(accessToken: string, capability: PromptPolishPolicy["capability"]): Promise<PromptPolishPolicy> { const response = await fetch(apiUrl(`/prompt-polish/policies/${capability}/reset`), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("恢复默认润色策略失败"); return await response.json() as PromptPolishPolicy; }
 
-export async function createMediaJob(accessToken: string, kind: "image" | "music" | "video", prompt: string, referenceImageUrl?: string, options: { title?: string; lyrics?: string; aspectRatio?: string; videoDurationSeconds?: 5 | 10 } = {}): Promise<MediaJob> {
+export async function createMediaJob(accessToken: string, kind: "image" | "music" | "video", prompt: string, referenceImageUrl?: string, options: { title?: string; lyrics?: string; aspectRatio?: string } = {}): Promise<MediaJob> {
   return await platformRequest<MediaJob>("/media/jobs", accessToken, { kind, prompt, ...options, ...(referenceImageUrl ? { referenceImageUrl } : {}) });
 }
 export async function createMediaBatch(accessToken: string, prompt: string, referenceImageUrl?: string, options: { title?: string; aspectRatio?: string; count?: number } = {}): Promise<{ batchId: string; jobs: MediaJob[] }> {
@@ -245,7 +245,10 @@ export async function listAvailableProviderModels(accessToken: string, providerI
   return (await response.json() as { models: AvailableProviderModel[] }).models;
 }
 
-export interface CreativeWork { assetId: string; projectId: string; ownerUserId: string; kind: string; title: string; previewUrl: string; prompt: string; reviewState: string; featured: boolean; coverUrl: string; processSteps: string[]; gradeMin: number; gradeMax: number; visibility: "organization" | "private"; isExample: boolean; lyrics?: string; durationSeconds?: number | null; content?: string; likeCount?: number; favoriteCount?: number; liked?: boolean; favorited?: boolean; }
+export interface CreativeWork { assetId: string; projectId: string; ownerUserId: string; kind: string; title: string; previewUrl: string; prompt: string; reviewState: string; featured: boolean; coverUrl: string; processSteps: string[]; gradeMin: number; gradeMax: number; visibility: "organization" | "private"; isExample: boolean; lyrics?: string; durationSeconds?: number | null; content?: string; likeCount?: number; favoriteCount?: number; liked?: boolean; favorited?: boolean; deletedAt?: string; deletedBy?: string; deletedReason?: string; origin?: WorkOrigin; originRef?: string; }
+/** 作品来源出处（与「是否作为示例展示」的 isExample 是两个不同维度）。 */
+export type WorkOrigin = "student" | "teacher_upload" | "platform";
+export interface WorkTrash { works: CreativeWork[]; retentionDays: number; }
 export interface WorkComment { commentId: string; authorUserId: string; authorRole: string; body: string; createdAt: string; }
 export interface WorkDeployment { deploymentId: string; assetId: string; projectType: string; state: string; manifest: { fileCount: number; projectType: string; entrypoints: string[]; dependencies: string[]; envTemplate: Record<string, string>; hasDatabaseHint: boolean; topLevelDirs: string[] }; envTemplate: Record<string, string>; createdAt: string; updatedAt: string; publishedUrl: string; }
 export async function createWork(accessToken: string, work: { projectId: string; kind: "text" | "image" | "music" | "video" | "webpage" | "lesson" | "report"; title: string; previewUrl?: string; prompt?: string; content?: string }): Promise<CreativeWork> { return await platformRequest<CreativeWork>("/works", accessToken, work); }
@@ -261,13 +264,34 @@ export async function uploadExternalWork(accessToken: string, file: File, title 
 export async function prepareWorkDeployment(accessToken: string, assetId: string): Promise<WorkDeployment> { return await platformRequest<WorkDeployment>(`/works/${encodeURIComponent(assetId)}/deployments/prepare`, accessToken, {}); }
 export async function listWorkDeployments(accessToken: string, assetId: string): Promise<WorkDeployment[]> { const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/deployments`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取部署记录"); return (await response.json() as { deployments: WorkDeployment[] }).deployments; }
 export async function publishWorkDeployment(accessToken: string, assetId: string, deploymentId: string, previewUrl: string): Promise<{ deployment: WorkDeployment; work: CreativeWork }> { return await platformRequest<{ deployment: WorkDeployment; work: CreativeWork }>(`/works/${encodeURIComponent(assetId)}/deployments/${encodeURIComponent(deploymentId)}/publish`, accessToken, { previewUrl }, "PUT"); }
-export async function listReviewWorks(accessToken: string, filters: { kind?: string; reviewState?: string; featured?: boolean; search?: string } = {}): Promise<CreativeWork[]> { const query = new URLSearchParams(); if (filters.kind) query.set("kind", filters.kind); if (filters.reviewState) query.set("reviewState", filters.reviewState); if (filters.featured !== undefined) query.set("featured", String(filters.featured)); if (filters.search) query.set("search", filters.search); const response = await fetch(apiUrl(`/works/review?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取作品审核列表"); return (await response.json() as { works: CreativeWork[] }).works; }
-export async function listShowcaseWorks(accessToken: string, kind?: string, limit = 24, sort: "featured" | "newest" | "popular" = "featured"): Promise<CreativeWork[]> { const query = new URLSearchParams({ limit: String(limit), sort, ...(kind && kind !== "all" ? { kind } : {}) }); const response = await fetch(apiUrl(`/works/showcase?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取作品展示"); return (await response.json() as { works: CreativeWork[] }).works; }
+export async function listReviewWorks(accessToken: string, filters: { kind?: string; reviewState?: string; featured?: boolean; search?: string; origin?: WorkOrigin } = {}): Promise<CreativeWork[]> { const query = new URLSearchParams(); if (filters.kind) query.set("kind", filters.kind); if (filters.reviewState) query.set("reviewState", filters.reviewState); if (filters.featured !== undefined) query.set("featured", String(filters.featured)); if (filters.search) query.set("search", filters.search); if (filters.origin) query.set("origin", filters.origin); const response = await fetch(apiUrl(`/works/review?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取作品审核列表"); return (await response.json() as { works: CreativeWork[] }).works; }
+export async function listShowcaseWorks(accessToken: string, kind?: string, limit = 24, sort: "featured" | "newest" | "popular" = "featured", origin?: WorkOrigin): Promise<CreativeWork[]> { const query = new URLSearchParams({ limit: String(limit), sort, ...(kind && kind !== "all" ? { kind } : {}), ...(origin ? { origin } : {}) }); const response = await fetch(apiUrl(`/works/showcase?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }); if (!response.ok) throw new Error("无法读取作品展示"); return (await response.json() as { works: CreativeWork[] }).works; }
 export async function reviewWork(accessToken: string, assetId: string, state: "pending" | "approved" | "rejected", featured: boolean): Promise<CreativeWork> { return await platformRequest<CreativeWork>(`/works/${encodeURIComponent(assetId)}/review`, accessToken, { state, featured }); }
 export async function updateWorkMetadata(accessToken: string, assetId: string, metadata: { title?: string; previewUrl?: string; coverUrl?: string; processSteps?: string[]; gradeMin?: number; gradeMax?: number; visibility?: "organization" | "private"; isExample?: boolean }): Promise<CreativeWork> { return await platformRequest<CreativeWork>(`/works/${encodeURIComponent(assetId)}/metadata`, accessToken, metadata, "PUT"); }
 export async function uploadWorkMedia(accessToken: string, assetId: string, slot: "cover" | "preview", file: File): Promise<{ work: CreativeWork; media: { slot: string; filename: string; contentType: string; size: number; url: string } }> { const body = new FormData(); body.append("file", file); const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/media/${slot}`), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body }); if (!response.ok) { const payload = await response.json().catch(() => null) as { detail?: string } | null; throw new Error(payload?.detail ?? "作品媒体上传失败"); } return await response.json() as { work: CreativeWork; media: { slot: string; filename: string; contentType: string; size: number; url: string } }; }
 export async function batchReviewWorks(accessToken: string, assetIds: string[], state: "approved" | "rejected", featured: boolean): Promise<{ reviewed: number; works: CreativeWork[] }> { return await platformRequest<{ reviewed: number; works: CreativeWork[] }>("/works/review/batch", accessToken, { assetIds, state, featured }); }
-export async function deleteWork(accessToken: string, assetId: string): Promise<void> { const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("删除作品失败"); }
+export interface DeleteWorkResult { assetId: string; status: string; deletedAt: string; deletedBy: string; deletedReason: string; revokedShares: number; retentionDays: number; }
+/** Moves a work into the 30-day trash; the reason is shown in the trash list. */
+export async function deleteWork(accessToken: string, assetId: string, reason = ""): Promise<DeleteWorkResult> {
+  const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}`), { method: "DELETE", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ reason }) });
+  if (!response.ok) throw new Error("删除作品失败");
+  return await response.json() as DeleteWorkResult;
+}
+export async function listTrashedWorks(accessToken: string): Promise<WorkTrash> {
+  const response = await fetch(apiUrl("/works/trash"), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!response.ok) throw new Error("无法读取回收站");
+  return await response.json() as WorkTrash;
+}
+export async function restoreWork(accessToken: string, assetId: string): Promise<CreativeWork> {
+  const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/restore`), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: "{}" });
+  if (!response.ok) throw new Error("恢复作品失败");
+  return await response.json() as CreativeWork;
+}
+export async function purgeWork(accessToken: string, assetId: string): Promise<{ assetId: string; status: string; removed: Record<string, number> }> {
+  const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/purge`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) throw new Error("彻底删除作品失败，请确认是平台管理员");
+  return await response.json() as { assetId: string; status: string; removed: Record<string, number> };
+}
 export async function listMyWorks(accessToken: string): Promise<CreativeWork[]> { const response = await fetch(apiUrl("/works/mine"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取我的作品"); return (await response.json() as { works: CreativeWork[] }).works; }
 export async function getWork(accessToken: string, assetId: string): Promise<CreativeWork> { const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取作品详情"); return await response.json() as CreativeWork; }
 export async function getWorkInteractions(accessToken: string, assetId: string): Promise<{ comments: WorkComment[]; likeCount: number; liked: boolean; favoriteCount: number; favorited: boolean }> { const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/comments`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取作品互动"); return await response.json() as { comments: WorkComment[]; likeCount: number; liked: boolean; favoriteCount: number; favorited: boolean }; }
@@ -275,6 +299,9 @@ export async function likeWork(accessToken: string, assetId: string, enabled: bo
 export async function favoriteWork(accessToken: string, assetId: string, enabled: boolean): Promise<{ favorited: boolean; favoriteCount: number }> { return await platformRequest<{ favorited: boolean; favoriteCount: number }>(`/works/${encodeURIComponent(assetId)}/favorite`, accessToken, { enabled }); }
 export async function commentOnWork(accessToken: string, assetId: string, body: string): Promise<WorkComment> { return await platformRequest<WorkComment>(`/works/${encodeURIComponent(assetId)}/comments`, accessToken, { body }); }
 export async function createShare(accessToken: string, assetId: string): Promise<{ token: string; expiresAt: string }> { return await platformRequest(`/shares`, accessToken, { assetId, expiresInHours: 72, allowDownload: false }); }
+export interface WorkShareLink { token: string; shareUrl: string; createdAt: string; expiresAt: string | null; revoked: boolean; }
+export async function listWorkShares(accessToken: string, assetId: string): Promise<WorkShareLink[]> { const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/shares`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取分享链接"); return (await response.json() as { shares: WorkShareLink[] }).shares; }
+export async function revokeShare(accessToken: string, token: string): Promise<{ token: string; status: string }> { const response = await fetch(apiUrl(`/shares/${encodeURIComponent(token)}/revoke`), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("撤销分享链接失败"); return await response.json() as { token: string; status: string }; }
 export async function getPublicShare(token: string): Promise<{ work: CreativeWork; allowDownload: boolean }> {
   const response = await fetch(apiUrl(`/shares/public/${encodeURIComponent(token)}`));
   if (!response.ok) throw new Error("该分享链接已失效或被撤回");
@@ -286,21 +313,95 @@ export async function myUsageSummary(accessToken: string): Promise<MyUsageMetric
 export interface ProvisionedStudent { username: string; classId: string; initialPassword: string; initialCredits: number; }
 export async function provisionStudents(accessToken: string, organizationId: string, request: { prefix: string; count: number; classId: string; initialPassword: string; initialCredits: number; expiresAt?: string | null }): Promise<ProvisionedStudent[]> { return (await platformRequest<{ students: ProvisionedStudent[] }>(`/organizations/${encodeURIComponent(organizationId)}/students/batch`, accessToken, request)).students; }
 
-export async function myCreditBalance(accessToken: string): Promise<{ configured: boolean; balance: number; granted: number; spent: number; reserved: number }> {
-  const response = await fetch(apiUrl("/usage/credits/mine"), { headers: { Authorization: `Bearer ${accessToken}` } });
+export interface StudentCredits { granted: number; spent: number; reserved: number; balance: number; }
+export type UsageEntryKind = "grant" | "charge" | "refund";
+export interface UsageEntry {
+  entryId: string;
+  scope: string;
+  scopeId: string;
+  metric: string;
+  amount: number;
+  kind: UsageEntryKind;
+  reservationId: string;
+  reference: string;
+  note: string;
+  actorId: string;
+  createdAt: string;
+  refunded: number;
+}
+export interface CreditRefundResult extends StudentCredits { entry: UsageEntry; scope: string; scopeId: string; }
+
+export async function myCredits(accessToken: string): Promise<StudentCredits & { configured: boolean }> {
+  const response = await fetch(apiUrl("/usage/credits/mine"), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
   if (!response.ok) throw new Error("无法读取积分余额");
-  return await response.json() as { configured: boolean; balance: number; granted: number; spent: number; reserved: number };
+  return await response.json() as StudentCredits & { configured: boolean };
+}
+export async function myCreditBalance(accessToken: string): Promise<StudentCredits & { configured: boolean }> {
+  return await myCredits(accessToken);
+}
+export async function myCreditEntries(accessToken: string, limit = 10): Promise<UsageEntry[]> {
+  const response = await fetch(apiUrl(`/usage/credits/mine/entries?limit=${encodeURIComponent(String(limit))}`), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!response.ok) throw new Error("无法读取我的积分流水");
+  return (await response.json() as { entries: UsageEntry[] }).entries;
+}
+export async function listUsageEntries(accessToken: string, filters: { scope?: string; scopeId?: string; metric?: string; limit?: number } = {}): Promise<UsageEntry[]> {
+  const query = new URLSearchParams({ scope: filters.scope ?? "student", metric: filters.metric ?? "credits", limit: String(filters.limit ?? 50) });
+  if (filters.scopeId) query.set("scope_id", filters.scopeId);
+  const response = await fetch(apiUrl(`/usage/entries?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!response.ok) throw new Error(response.status === 403 ? "你没有查看该范围积分流水的权限。" : "无法读取积分流水");
+  return (await response.json() as { entries: UsageEntry[] }).entries;
+}
+export async function refundUsageCharge(accessToken: string, entryId: string, amount: number, reason = "", requestId?: string): Promise<CreditRefundResult> {
+  const response = await fetch(apiUrl(`/usage/entries/${encodeURIComponent(entryId)}/refund`), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ amount, reason, ...(requestId ? { requestId } : {}) }) });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { detail?: string } | null;
+    const detail = payload?.detail ?? "";
+    throw new Error(detail === "refund exceeds the original charge" ? "退款金额超过该笔扣费，请核对后重试。" : detail === "only charge entries can be refunded" ? "只有扣费记录可以退款。" : detail === "usage entry not found" ? "该条流水已不存在。" : "退款失败，请检查管理权限。");
+  }
+  return await response.json() as CreditRefundResult;
 }
 
-export async function grantStudentCredits(accessToken: string, studentId: string, amount: number): Promise<{ studentId: string; granted: number; balance: number }> {
-  const response = await fetch(apiUrl(`/usage/students/${encodeURIComponent(studentId)}/credits`), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ amount }) });
+export type UsageReportBasis = "membership" | "current_class" | "unassigned";
+export interface UsageReportRow {
+  key: string;
+  name: string;
+  count: number;
+  charged: number;
+  refunded: number;
+  net: number;
+  /** 该行班级归属依据；同一行取最弱的一条，`current_class` 表示历史记录缺失。 */
+  basis: UsageReportBasis;
+}
+export interface UsageReportTotals { charged: number; refunded: number; net: number; }
+export interface UsageReport {
+  scope: string;
+  scopeId: string;
+  from: string;
+  to: string;
+  unit: string;
+  total: UsageReportTotals;
+  rows: UsageReportRow[];
+}
+export async function getUsageReport(accessToken: string, filters: { scope: string; scopeId?: string; from?: string; to?: string; groupBy?: string }): Promise<UsageReport> {
+  const query = new URLSearchParams({ scope: filters.scope });
+  if (filters.scopeId) query.set("scopeId", filters.scopeId);
+  if (filters.from) query.set("from", filters.from);
+  if (filters.to) query.set("to", filters.to);
+  if (filters.groupBy) query.set("groupBy", filters.groupBy);
+  const response = await fetch(apiUrl(`/usage/report?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!response.ok) throw new Error(response.status === 403 ? "你没有查看该范围成本报表的权限。" : "无法读取成本归因报表");
+  return await response.json() as UsageReport;
+}
+
+export async function grantStudentCredits(accessToken: string, studentId: string, amount: number, note = ""): Promise<{ studentId: string; granted: number; balance: number }> {
+  const response = await fetch(apiUrl(`/usage/students/${encodeURIComponent(studentId)}/credits`), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ amount, note }) });
   if (!response.ok) throw new Error("添加积分失败，请检查管理权限。");
   return await response.json() as { studentId: string; granted: number; balance: number };
 }
-export async function studentCreditDetail(accessToken: string, studentId: string): Promise<{ studentId: string; granted: number; spent: number; reserved: number; balance: number }> {
+export async function studentCreditDetail(accessToken: string, studentId: string): Promise<StudentCredits & { studentId: string }> {
   const response = await fetch(apiUrl(`/usage/students/${encodeURIComponent(studentId)}/credits`), { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!response.ok) throw new Error("无法读取学生积分明细");
-  return await response.json() as { studentId: string; granted: number; spent: number; reserved: number; balance: number };
+  return await response.json() as StudentCredits & { studentId: string };
 }
 export interface ManagedStudent { username: string; userId: string; organizationId: string; classId: string | null; enabled: boolean; expired: boolean; expiresAt: string | null; creditBalance?: number | null; }
 export async function listStudents(accessToken: string, organizationId: string, filters: { search?: string; classId?: string; enabled?: boolean; expired?: boolean; offset?: number; limit?: number } = {}): Promise<ManagedStudent[]> {
@@ -320,6 +421,8 @@ export async function resetStudentPassword(accessToken: string, organizationId: 
 export async function setStudentExpiry(accessToken: string, organizationId: string, username: string, expiresAt: string | null): Promise<void> { await platformRequest(`/organizations/${encodeURIComponent(organizationId)}/students/${encodeURIComponent(username)}/expiry`, accessToken, { expiresAt }); }
 export interface ManagedStaff { username: string; userId: string; organizationId: string; role: "teacher" | "organization_admin"; enabled: boolean; expiresAt: string | null; }
 export async function listStaff(accessToken: string, organizationId: string): Promise<ManagedStaff[]> { const response = await fetch(apiUrl(`/organizations/${encodeURIComponent(organizationId)}/staff`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取教师与管理员账号"); return (await response.json() as { staff: ManagedStaff[] }).staff; }
+export interface ExpiringStaff extends Pick<ManagedStaff, "username" | "userId" | "role" | "expiresAt"> { daysRemaining: number; pendingTaskCount: number; }
+export async function listExpiringStaff(accessToken: string, organizationId: string, days = 7): Promise<ExpiringStaff[]> { const response = await fetch(apiUrl(`/organizations/${encodeURIComponent(organizationId)}/staff/expiring?days=${days}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取账号到期提醒"); return (await response.json() as { staff: ExpiringStaff[] }).staff; }
 export async function createStaff(accessToken: string, organizationId: string, request: { username: string; password: string; role: "teacher" | "organization_admin"; expiresAt?: string | null }): Promise<ManagedStaff> { return await platformRequest<ManagedStaff>(`/organizations/${encodeURIComponent(organizationId)}/staff`, accessToken, request); }
 export async function setAccountsState(accessToken: string, organizationId: string, usernames: string[], enabled: boolean): Promise<number> { return (await platformRequest<{ changed: number }>(`/organizations/${encodeURIComponent(organizationId)}/accounts/bulk-state`, accessToken, { usernames, enabled })).changed; }
 export async function setAccountsExpiry(accessToken: string, organizationId: string, usernames: string[], expiresAt: string | null): Promise<number> { return (await platformRequest<{ changed: number }>(`/organizations/${encodeURIComponent(organizationId)}/accounts/bulk-expiry`, accessToken, { usernames, expiresAt })).changed; }
@@ -332,14 +435,6 @@ export async function setUsageLimit(accessToken: string, metric: "text" | "image
 export async function modelCallSummary(accessToken: string): Promise<{ providerId: string; capability: string; outcome: string; count: number }[]> { const response = await fetch(apiUrl("/models/calls/summary"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取调用日志"); return (await response.json() as { calls: { providerId: string; capability: string; outcome: string; count: number }[] }).calls; }
 export interface ModelCallRecord { organization_id: string; provider_id: string; capability: string; outcome: string; created_at: string; }
 export async function listModelCalls(accessToken: string, filters: { offset?: number; providerId?: string; capability?: string; outcome?: string } = {}): Promise<ModelCallRecord[]> { const query = new URLSearchParams({ ...(filters.offset !== undefined ? { offset: String(filters.offset) } : {}), ...(filters.providerId ? { providerId: filters.providerId } : {}), ...(filters.capability ? { capability: filters.capability } : {}), ...(filters.outcome ? { outcome: filters.outcome } : {}) }); const response = await fetch(apiUrl(`/models/calls?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取模型调用记录"); return (await response.json() as { calls: ModelCallRecord[] }).calls; }
-export interface KnowledgeDocument { document_id: string; scope: string; scope_id: string; title: string; }
-export async function listKnowledge(accessToken: string): Promise<KnowledgeDocument[]> { const response = await fetch(apiUrl("/knowledge"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取知识库"); return (await response.json() as { documents: KnowledgeDocument[] }).documents; }
-export async function addKnowledge(accessToken: string, title: string, scope = "organization"): Promise<KnowledgeDocument> { return await platformRequest<KnowledgeDocument>("/knowledge", accessToken, { title, scope }); }
-export async function deleteKnowledge(accessToken: string, documentId: string): Promise<void> { const response = await fetch(apiUrl(`/knowledge/${encodeURIComponent(documentId)}`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("删除知识条目失败"); }
-export interface ManagedTool { tool_id: string; kind: string; name: string; capabilities: string; enabled: boolean; instruction: string; }
-export async function listManagedTools(accessToken: string, kind: "skills" | "mcp"): Promise<ManagedTool[]> { const response = await fetch(apiUrl(`/agents/${kind}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取工具配置"); const payload = await response.json() as { skills?: ManagedTool[]; servers?: ManagedTool[] }; return payload.skills ?? payload.servers ?? []; }
-export async function saveManagedTool(accessToken: string, kind: "skills" | "mcp", tool: { toolId: string; name: string; capabilities: string; enabled: boolean; instruction?: string }): Promise<ManagedTool> { return await platformRequest<ManagedTool>(`/agents/${kind}`, accessToken, tool); }
-export async function deleteManagedTool(accessToken: string, kind: "skills" | "mcp", toolId: string): Promise<void> { const response = await fetch(apiUrl(`/agents/${kind}/${encodeURIComponent(toolId)}`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("删除工具配置失败"); }
 export interface ManagedAgent { agentId: string; name: string; capability: "text" | "image" | "video" | "music" | "html"; gradeRange: string; published: boolean; }
 export async function listAgents(accessToken: string): Promise<ManagedAgent[]> { const response = await fetch(apiUrl("/agents"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取智能体列表"); return (await response.json() as { agents: ManagedAgent[] }).agents; }
 export async function dispatchAgent(accessToken: string, payload: { agentId: string; prompt: string }): Promise<{ agentId: string; status: string; message: string }> { return await platformRequest<{ agentId: string; status: string; message: string }>("/agents/dispatch", accessToken, { ...payload, classroomOpen: true, featureEnabled: true, quotaAvailable: true, modelAvailable: true, modelRegion: "domestic", mcpApproved: true }); }
@@ -389,6 +484,13 @@ export async function listStudentCourseMaterials(accessToken: string, classId: s
 export function courseMaterialDownloadUrl(materialId: string): string { return apiUrl(`/courses/materials/${encodeURIComponent(materialId)}/download`); }
 export async function publishCourse(accessToken: string, courseId: string, classId: string): Promise<void> { await platformRequest(`/courses/${encodeURIComponent(courseId)}/publish`, accessToken, { classId }); }
 export async function unpublishCourse(accessToken: string, courseId: string, classId: string): Promise<void> { await platformRequest(`/courses/${encodeURIComponent(courseId)}/unpublish`, accessToken, { classId }); }
+export interface CourseVersionSummary { versionId: string; courseId: string; versionNumber: number; createdAt: string; createdBy: string; }
+export interface CourseVersion extends CourseVersionSummary { contentHash: string; title: string; summary: string; blocks: { kind: string; content: string; authoredBy: string }[]; lessons: CourseLesson[]; teacherScript: string; promptExamples: string[]; studentFlow: string[]; }
+export async function listCourseVersions(accessToken: string, courseId: string): Promise<CourseVersionSummary[]> { const response = await fetch(apiUrl(`/courses/${encodeURIComponent(courseId)}/versions`), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }); if (!response.ok) throw new Error("无法读取课程版本历史"); return (await response.json() as { versions: CourseVersionSummary[] }).versions; }
+export async function getCourseVersion(accessToken: string, courseId: string, versionId: string): Promise<CourseVersion> { const response = await fetch(apiUrl(`/courses/${encodeURIComponent(courseId)}/versions/${encodeURIComponent(versionId)}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取该版本内容"); return await response.json() as CourseVersion; }
+export async function restoreCourseVersion(accessToken: string, courseId: string, versionId: string): Promise<ManagedCourse> { return await platformRequest<ManagedCourse>(`/courses/${encodeURIComponent(courseId)}/versions/${encodeURIComponent(versionId)}/restore`, accessToken, {}); }
+export async function archiveCourse(accessToken: string, courseId: string): Promise<ManagedCourse> { return await platformRequest<ManagedCourse>(`/courses/${encodeURIComponent(courseId)}/archive`, accessToken, {}); }
+export async function unarchiveCourse(accessToken: string, courseId: string): Promise<ManagedCourse> { return await platformRequest<ManagedCourse>(`/courses/${encodeURIComponent(courseId)}/unarchive`, accessToken, {}); }
 export async function listCourseReviewQueue(accessToken: string): Promise<ManagedCourse[]> { const response = await fetch(apiUrl("/courses/admin/review"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取待审核课程"); return (await response.json() as { courses: ManagedCourse[] }).courses; }
 export async function reviewCourse(accessToken: string, courseId: string, action: "approve" | "reject", note: string): Promise<ManagedCourse> { return await platformRequest<ManagedCourse>(`/courses/${encodeURIComponent(courseId)}/review/${action}`, accessToken, { note }); }
 export interface CourseLesson { lessonId: string; courseId: string; title: string; sortOrder: number; content: string; required: boolean; }
@@ -397,10 +499,10 @@ export async function deleteCourse(accessToken: string, courseId: string): Promi
 export async function deleteCourseMaterial(accessToken: string, materialId: string): Promise<void> { const response = await fetch(apiUrl(`/courses/materials/${encodeURIComponent(materialId)}`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("删除课件失败"); }
 
 export interface LearningProgress { studentId: string; courseId: string; percent: number; completed: boolean; lastBlockIndex: number; updatedAt: string; }
-export interface HomeworkSubmission { submissionId: string; studentId: string; courseId: string; content: string; status: "submitted" | "reviewed" | "rejected"; teacherFeedback: string; submittedAt: string; reviewedAt: string; }
+export interface HomeworkSubmission { submissionId: string; studentId: string; courseId: string; content: string; status: "submitted" | "reviewed" | "rejected"; teacherFeedback: string; submittedAt: string; reviewedAt: string; assetId?: string; assetVersion?: string; assetOutdated?: boolean; }
 export async function upsertLearningProgress(accessToken: string, courseId: string, progress: { percent: number; completed: boolean; lastBlockIndex: number }): Promise<LearningProgress> { return await platformRequest<LearningProgress>(`/learning/progress/${encodeURIComponent(courseId)}`, accessToken, progress, "PUT"); }
 export async function listMyLearningProgress(accessToken: string): Promise<LearningProgress[]> { const response = await fetch(apiUrl("/learning/me/progress"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取学习进度"); return (await response.json() as { progress: LearningProgress[] }).progress; }
-export async function submitHomework(accessToken: string, courseId: string, content: string): Promise<HomeworkSubmission> { return await platformRequest<HomeworkSubmission>(`/learning/courses/${encodeURIComponent(courseId)}/submissions`, accessToken, { content }); }
+export async function submitHomework(accessToken: string, courseId: string, content: string, assetId?: string): Promise<HomeworkSubmission> { return await platformRequest<HomeworkSubmission>(`/learning/courses/${encodeURIComponent(courseId)}/submissions`, accessToken, { content, ...(assetId ? { assetId } : {}) }); }
 export async function listMyHomework(accessToken: string): Promise<HomeworkSubmission[]> { const response = await fetch(apiUrl("/learning/me/submissions"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取作业"); return (await response.json() as { submissions: HomeworkSubmission[] }).submissions; }
 export async function listCourseLearningProgress(accessToken: string, courseId: string): Promise<LearningProgress[]> { const response = await fetch(apiUrl(`/learning/courses/${encodeURIComponent(courseId)}/progress`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取课程进度"); return (await response.json() as { progress: LearningProgress[] }).progress; }
 export async function listCourseHomework(accessToken: string, courseId: string): Promise<HomeworkSubmission[]> { const response = await fetch(apiUrl(`/learning/courses/${encodeURIComponent(courseId)}/submissions`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取作业提交"); return (await response.json() as { submissions: HomeworkSubmission[] }).submissions; }
@@ -434,7 +536,6 @@ export async function getStudentAccess(accessToken: string): Promise<StudentAcce
 export function destinationForRole(role: PlatformRole): string {
   if (role === "platform_admin" || role === "organization_admin") return "/admin";
   if (role === "teacher") return "/teacher";
-  if (role === "parent") return "/parent";
   return "/";
 }
 
@@ -454,23 +555,3 @@ export async function mediaWorkerReadiness(): Promise<{ workerReady: boolean; re
 export interface DeadLetterJob { jobId: string; kind: string; state: string; error: string | null; attempts: number; }
 export async function listDeadLetters(accessToken: string): Promise<DeadLetterJob[]> { const response = await fetch(apiUrl("/media/jobs/operations/dead-letters"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) return []; return (await response.json() as { jobs: DeadLetterJob[] }).jobs; }
 export async function retryDeadLetter(accessToken: string, jobId: string): Promise<void> { const response = await fetch(apiUrl(`/media/jobs/operations/dead-letters/${encodeURIComponent(jobId)}/retry`), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("重试失败任务失败"); }
-
-export async function setParentWorkVisibility(accessToken: string, workId: string, visible: boolean): Promise<void> {
-  const response = await fetch(apiUrl(`/parent-portal/works/${workId}/visibility`), { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ visible }) });
-  if (!response.ok) throw new Error("家长可见设置失败");
-}
-
-export async function publishParentFeedback(accessToken: string, payload: { studentId: string; title: string; content: string; workId?: string }): Promise<void> {
-  const response = await fetch(apiUrl("/parent-portal/feedback"), { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-  if (!response.ok) throw new Error("家长评语发布失败");
-}
-
-export interface ParentOverview { studentId: string; progress: { courseId: string; title: string; summary: string; lessons: { lessonId?: string; title?: string; sortOrder?: number }[]; percent: number; completed: boolean; updatedAt: string }[]; feedback: { title: string; content: string; created_at: string }[]; notifications: { title: string; content: string; created_at: string }[]; }
-export async function parentStudents(accessToken: string): Promise<string[]> { const response = await fetch(apiUrl("/parent-portal/students"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取已绑定学生"); return (await response.json() as { students: string[] }).students; }
-export async function parentOverview(accessToken: string, studentId: string): Promise<ParentOverview> { const response = await fetch(apiUrl(`/parent-portal/students/${encodeURIComponent(studentId)}/overview`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取学习概览"); return await response.json() as ParentOverview; }
-export async function parentWorks(accessToken: string, studentId: string): Promise<{ workId: string; title: string; kind: string; previewUrl: string }[]> { const response = await fetch(apiUrl(`/parent-portal/students/${encodeURIComponent(studentId)}/works`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取学生作品"); return (await response.json() as { works: { workId: string; title: string; kind: string; previewUrl: string }[] }).works; }
-export async function createParentAccount(accessToken: string, payload: { name: string; mobileMasked: string; username: string; password: string }): Promise<{ parent_id: string }> { const response = await fetch(apiUrl("/parent-portal/parents"), { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ name: payload.name, mobileMasked: payload.mobileMasked, username: payload.username, password: payload.password }) }); if (!response.ok) throw new Error("创建家长账号失败"); return await response.json() as { parent_id: string }; }
-export async function bindParentStudent(accessToken: string, parentId: string, studentId: string, relationship = "监护人"): Promise<void> { const response = await fetch(apiUrl("/parent-portal/relations"), { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ parentId, studentId, relationship }) }); if (!response.ok) throw new Error("绑定学生失败"); }
-
-export async function publishParentNotice(accessToken: string, payload: { studentId: string; title: string; content: string }): Promise<void> { const response = await fetch(apiUrl("/parent-portal/notifications"), { method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(payload) }); if (!response.ok) throw new Error("家长通知发布失败"); }
-export async function parentWorkDetail(accessToken: string, studentId: string, workId: string): Promise<{ workId: string; title: string; kind: string; content: string; coverUrl: string }> { const response = await fetch(apiUrl(`/parent-portal/students/${encodeURIComponent(studentId)}/works/${encodeURIComponent(workId)}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取这件作品"); return await response.json(); }

@@ -11,17 +11,17 @@ from apps.api.app.settings.service import SettingsStore
 from apps.api.app.usage.service import QuotaExceeded, UsageLedger
 from apps.api.app.usage.credits import student_credit_context
 from packages.agent_runtime.src.dispatch_policy import AgentDispatchRequest, DispatchDenied, evaluate_dispatch
+from packages.agent_runtime.src.capabilities import Capability
 
-from .catalog import AgentCatalog, ManagedAgent, ManagedTool, StudentAgent
-from .expert_teams import ExpertTeam, run_expert_team
+from .catalog import AgentCatalog, ManagedAgent, StudentAgent
 from .runtime import AgentRuntime
 
 
 DEFAULT_AGENTS = (
-    ManagedAgent("writing-coach", "写作小老师", "text", "3-6", True),
-    ManagedAgent("painting-coach", "绘画灵感师", "image", "3-6", True),
-    ManagedAgent("web-coach", "网页创作伙伴", "html", "4-6", True),
-    ManagedAgent("video-coach", "视频故事导演", "video", "4-6", True),
+    ManagedAgent("writing-coach", "写作小老师", Capability.TEXT.value, "3-6", True),
+    ManagedAgent("painting-coach", "绘画灵感师", Capability.IMAGE.value, "3-6", True),
+    ManagedAgent("web-coach", "网页创作伙伴", Capability.HTML.value, "4-6", True),
+    ManagedAgent("video-coach", "视频故事导演", Capability.VIDEO.value, "4-6", True),
 )
 
 
@@ -35,20 +35,6 @@ class AgentDispatchPayload(BaseModel):
     allowForeign: bool = False
     modelRegion: str = "domestic"
     mcpApproved: bool = True
-
-
-class ExpertTeamPayload(BaseModel):
-    name: str = Field(min_length=1, max_length=80)
-    roles: list[str] = Field(min_length=1, max_length=6)
-    prompt: str = Field(min_length=1, max_length=4000)
-
-
-class ManagedToolRequest(BaseModel):
-    toolId: str = Field(min_length=1, max_length=80)
-    name: str = Field(min_length=1, max_length=80)
-    capabilities: str = Field(default="", max_length=1000)
-    enabled: bool = True
-    instruction: str = Field(default="", max_length=8000)
 
 
 class ManagedAgentRequest(BaseModel):
@@ -131,54 +117,6 @@ def create_agent_router(
             raise HTTPException(status_code=404, detail="agent not found") from exc
         return {"agentId": agent_id, "status": "deleted"}
 
-    @router.get("/skills")
-    def list_skills(session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
-        return {"skills": [tool.__dict__ for tool in tools.list("skill", session.organization_id)]}
-
-    @router.post("/skills")
-    def save_skill(request: ManagedToolRequest, session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
-        tool = tools.save(ManagedTool(request.toolId, "skill", request.name, request.capabilities, request.enabled, session.organization_id, request.instruction.strip()))
-        if audit_log:
-            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="skill.saved", target_type="skill", target_id=tool.tool_id)
-        return tool.__dict__
-
-    @router.delete("/skills/{tool_id}")
-    def delete_skill(tool_id: str, session: SessionContext = Depends(admin_dependency)) -> dict[str, str]:
-        try:
-            tool = next((item for item in tools.list("skill", session.organization_id) if item.tool_id == tool_id), None)
-            if tool is None or (session.role != "platform_admin" and tool.organization_id != session.organization_id):
-                raise KeyError(tool_id)
-            tools.delete("skill", tool_id)
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail="skill not found") from exc
-        if audit_log:
-            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="skill.deleted", target_type="skill", target_id=tool_id)
-        return {"toolId": tool_id, "status": "deleted"}
-
-    @router.get("/mcp")
-    def list_mcp(session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
-        return {"servers": [tool.__dict__ for tool in tools.list("mcp", session.organization_id)]}
-
-    @router.post("/mcp")
-    def save_mcp(request: ManagedToolRequest, session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
-        tool = tools.save(ManagedTool(request.toolId, "mcp", request.name, request.capabilities, request.enabled, session.organization_id, request.instruction.strip()))
-        if audit_log:
-            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="mcp.saved", target_type="mcp", target_id=tool.tool_id)
-        return tool.__dict__
-
-    @router.delete("/mcp/{tool_id}")
-    def delete_mcp(tool_id: str, session: SessionContext = Depends(admin_dependency)) -> dict[str, str]:
-        try:
-            tool = next((item for item in tools.list("mcp", session.organization_id) if item.tool_id == tool_id), None)
-            if tool is None or (session.role != "platform_admin" and tool.organization_id != session.organization_id):
-                raise KeyError(tool_id)
-            tools.delete("mcp", tool_id)
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail="MCP server not found") from exc
-        if audit_log:
-            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="mcp.deleted", target_type="mcp", target_id=tool_id)
-        return {"toolId": tool_id, "status": "deleted"}
-
     @router.get("")
     def list_agents(session: SessionContext = Depends(session_dependency)) -> dict[str, object]:
         agents = all_agents(session.organization_id)
@@ -257,9 +195,5 @@ def create_agent_router(
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="agent.executed", target_type="agent", target_id=agent.agent_id)
         return {"agentId": agent.agent_id, "status": "completed", "message": "智能体已完成本次创作。", "ownerUserId": session.user_id, "content": result.html, "teachingSteps": result.teaching_steps}
-
-    @router.post("/expert-teams/run")
-    def execute_expert_team(payload: ExpertTeamPayload, session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
-        return run_expert_team(ExpertTeam(payload.name, tuple(payload.roles)), payload.prompt)
 
     return router

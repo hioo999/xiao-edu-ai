@@ -36,6 +36,22 @@ const KIND_META: Record<string, { label: string; icon: LucideIcon; tone: string 
   text: { label: "文字", icon: BookOpen, tone: "blue" },
 };
 
+/**
+ * 作品卡片的「来源」标签。
+ *
+ * 先按 origin 判断出处，再用 featured / isExample 作为附加标记：
+ * 教师传上来的校外作品必须显示「教师上传」，不能因为既没被精选、
+ * 也没标示例就落到「同学作品」里，那是错误的归属。
+ */
+function workOriginLabel(work: CreativeWork): string {
+  const origin = work.origin ?? "student";
+  if (origin === "teacher_upload") return "教师上传";
+  if (origin === "platform") return "平台示例";
+  if (work.featured) return "老师精选";
+  if (work.isExample) return "创作示例";
+  return "同学作品";
+}
+
 function WorkCover({ work, compact = false }: { work: CreativeWork; compact?: boolean }) {
   const meta = KIND_META[work.kind] ?? KIND_META.text;
   const Icon = meta.icon;
@@ -43,7 +59,7 @@ function WorkCover({ work, compact = false }: { work: CreativeWork; compact?: bo
   const imageSource = useWorkMediaUrl(imageUrl);
   return (
     <div className={`${styles.cover} ${styles[`cover_${meta.tone}`]} ${compact ? styles.coverCompact : ""}`}>
-      {imageSource ? <img src={imageSource} alt={`${work.title}作品封面`} /> : (
+      {work.kind === "webpage" && work.previewUrl ? <iframe className={styles.coverPreview} style={{ width: "100%", height: "100%", minHeight: 190, border: 0, pointerEvents: "none" }} title={`${work.title}自动封面`} src={work.previewUrl} sandbox="allow-scripts allow-same-origin" tabIndex={-1} /> : imageSource ? <img src={imageSource} alt={`${work.title}作品封面`} /> : (
         <div className={styles.coverPlaceholder} aria-hidden="true"><Icon size={compact ? 30 : 40} strokeWidth={1.8} /><span>{meta.label}创作</span></div>
       )}
       {work.kind === "video" && <span className={styles.playBadge} aria-label="视频作品"><Video size={18} fill="currentColor" /></span>}
@@ -55,10 +71,10 @@ function WorkCover({ work, compact = false }: { work: CreativeWork; compact?: bo
 function WorkCard({ work, onLike, onFavorite }: { work: CreativeWork; onLike: (work: CreativeWork) => Promise<void>; onFavorite: (work: CreativeWork) => Promise<void> }) {
   return (
     <article className={styles.card}>
-      <a href={`/works/${work.assetId}`} className={styles.cardMain} aria-label={`查看作品：${work.title}`}>
+      <a href={`/works/${work.assetId}`} onClick={() => sessionStorage.setItem("showcase-work-preview", JSON.stringify(work))} className={styles.cardMain} aria-label={`查看作品：${work.title}`}>
         <WorkCover work={work} />
         <div className={styles.cardBody}>
-          <div className={styles.cardMeta}><span>{work.featured ? "老师精选" : work.isExample ? "创作示例" : "同学作品"}</span><span>{work.gradeMin}-{work.gradeMax} 年级</span></div>
+          <div className={styles.cardMeta}><span>{workOriginLabel(work)}</span><span>{work.gradeMin}-{work.gradeMax} 年级</span></div>
           <h3>{work.title}</h3>
           <p>{work.prompt || "一件经过老师审核的 AI 创作作品，点进去看看它的创作过程。"}</p>
         </div>
@@ -75,7 +91,7 @@ function WorkCard({ work, onLike, onFavorite }: { work: CreativeWork; onLike: (w
 export default function ShowcasePage() {
   const [works, setWorks] = useState<CreativeWork[]>([]);
   const [loadState, setLoadState] = useState<LoadState>("loading");
-  const [sort, setSort] = useState<ShowcaseSort>("popular");
+  const [sort, setSort] = useState<ShowcaseSort>("featured");
   const [kind, setKind] = useState<ShowcaseKind>("all");
   const [grade, setGrade] = useState<GradeFilter>("all");
   const [query, setQuery] = useState("");

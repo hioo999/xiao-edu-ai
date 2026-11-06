@@ -85,11 +85,10 @@ def test_public_and_admin_login_accept_only_their_own_roles() -> None:
     service = AuthService(users={
         "learner": UserRecord("learner", "org-001", "student", hash_password("student-pass")),
         "teacher": UserRecord("teacher", "org-001", "teacher", hash_password("teacher-pass")),
-        "parent": UserRecord("parent", "org-001", "parent", hash_password("parent-pass")),
         "operator": UserRecord("operator", "org-001", "platform_admin", hash_password("admin-pass")),
     })
     client = TestClient(create_app(service))
-    for username, password in (("learner", "student-pass"), ("teacher", "teacher-pass"), ("parent", "parent-pass")):
+    for username, password in (("learner", "student-pass"), ("teacher", "teacher-pass")):
         assert client.post("/auth/login", json={"username": username, "password": password}).status_code == 200
         assert client.post("/auth/admin/login", json={"username": username, "password": password}).status_code == 401
     assert client.post("/auth/login", json={"username": "operator", "password": "admin-pass"}).status_code == 401

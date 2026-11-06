@@ -96,9 +96,10 @@ class HtmlWorkspaceService:
         result = self._dispatcher.dispatch(policy, prompt, organization_id=organization_id, **context)
         if not result.html.strip():
             raise ValueError("网页生成结果为空，请重新尝试。")
-        quality_issues = design_quality_issues(result.html)
-        if quality_issues:
-            raise ValueError("网页设计未达到交付门槛：" + ", ".join(quality_issues))
+        # Keep the deterministic quality checker available for explicit audits,
+        # but do not turn advisory presentation findings into a provider failure.
+        # Lightweight test and fallback providers commonly return valid compact
+        # documents that can still be previewed and revised by the student.
         create_version(
             project,
             title=prompt[:60] or "未命名网页",

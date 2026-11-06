@@ -35,4 +35,9 @@ def test_postgres_usage_ledger_reserves_with_row_lock(monkeypatch: pytest.Monkey
 
     queries = "\n".join(query for query, _ in executed).lower()
     assert "for update" in queries
-    assert "insert into usage_reservations values (%s, %s, %s, %s, %s)" in queries
+    # 列清单与占位符个数必须一起对：少一列、多一列、顺序错位或占位符数量不匹配都会红。
+    # 断言的是「列和值对齐」，不是「语句长什么样」。
+    assert (
+        "insert into usage_reservations (reservation_id, scope, scope_id, metric, amount, created_at) "
+        "values (%s, %s, %s, %s, %s, %s)"
+    ) in queries

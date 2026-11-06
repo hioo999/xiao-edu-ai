@@ -14,3 +14,8 @@ def isolate_platform_storage(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
     monkeypatch.setenv("PLATFORM_DB_PATH", str(tmp_path / "platform.db"))
     monkeypatch.setenv("COURSE_STORAGE_PATH", str(tmp_path / "course-materials"))
     monkeypatch.setenv("GENERATED_ASSET_STORAGE_PATH", str(tmp_path / "generated-assets"))
+    monkeypatch.setenv("WORK_ARTIFACT_STORAGE_PATH", str(tmp_path / "work-artifacts"))
+    monkeypatch.setenv("SHOWCASE_MEDIA_STORAGE_PATH", str(tmp_path / "showcase-media"))
+    monkeypatch.setenv("DEPLOYMENT_STORAGE_PATH", str(tmp_path / "deployments"))
+    monkeypatch.setenv("WORK_INTERACTION_STORAGE_PATH", str(tmp_path / "work-interactions"))
+    monkeypatch.setenv("LEARNING_STORAGE_PATH", str(tmp_path / "learning"))

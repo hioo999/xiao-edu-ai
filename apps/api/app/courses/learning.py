@@ -33,6 +33,9 @@ class HomeworkSubmission:
     teacher_feedback: str
     submitted_at: str
     reviewed_at: str
+    asset_id: str = ""
+    # 提交那一刻网页作品的版本号；图片/音乐等单文件作品一律为空串。
+    asset_version: str = ""
 
 
 class LearningStore:
@@ -47,6 +50,9 @@ class LearningStore:
             with self._connect() as connection:
                 connection.execute("create table if not exists course_progress (student_id text not null, course_id text not null, organization_id text not null, percent integer not null, completed integer not null, last_block_index integer not null, updated_at text not null, primary key (student_id, course_id))")
                 connection.execute("create table if not exists homework_submissions (submission_id text primary key, student_id text not null, course_id text not null, organization_id text not null, content text not null, status text not null, teacher_feedback text not null, submitted_at text not null, reviewed_at text not null)")
+                submission_columns = {row[1] for row in connection.execute("pragma table_info(homework_submissions)")}
+                if "asset_id" not in submission_columns: connection.execute("alter table homework_submissions add column asset_id text not null default ''")
+                if "asset_version" not in submission_columns: connection.execute("alter table homework_submissions add column asset_version text not null default ''")
             self._load()
 
     def _connect(self) -> sqlite3.Connection:
@@ -59,9 +65,9 @@ class LearningStore:
     def _load(self) -> None:
         with self._connect() as connection:
             progress_rows = connection.execute("select student_id, course_id, organization_id, percent, completed, last_block_index, updated_at from course_progress").fetchall()
-            submission_rows = connection.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at from homework_submissions").fetchall()
+            submission_rows = connection.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at, asset_id, asset_version from homework_submissions").fetchall()
         self._progress = {(row["student_id"], row["course_id"]): CourseProgressRecord(row["student_id"], row["course_id"], row["organization_id"], row["percent"], bool(row["completed"]), row["last_block_index"], row["updated_at"]) for row in progress_rows}
-        self._submissions = {row["submission_id"]: HomeworkSubmission(row["submission_id"], row["student_id"], row["course_id"], row["organization_id"], row["content"], row["status"], row["teacher_feedback"], row["submitted_at"], row["reviewed_at"]) for row in submission_rows}
+        self._submissions = {row["submission_id"]: HomeworkSubmission(row["submission_id"], row["student_id"], row["course_id"], row["organization_id"], row["content"], row["status"], row["teacher_feedback"], row["submitted_at"], row["reviewed_at"], row["asset_id"], row["asset_version"]) for row in submission_rows}
 
     def upsert_progress(self, student_id: str, course_id: str, organization_id: str, percent: int, completed: bool, last_block_index: int) -> CourseProgressRecord:
         record = CourseProgressRecord(student_id, course_id, organization_id, percent, completed, last_block_index, _now())
@@ -83,12 +89,12 @@ class LearningStore:
     def list_progress_for_course(self, course_id: str, organization_id: str) -> list[CourseProgressRecord]:
         return sorted((record for (_student, _course), record in self._progress.items() if _course == course_id and record.organization_id == organization_id), key=lambda item: item.updated_at, reverse=True)
 
-    def submit_homework(self, student_id: str, course_id: str, organization_id: str, content: str) -> HomeworkSubmission:
-        submission = HomeworkSubmission(f"hw-{uuid.uuid4().hex[:12]}", student_id, course_id, organization_id, content, "submitted", "", _now(), "")
+    def submit_homework(self, student_id: str, course_id: str, organization_id: str, content: str, asset_id: str = "", asset_version: str = "") -> HomeworkSubmission:
+        submission = HomeworkSubmission(f"hw-{uuid.uuid4().hex[:12]}", student_id, course_id, organization_id, content, "submitted", "", _now(), "", asset_id, asset_version)
         self._submissions[submission.submission_id] = submission
         if self._storage_path:
             with self._connect() as connection:
-                connection.execute("insert into homework_submissions values (?, ?, ?, ?, ?, ?, ?, ?, ?)", (submission.submission_id, submission.student_id, submission.course_id, submission.organization_id, submission.content, submission.status, submission.teacher_feedback, submission.submitted_at, submission.reviewed_at))
+                connection.execute("insert into homework_submissions values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (submission.submission_id, submission.student_id, submission.course_id, submission.organization_id, submission.content, submission.status, submission.teacher_feedback, submission.submitted_at, submission.reviewed_at, submission.asset_id, submission.asset_version))
         return submission
 
     def get_submission(self, submission_id: str, organization_id: str) -> HomeworkSubmission:
@@ -105,7 +111,7 @@ class LearningStore:
 
     def annotate(self, submission_id: str, organization_id: str, feedback: str, status: str = "reviewed") -> HomeworkSubmission:
         submission = self.get_submission(submission_id, organization_id)
-        updated = HomeworkSubmission(submission.submission_id, submission.student_id, submission.course_id, submission.organization_id, submission.content, status, feedback, submission.submitted_at, _now())
+        updated = HomeworkSubmission(submission.submission_id, submission.student_id, submission.course_id, submission.organization_id, submission.content, status, feedback, submission.submitted_at, _now(), submission.asset_id, submission.asset_version)
         self._submissions[submission_id] = updated
         if self._storage_path:
             with self._connect() as connection:
@@ -124,6 +130,8 @@ class PostgresLearningStore(LearningStore):
         with self._connect_postgres() as connection, connection.cursor() as cursor:
             cursor.execute("create table if not exists runtime_course_progress (student_id text not null, course_id text not null, organization_id text not null, percent integer not null, completed boolean not null, last_block_index integer not null, updated_at text not null, primary key (student_id, course_id))")
             cursor.execute("create table if not exists runtime_homework_submissions (submission_id text primary key, student_id text not null, course_id text not null, organization_id text not null, content text not null, status text not null, teacher_feedback text not null, submitted_at text not null, reviewed_at text not null)")
+            cursor.execute("alter table runtime_homework_submissions add column if not exists asset_id text not null default ''")
+            cursor.execute("alter table runtime_homework_submissions add column if not exists asset_version text not null default ''")
 
     def _connect_postgres(self): return self._psycopg.connect(self._database_url)
 
@@ -131,7 +139,7 @@ class PostgresLearningStore(LearningStore):
         return CourseProgressRecord(str(row[0]), str(row[1]), str(row[2]), int(row[3]), bool(row[4]), int(row[5]), str(row[6]))
 
     def _submission_from_row(self, row: tuple[object, ...]) -> HomeworkSubmission:
-        return HomeworkSubmission(str(row[0]), str(row[1]), str(row[2]), str(row[3]), str(row[4]), str(row[5]), str(row[6]), str(row[7]), str(row[8]))
+        return HomeworkSubmission(str(row[0]), str(row[1]), str(row[2]), str(row[3]), str(row[4]), str(row[5]), str(row[6]), str(row[7]), str(row[8]), str(row[9] if len(row) > 9 else ""), str(row[10] if len(row) > 10 else ""))
 
     def get_progress(self, student_id: str, course_id: str, organization_id: str) -> CourseProgressRecord:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
@@ -155,7 +163,7 @@ class PostgresLearningStore(LearningStore):
 
     def get_submission(self, submission_id: str, organization_id: str) -> HomeworkSubmission:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at from runtime_homework_submissions where submission_id = %s and organization_id = %s", (submission_id, organization_id))
+            cursor.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at, asset_id, asset_version from runtime_homework_submissions where submission_id = %s and organization_id = %s", (submission_id, organization_id))
             row = cursor.fetchone()
         if row is None:
             raise KeyError(submission_id)
@@ -163,13 +171,13 @@ class PostgresLearningStore(LearningStore):
 
     def list_submissions_for_student(self, student_id: str, organization_id: str) -> list[HomeworkSubmission]:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at from runtime_homework_submissions where student_id = %s and organization_id = %s order by submitted_at desc", (student_id, organization_id))
+            cursor.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at, asset_id, asset_version from runtime_homework_submissions where student_id = %s and organization_id = %s order by submitted_at desc", (student_id, organization_id))
             rows = cursor.fetchall()
         return [self._submission_from_row(row) for row in rows]
 
     def list_submissions_for_course(self, course_id: str, organization_id: str) -> list[HomeworkSubmission]:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at from runtime_homework_submissions where course_id = %s and organization_id = %s order by submitted_at desc", (course_id, organization_id))
+            cursor.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at, asset_id, asset_version from runtime_homework_submissions where course_id = %s and organization_id = %s order by submitted_at desc", (course_id, organization_id))
             rows = cursor.fetchall()
         return [self._submission_from_row(row) for row in rows]
 
@@ -179,20 +187,20 @@ class PostgresLearningStore(LearningStore):
             cursor.execute("insert into runtime_course_progress values (%s,%s,%s,%s,%s,%s,%s) on conflict (student_id, course_id) do update set percent=excluded.percent, completed=excluded.completed, last_block_index=excluded.last_block_index, updated_at=excluded.updated_at", (record.student_id, record.course_id, record.organization_id, record.percent, record.completed, record.last_block_index, record.updated_at))
         return record
 
-    def submit_homework(self, student_id: str, course_id: str, organization_id: str, content: str) -> HomeworkSubmission:
-        submission = HomeworkSubmission(f"hw-{uuid.uuid4().hex[:12]}", student_id, course_id, organization_id, content, "submitted", "", _now(), "")
+    def submit_homework(self, student_id: str, course_id: str, organization_id: str, content: str, asset_id: str = "", asset_version: str = "") -> HomeworkSubmission:
+        submission = HomeworkSubmission(f"hw-{uuid.uuid4().hex[:12]}", student_id, course_id, organization_id, content, "submitted", "", _now(), "", asset_id, asset_version)
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("insert into runtime_homework_submissions values (%s,%s,%s,%s,%s,%s,%s,%s,%s)", (submission.submission_id, submission.student_id, submission.course_id, submission.organization_id, submission.content, submission.status, submission.teacher_feedback, submission.submitted_at, submission.reviewed_at))
+            cursor.execute("insert into runtime_homework_submissions (submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at, asset_id, asset_version) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", (submission.submission_id, submission.student_id, submission.course_id, submission.organization_id, submission.content, submission.status, submission.teacher_feedback, submission.submitted_at, submission.reviewed_at, submission.asset_id, submission.asset_version))
         return submission
 
     def annotate(self, submission_id: str, organization_id: str, feedback: str, status: str = "reviewed") -> HomeworkSubmission:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at from runtime_homework_submissions where submission_id = %s and organization_id = %s", (submission_id, organization_id))
+            cursor.execute("select submission_id, student_id, course_id, organization_id, content, status, teacher_feedback, submitted_at, reviewed_at, asset_id, asset_version from runtime_homework_submissions where submission_id = %s and organization_id = %s", (submission_id, organization_id))
             row = cursor.fetchone()
         if row is None:
             raise KeyError(submission_id)
-        submission = HomeworkSubmission(str(row[0]), str(row[1]), str(row[2]), str(row[3]), str(row[4]), str(row[5]), str(row[6]), str(row[7]), str(row[8]))
-        updated = HomeworkSubmission(submission.submission_id, submission.student_id, submission.course_id, submission.organization_id, submission.content, status, feedback, submission.submitted_at, _now())
+        submission = self._submission_from_row(tuple(row))
+        updated = HomeworkSubmission(submission.submission_id, submission.student_id, submission.course_id, submission.organization_id, submission.content, status, feedback, submission.submitted_at, _now(), submission.asset_id, submission.asset_version)
         with self._connect_postgres() as connection, connection.cursor() as cursor:
             cursor.execute("update runtime_homework_submissions set status = %s, teacher_feedback = %s, reviewed_at = %s where submission_id = %s", (updated.status, updated.teacher_feedback, updated.reviewed_at, updated.submission_id))
         return updated
@@ -202,5 +210,13 @@ def progress_payload(record: CourseProgressRecord) -> dict[str, object]:
     return {"studentId": record.student_id, "courseId": record.course_id, "percent": record.percent, "completed": record.completed, "lastBlockIndex": record.last_block_index, "updatedAt": record.updated_at}
 
 
-def submission_payload(submission: HomeworkSubmission) -> dict[str, object]:
-    return {"submissionId": submission.submission_id, "studentId": submission.student_id, "courseId": submission.course_id, "content": submission.content, "status": submission.status, "teacherFeedback": submission.teacher_feedback, "submittedAt": submission.submitted_at, "reviewedAt": submission.reviewed_at}
+def submission_payload(submission: HomeworkSubmission, current_asset_version: str | None = None) -> dict[str, object]:
+    """Serialize a submission; ``assetOutdated`` is derived from the live version.
+
+    The flag is computed at read time instead of being stored on the row: a student
+    may regenerate a page and later restore the very version that was submitted, in
+    which case a stored flag would keep claiming the work changed. When the current
+    version cannot be resolved (``None``) we stay quiet rather than raise a false alarm.
+    """
+    asset_outdated = bool(submission.asset_version) and current_asset_version is not None and current_asset_version != submission.asset_version
+    return {"submissionId": submission.submission_id, "studentId": submission.student_id, "courseId": submission.course_id, "content": submission.content, "status": submission.status, "teacherFeedback": submission.teacher_feedback, "submittedAt": submission.submitted_at, "reviewedAt": submission.reviewed_at, "assetId": submission.asset_id, "assetVersion": submission.asset_version, "assetOutdated": asset_outdated}

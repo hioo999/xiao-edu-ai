@@ -8,11 +8,13 @@ from apps.api.app.audit.service import AuditLog
 from apps.api.app.models.gateway import ModelGateway
 from apps.api.app.usage.credits import student_credit_context
 from apps.api.app.usage.service import QuotaExceeded, UsageLedger
+from packages.agent_runtime.src.capabilities import Capability
+from packages.agent_runtime.src.intent import infer_capability
 
 
 DEFAULT_POLICIES = {
     "text": ("文字表达润色", "你是小学 3-6 年级 AI 课堂的提示词润色助手。把学生输入的一句话、关键词或主题，直接改写成清楚、自然、有画面感的中文表达。保留原意，不虚构具体事实，使用短句，适合小学生继续创作。\n学生原文：{input}"),
-    "html": ("网页创作润色", "你是小学 3-6 年级 AI 网页创作课的提示词润色助手。把学生输入的主题，直接扩写成可用于生成网页的完整需求。必须包含：网页主题、主要版块、互动玩法、按钮或任务、儿童友好视觉风格。不要写代码。\n学生原文：{input}"),
+    "html": ("网页与小游戏创作润色", "你是小学 3-6 年级 AI 网页创作课的提示词润色助手。先识别学生意图：如果出现游戏、闯关、收集、得分、计时、角色、点击挑战等词，按‘小游戏’处理；否则按‘普通网页’处理。普通网页必须补全主题、主要版块、信息层次、按钮和儿童友好视觉风格；小游戏必须补全目标、角色、操作方式、规则、得分或反馈、开始/重玩按钮，并说明适合小学生。最后输出一段可直接用于生成的完整需求，不要写代码。\n学生原文：{input}"),
     "image": ("图片创作润色", "你是小学 3-6 年级 AI 绘画课的提示词润色助手。把学生输入的主题，直接扩写成绘图提示词。必须包含：主体、场景、动作、画面细节、艺术风格、色彩和氛围，内容安全、童趣、不过度复杂。\n学生原文：{input}"),
     "music": ("音乐创作润色", "你是小学 3-6 年级 AI 音乐课的提示词润色助手。把学生输入的主题，直接扩写成歌曲生成提示词。必须包含：歌曲主题、情绪、节奏、乐器或风格、演唱氛围、适合小学生的歌词方向。\n学生原文：{input}"),
     "video": ("视频创作润色", "你是小学 3-6 年级 AI 视频课的提示词润色助手。把学生输入的主题，直接扩写成 5-10 秒短视频提示词。必须包含：主角、场景、动作变化、镜头运动、节奏、画面风格；避免危险、惊吓和成人化内容。\n学生原文：{input}"),
@@ -85,7 +87,10 @@ def create_polishing_router(auth: AuthService, gateway: ModelGateway, catalog: A
 
     @router.post("")
     def polish(request: PolishRequest, session: SessionContext = Depends(session_dependency)) -> dict[str, str]:
-        instruction, enabled = _policy(catalog, session.organization_id, request.capability)
+        requested_capability = Capability(request.capability)
+        detected_capability = infer_capability(request.content, requested_capability)
+        effective_capability = detected_capability.value if requested_capability == Capability.TEXT else request.capability
+        instruction, enabled = _policy(catalog, session.organization_id, effective_capability)
         if not enabled:
             raise HTTPException(status_code=403, detail="prompt polishing is disabled for this workspace")
         try:
@@ -97,6 +102,6 @@ def create_polishing_router(auth: AuthService, gateway: ModelGateway, catalog: A
             raise HTTPException(status_code=503, detail="no text model is configured") from exc
         except ValueError as exc:
             raise HTTPException(status_code=502, detail="prompt polishing failed") from exc
-        return {"content": generated.content.strip(), "providerId": generated.provider_id, "modelId": generated.model_id}
+        return {"content": generated.content.strip(), "providerId": generated.provider_id, "modelId": generated.model_id, "capability": effective_capability}
 
     return router

@@ -8,11 +8,12 @@ from apps.api.app.auth.dependencies import require_session
 from apps.api.app.auth.access import TeachingAccess
 from apps.api.app.classrooms.assistance import AssistanceManager
 from apps.api.app.auth.service import AuthService, SessionContext
+from apps.api.app.audit.service import AuditLog
 from apps.api.app.projects.catalog import CreativeAssetCatalog
 from apps.api.app.projects.asset_routes import asset_payload
 from apps.api.app.projects.showcase_media import ShowcaseMediaStore
 from apps.api.app.projects.artifact_storage import WorkArtifactStore
-from .links import ShareLinkService
+from .links import ShareLinkService, share_url_for
 from apps.api.app.media.files import GeneratedFileAccess
 
 
@@ -22,7 +23,12 @@ class CreateShareRequest(BaseModel):
     allowDownload: bool = False
 
 
-def create_share_router(auth_service: AuthService, links: ShareLinkService, assets: CreativeAssetCatalog, media_store: ShowcaseMediaStore | None = None, artifact_store: WorkArtifactStore | None = None, classrooms: AssistanceManager | None = None, generated_files: GeneratedFileAccess | None = None) -> APIRouter:
+def share_is_publishable(asset) -> bool:
+    """A work may be shared publicly only when approved and organization visible."""
+    return asset.review_state == "approved" and asset.visibility == "organization"
+
+
+def create_share_router(auth_service: AuthService, links: ShareLinkService, assets: CreativeAssetCatalog, media_store: ShowcaseMediaStore | None = None, artifact_store: WorkArtifactStore | None = None, classrooms: AssistanceManager | None = None, generated_files: GeneratedFileAccess | None = None, audit_log: AuditLog | None = None) -> APIRouter:
     router = APIRouter(prefix="/shares", tags=["shares"])
     session_dependency = require_session(auth_service)
     showcase_media = media_store or ShowcaseMediaStore(os.getenv("SHOWCASE_MEDIA_STORAGE_PATH", "var/showcase-media"))
@@ -40,8 +46,14 @@ def create_share_router(auth_service: AuthService, links: ShareLinkService, asse
             access.require_student(session, asset.owner_user_id)
         if asset.review_state != "approved":
             raise HTTPException(status_code=409, detail="work must be approved before sharing")
+        # A private work is explicitly "not for outsiders": it must never gain a
+        # public link, otherwise the visibility flag would be meaningless.
+        if asset.visibility != "organization":
+            raise HTTPException(status_code=422, detail="作品未设为机构可见，不能生成公开分享链接")
         link = links.create(asset.asset_id, expires_at=datetime.now(timezone.utc) + timedelta(hours=request.expiresInHours), allow_download=request.allowDownload, organization_id=session.organization_id, owner_user_id=session.user_id)
-        return {"token": link.token, "expiresAt": link.expires_at.isoformat(), "allowDownload": link.allow_download}
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.share_created", target_type="share_link", target_id=link.token)
+        return {"token": link.token, "shareUrl": share_url_for(link.token), "expiresAt": link.expires_at.isoformat(), "allowDownload": link.allow_download}
 
     @router.post("/{token}/revoke")
     def revoke_share(token: str, session: SessionContext = Depends(session_dependency)) -> dict[str, str]:
@@ -60,6 +72,8 @@ def create_share_router(auth_service: AuthService, links: ShareLinkService, asse
                 raise HTTPException(status_code=404, detail="work not found") from exc
             access.require_student(session, asset.owner_user_id)
         links.revoke(token)
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.share_revoked", target_type="share_link", target_id=token)
         return {"token": token, "status": "revoked"}
 
     @router.get("/public/{token}")
@@ -71,7 +85,8 @@ def create_share_router(auth_service: AuthService, links: ShareLinkService, asse
             asset = assets.get(link.project_id, link.organization_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="work not found") from exc
-        if asset.review_state != "approved":
+        # Re-checked on every visit: revoking or hiding the work kills the link.
+        if not share_is_publishable(asset):
             raise HTTPException(status_code=404, detail="share link is unavailable")
         work = asset_payload(asset)
         if generated_files:
@@ -95,12 +110,12 @@ def create_share_router(auth_service: AuthService, links: ShareLinkService, asse
         asset = None
         try:
             asset = assets.get(link.project_id, link.organization_id)
-            if asset.review_state != "approved":
+            if not share_is_publishable(asset):
                 raise KeyError(link.project_id)
             media = showcase_media.get(asset.asset_id, link.organization_id, slot)
             content = showcase_media.read(media)
         except (KeyError, FileNotFoundError) as exc:
-            if generated_files and asset is not None and asset.review_state == "approved":
+            if generated_files and asset is not None and share_is_publishable(asset):
                 try:
                     url = asset.preview_url if slot == "preview" else asset.cover_url
                     return generated_files.response(generated_files.asset_file(asset, url), public=True)

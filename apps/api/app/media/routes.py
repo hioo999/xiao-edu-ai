@@ -22,6 +22,7 @@ from apps.api.app.usage.credits import MEDIA_CREDITS, reserve_media_credits
 from apps.api.app.models.calls import ModelCallLog
 from apps.api.app.classrooms.assistance import AssistanceManager
 from apps.api.app.audit.service import AuditLog
+from packages.agent_runtime.src.capabilities import Capability
 
 
 class MediaJobRequest(BaseModel):
@@ -79,7 +80,12 @@ def create_media_router(
 
     @router.post("", status_code=status.HTTP_202_ACCEPTED)
     def submit_job(request: MediaJobRequest, session: SessionContext = Depends(creative_dependency)) -> dict[str, str]:
-        capability = {"image": ModelCapability.IMAGE, "video": ModelCapability.VIDEO, "music": ModelCapability.MUSIC, "voice": ModelCapability.TEXT_TO_SPEECH}[request.kind]
+        capability = {
+            Capability.IMAGE.value: ModelCapability.IMAGE,
+            Capability.VIDEO.value: ModelCapability.VIDEO,
+            Capability.MUSIC.value: ModelCapability.MUSIC,
+            Capability.VOICE.value: ModelCapability.TEXT_TO_SPEECH,
+        }[request.kind]
         provider_id = None
         if providers is not None:
             candidates = providers.resolve_candidates(session.organization_id, capability)
@@ -95,7 +101,10 @@ def create_media_router(
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
         video_duration_seconds = None
         if request.kind == "video":
-            video_duration_seconds = request.videoDurationSeconds or (settings_store.get(session.organization_id).video_duration_seconds if settings_store else 5)
+            configured_duration = settings_store.get(session.organization_id).video_duration_seconds if settings_store else 5
+            if request.videoDurationSeconds is not None and request.videoDurationSeconds != configured_duration:
+                raise HTTPException(status_code=422, detail="视频时长由管理员统一配置")
+            video_duration_seconds = configured_duration
         job = ledger.create(request.kind, session.user_id, organization_id=session.organization_id, prompt=request.prompt, project_id=request.projectId, reference_image_url=request.referenceImageUrl, provider_id=provider_id, title=request.title, lyrics=request.lyrics, aspect_ratio=request.aspectRatio, video_duration_seconds=video_duration_seconds)
         quota_scope = None
         if usage:
@@ -303,6 +312,9 @@ def create_media_router(
                         prompt=job.prompt,
                         lyrics=job.lyrics,
                         duration_seconds=job.duration_seconds,
+                        # 媒体任务的产物是学生自己发起的创作。
+                        origin="student",
+                        origin_ref="",
                     )
                     asset_id = asset.asset_id
                 ledger.succeed(job_id, asset_id=asset_id or f"asset-{job_id}")

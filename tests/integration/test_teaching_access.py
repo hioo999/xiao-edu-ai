@@ -25,9 +25,6 @@ from apps.api.app.sharing.links import ShareLinkService
 from apps.api.app.media.routes import create_media_router
 from apps.api.app.media.jobs import MediaJobLedger, JobState
 from apps.api.app.media.queue import LedgerMediaJobQueue
-from apps.api.app.knowledge.routes import create_knowledge_router
-from apps.api.app.knowledge.catalog import KnowledgeCatalog
-from apps.api.app.knowledge.scopes import KnowledgeScope
 
 
 pytestmark = pytest.mark.integration
@@ -240,6 +237,9 @@ def test_teacher_cannot_share_or_revoke_other_class_work(teaching_context, work_
     client, headers, catalog, assets = work_context
     application.include_router(create_share_router(auth, ShareLinkService(), catalog, classrooms=classrooms))
     asset_id = assets["second"].asset_id
+    # Sharing requires organization visibility, so the fixture's private work is
+    # opened up first; the assertion below is about cross-class permissions only.
+    catalog.update_metadata(asset_id, "school", visibility="organization")
     catalog.review(asset_id, "school", "approved", False)
     response = client.post("/shares", headers=headers["teacher"], json={"assetId": asset_id})
     assert response.status_code == 403
@@ -266,30 +266,6 @@ def test_media_monitoring_retry_and_dead_letters_respect_data_scope(teaching_con
     dead_letters = client.get("/media/jobs/operations/dead-letters", headers=headers["admin"])
     assert {job["jobId"] for job in dead_letters.json()["jobs"]} == {jobs["first"], jobs["second"]}
     assert client.post(f"/media/jobs/operations/dead-letters/{jobs['outsider']}/retry", headers=headers["admin"]).status_code == 404
-
-
-def test_teacher_knowledge_directory_does_not_expose_private_documents(teaching_context):
-    application, client, auth, classrooms, headers = teaching_context
-    knowledge = KnowledgeCatalog()
-    common = knowledge.add(KnowledgeScope.ORGANIZATION, "school", "课堂资料", "school")
-    personal = knowledge.add(KnowledgeScope.TEACHER, "teacher", "自己的资料", "school")
-    other = knowledge.add(KnowledgeScope.TEACHER, "another-teacher", "其他老师私有资料", "school")
-    knowledge.add(KnowledgeScope.STUDENT, "first", "学生私人资料", "school")
-    application.include_router(create_knowledge_router(auth, knowledge, classrooms=classrooms))
-    listed = client.get("/knowledge", headers=headers["teacher"])
-    assert {document["document_id"] for document in listed.json()["documents"]} == {common.document_id, personal.document_id}
-    found = client.get("/knowledge/search?query=资料", headers=headers["teacher"])
-    assert {document["document_id"] for document in found.json()["documents"]} == {common.document_id, personal.document_id}
-    assert client.delete(f"/knowledge/{other.document_id}", headers=headers["teacher"]).status_code == 403
-    assert client.delete(f"/knowledge/{common.document_id}", headers=headers["teacher"]).status_code == 403
-    assert client.delete(f"/knowledge/{personal.document_id}", headers=headers["teacher"]).status_code == 200
-
-
-def test_teacher_cannot_create_knowledge_in_another_users_scope(teaching_context):
-    application, client, auth, classrooms, headers = teaching_context
-    application.include_router(create_knowledge_router(auth, KnowledgeCatalog(), classrooms=classrooms))
-    response = client.post("/knowledge", headers=headers["teacher"], json={"title": "越权资料", "scope": "teacher", "scopeId": "another-teacher"})
-    assert response.status_code == 403
 
 
 def test_assistance_cannot_be_granted_for_a_student_in_another_class(teaching_context):
