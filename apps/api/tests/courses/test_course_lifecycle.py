@@ -303,25 +303,25 @@ def test_submitting_a_web_page_records_the_version_that_was_handed_in(platform: 
 
     assert created.status_code == 200, created.text
     assert created.json()["assetVersion"] == submitted_version
-    assert created.json()["assetVersion"] == "project-web-v1"
+    assert created.json()["assetVersion"].startswith("ver-")
     assert created.json()["assetOutdated"] is False
 
 
 def test_work_regenerated_after_submission_keeps_the_stored_version_and_flags_outdated(platform: SimpleNamespace) -> None:
     asset = platform.assets.create(project_id="project-web", organization_id="org-001", owner_user_id="student-001", kind="webpage", title="我的网页", preview_url="/works/asset-web", prompt="做一个网页")
     open_work_lesson(platform)
-    generate_page(platform.html, "project-web", "第一版")
+    first_version = generate_page(platform.html, "project-web", "第一版")
     created = platform.client.post("/learning/courses/course-1/submissions", headers=platform.student, json={"content": "第一版作业", "assetId": asset.asset_id})
-    assert created.json()["assetVersion"] == "project-web-v1"
+    assert created.json()["assetVersion"] == first_version
 
     newest = generate_page(platform.html, "project-web", "第二版")
 
-    assert newest == "project-web-v2"
+    assert newest != first_version
     teacher_view = platform.client.get("/learning/courses/course-1/submissions", headers=platform.teacher).json()["submissions"]
-    assert teacher_view[0]["assetVersion"] == "project-web-v1", "提交时的版本不能被后来的修改覆盖"
+    assert teacher_view[0]["assetVersion"] == first_version, "提交时的版本不能被后来的修改覆盖"
     assert teacher_view[0]["assetOutdated"] is True
     student_view = platform.client.get("/learning/me/submissions", headers=platform.student).json()["submissions"]
-    assert student_view[0]["assetVersion"] == "project-web-v1"
+    assert student_view[0]["assetVersion"] == first_version
     assert student_view[0]["assetOutdated"] is True
 
 
@@ -329,15 +329,15 @@ def test_restoring_the_submitted_version_clears_the_outdated_flag(platform: Simp
     """The flag is derived from the live version, so rewinding the page un-flags it."""
     asset = platform.assets.create(project_id="project-web", organization_id="org-001", owner_user_id="student-001", kind="webpage", title="我的网页", preview_url="/works/asset-web", prompt="做一个网页")
     open_work_lesson(platform)
-    generate_page(platform.html, "project-web", "第一版")
+    first_version = generate_page(platform.html, "project-web", "第一版")
     platform.client.post("/learning/courses/course-1/submissions", headers=platform.student, json={"content": "第一版作业", "assetId": asset.asset_id})
     generate_page(platform.html, "project-web", "第二版")
     assert platform.client.get("/learning/courses/course-1/submissions", headers=platform.teacher).json()["submissions"][0]["assetOutdated"] is True
 
-    platform.html.restore("project-web", "student-001", "project-web-v1")
+    platform.html.restore("project-web", "student-001", first_version)
 
     rewound = platform.client.get("/learning/courses/course-1/submissions", headers=platform.teacher).json()["submissions"]
-    assert rewound[0]["assetVersion"] == "project-web-v1"
+    assert rewound[0]["assetVersion"] == first_version
     assert rewound[0]["assetOutdated"] is False
 
 
