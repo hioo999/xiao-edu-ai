@@ -21,5 +21,5 @@ test("administrator uses the separate sign-in page", async ({ page }) => {
   await page.getByLabel("登录密码").fill("admin-password");
   await page.getByRole("button", { name: /进入管理后台/ }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
-  await expect(page.getByRole("heading", { name: "账号管理" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "账号目录", level: 1 })).toBeVisible();
 });

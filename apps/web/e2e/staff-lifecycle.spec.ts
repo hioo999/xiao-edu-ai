@@ -14,6 +14,7 @@ test("administrator resets a teacher password and completes a confirmed teaching
     { username: "source", userId: "source-user", organizationId: "school", role: "teacher", enabled: sourceEnabled, expiresAt: null },
     { username: "replacement", userId: "replacement-user", organizationId: "school", role: "teacher", enabled: true, expiresAt: null },
   ] } }));
+  await page.route("http://127.0.0.1:8000/organizations/school/staff/expiring**", route => route.fulfill({ json: { staff: [] } }));
   await page.route("http://127.0.0.1:8000/organizations/school/staff/source/handover-plan", route => route.fulfill({ json: { sourceUserId: "source-user", classIds: completed ? [] : ["class-a"], courseIds: completed ? [] : ["course-a"] } }));
   await page.route("http://127.0.0.1:8000/organizations/school/staff/source/handover-history", route => route.fulfill({ json: { handovers: completed ? [record] : [] } }));
   await page.route("http://127.0.0.1:8000/organizations/school/staff/source/reset-password", async route => {

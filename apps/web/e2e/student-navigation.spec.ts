@@ -8,7 +8,7 @@ async function loginAsStudent(page: import("@playwright/test").Page) {
 
 test("student can use the creative home entrances and reach the course space", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "✦ 星芽 AI 创作岛" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "星芽 AI 创作岛", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/login");
   await expect(page.getByAltText("打开的 AI 创作书与知识河")).toBeVisible();
   const entrances = [
@@ -81,6 +81,7 @@ test("image workspace shows visual style examples and expanded ratios", async ({
 });
 
 test("HTML workspace offers examples and returns to the previous creation page", async ({ page }) => {
+  await loginAsStudent(page);
   await page.goto("/workspace/image");
   await page.goto("/workspace/html");
   await page.getByRole("button", { name: /魔法书首页/ }).click();
@@ -90,6 +91,7 @@ test("HTML workspace offers examples and returns to the previous creation page",
 });
 
 test("HTML workspace keeps the input visible and can open its preview on a narrow screen", async ({ page }) => {
+  await loginAsStudent(page);
   await page.setViewportSize({ width: 680, height: 800 });
   await page.goto("/workspace/html");
   const prompt = page.getByLabel("描述你想做的网页");
@@ -119,9 +121,8 @@ test("HTML workspace reopens the student's last generated page", async ({ page }
 
 test("HTML workspace directs students to login instead of silently failing", async ({ page }) => {
   await page.goto("/workspace/html");
-  await page.getByLabel("描述你想做的网页").fill("做一个森林网页");
-  await page.getByRole("button", { name: "发送并生成" }).click();
-  await expect(page.getByRole("link", { name: "去登录 →" })).toHaveAttribute("href", "/login?next=%2Fworkspace%2Fhtml");
+  await expect(page).toHaveURL(/\/login\?next=%2Fworkspace%2Fhtml$/);
+  await expect(page.getByRole("heading", { name: "欢迎回来！" })).toBeVisible();
 });
 
 test("student can enter the image creation workspace", async ({ page }) => {
@@ -225,6 +226,7 @@ test("image workspace resumes the pending job after a reload", async ({ page }) 
 });
 
 test("default HTML example has an interactive preview button", async ({ page }) => {
+  await loginAsStudent(page);
   await page.goto("/workspace/html");
   const preview = page.frameLocator('iframe[title="网页预览"]');
   await preview.getByRole("button", { name: "开始探索" }).click();

@@ -1,8 +1,5 @@
-.work-detail__preview-bar a[download],
-.work-detail__preview-bar button:nth-of-type(4),
-.work-detail__preview-bar button:nth-of-type(5) {
-  display: none !important;
-}
+/* 作品详情页的「下载作品」是已交付能力（见 docs/generated-file-access.md），
+   不能再隐藏预览栏里的下载控件；仅保留下方与生成源码展示相关的约束。 */
 
 /* Never expose generated source as the work description. */
 .work-detail__description {

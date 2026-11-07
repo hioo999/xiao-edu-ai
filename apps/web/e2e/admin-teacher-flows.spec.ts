@@ -21,7 +21,7 @@ async function loginAsTeacher(page: import("@playwright/test").Page) {
 test("administrator reaches account, moderation, and operations sections", async ({ page }) => {
   await loginAsAdmin(page);
   await page.goto("/admin/users");
-  await expect(page.getByRole("heading", { name: "账号管理" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "账号目录", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "批量启用" })).toBeVisible();
 
   await page.goto("/admin/moderation");
@@ -93,8 +93,8 @@ test("administrator can edit showcase metadata and upload inputs are available",
   await expect(page.getByLabel("上传封面图")).toBeVisible();
   await expect(page.getByLabel("上传预览文件")).toBeVisible();
   await page.getByLabel("作品名称").fill("魔法书翻开");
-  await page.getByLabel("创作步骤（每行一步）").fill("选择主题");
-  await page.getByLabel("这是教师示例作品").check();
+  await page.getByLabel("作品说明（每行一步）").fill("选择主题");
+  await page.getByLabel("设为示例作品").check();
   await page.getByRole("button", { name: "保存作品资料" }).click();
   await expect(page.getByText("作品资料已保存，学生端会立即按新信息展示。")).toBeVisible();
 });
