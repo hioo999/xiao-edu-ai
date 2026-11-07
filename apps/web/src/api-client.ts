@@ -128,7 +128,13 @@ async function platformRequest<T>(path: string, accessToken: string, body: objec
   const response = await fetch(apiUrl(path), { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(body) });
   if (!response.ok) {
     const payload = await response.json().catch(() => null) as { detail?: string } | null;
-    throw new Error(payload?.detail === "no text model is configured" ? "老师还没有开启文字模型，请稍后再试。" : "创作服务暂时不可用，请稍后再试。");
+    const detail = payload?.detail;
+    if (detail === "no text model is configured") throw new Error("老师还没有开启文字模型，请稍后再试。");
+    // Chinese detail messages are student-facing explanations from the API
+    // (for example "AI 音乐暂未开放…"). English ones are internal errors and
+    // must stay behind a generic message.
+    if (detail && /[\u4e00-\u9fff]/.test(detail)) throw new Error(detail);
+    throw new Error("创作服务暂时不可用，请稍后再试。");
   }
   return await response.json() as T;
 }

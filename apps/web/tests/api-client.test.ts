@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { apiUrl, sessionFromLoginResponse, textGenerationFromResponse, uploadCourseMaterial } from "../src/api-client.ts";
+import { apiUrl, createMediaJob, sessionFromLoginResponse, textGenerationFromResponse, uploadCourseMaterial } from "../src/api-client.ts";
 
 test("api client builds versioned API URLs without exposing provider keys", () => {
   assert.equal(apiUrl("/auth/login"), "http://127.0.0.1:8000/auth/login");
@@ -27,6 +27,48 @@ test("text generation response never contains a provider secret", () => {
   assert.deepEqual(textGenerationFromResponse({ content: "你好", providerId: "platform-deepseek-text", modelId: "deepseek-chat" }), {
     content: "你好", providerId: "platform-deepseek-text", modelId: "deepseek-chat",
   });
+});
+
+test("a missing music model surfaces the API's Chinese explanation instead of a generic failure", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({ detail: "AI 音乐暂未开放：管理员还没有配置可用的生成模型，请联系老师。" }),
+    { status: 503 },
+  );
+  try {
+    await assert.rejects(
+      () => createMediaJob("token", "music", "星星歌", undefined, { title: "星星歌" }),
+      /AI 音乐暂未开放.*联系老师/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("internal English errors stay hidden behind the generic message", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: "internal upstream failure" }), { status: 502 });
+  try {
+    await assert.rejects(
+      () => createMediaJob("token", "music", "星星歌", undefined, { title: "星星歌" }),
+      /创作服务暂时不可用/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("the existing text-model hint keeps its student wording", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: "no text model is configured" }), { status: 503 });
+  try {
+    await assert.rejects(
+      () => createMediaJob("token", "music", "星星歌", undefined, { title: "星星歌" }),
+      /老师还没有开启文字模型/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("course material upload sends the selected lesson to the API", async () => {
