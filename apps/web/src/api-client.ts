@@ -245,7 +245,7 @@ export async function listAvailableProviderModels(accessToken: string, providerI
   return (await response.json() as { models: AvailableProviderModel[] }).models;
 }
 
-export interface CreativeWork { assetId: string; projectId: string; ownerUserId: string; kind: string; title: string; previewUrl: string; prompt: string; reviewState: string; workState: string; featured: boolean; coverUrl: string; processSteps: string[]; gradeMin: number; gradeMax: number; visibility: "organization" | "private"; isExample: boolean; lyrics?: string; durationSeconds?: number | null; content?: string; versionId?: string; reviewedVersionId?: string; likeCount?: number; favoriteCount?: number; liked?: boolean; favorited?: boolean; deletedAt?: string; deletedBy?: string; deletedReason?: string; origin?: WorkOrigin; originRef?: string; }
+export interface CreativeWork { assetId: string; projectId: string; ownerUserId: string; kind: string; title: string; previewUrl: string; prompt: string; reviewState: string; workState: string; featured: boolean; coverUrl: string; processSteps: string[]; gradeMin: number; gradeMax: number; visibility: "organization" | "private"; isExample: boolean; lyrics?: string; durationSeconds?: number | null; content?: string; contentAvailable?: boolean; contentUrl?: string; versionId?: string; reviewedVersionId?: string; likeCount?: number; favoriteCount?: number; liked?: boolean; favorited?: boolean; deletedAt?: string; deletedBy?: string; deletedReason?: string; origin?: WorkOrigin; originRef?: string; }
 /** 作品来源出处（与「是否作为示例展示」的 isExample 是两个不同维度）。 */
 export type WorkOrigin = "student" | "teacher_upload" | "platform";
 export interface WorkTrash { works: CreativeWork[]; retentionDays: number; }

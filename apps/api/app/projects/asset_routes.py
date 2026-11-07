@@ -24,6 +24,11 @@ from .html_service import HtmlWorkspaceService
 from apps.api.app.sharing.links import ShareLinkService, share_url_for
 
 
+# 单件详情里允许内联返回的 content 上限。真实库有 58 MB 的单文件 HTML 案例，
+# 整包塞进 JSON 会让展示墙/详情页直接卡死；超过上限改走 /works/{id}/content 按需取。
+CONTENT_INLINE_LIMIT = 512 * 1024
+
+
 class CreateAssetRequest(BaseModel):
     projectId: str
     kind: str = Field(pattern="^(text|image|music|video|webpage|lesson|report)$")
@@ -193,7 +198,7 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
 
     @router.get("/mine")
     def list_my_assets(session: SessionContext = Depends(require_role(session_dependency, "student"))) -> dict[str, object]:
-        return {"works": [asset_payload(asset) for asset in catalog.list_for_owner(session.user_id, session.organization_id)]}
+        return {"works": [asset_payload(asset, include_content=False) for asset in catalog.list_for_owner(session.user_id, session.organization_id)]}
 
     @router.get("/review")
     def list_review_assets(
@@ -204,7 +209,7 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         origin: str | None = Query(default=None, description="来源筛选：student / teacher_upload / platform，不传表示全部"),
         session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin")),
     ) -> dict[str, object]:
-        return {"works": [asset_payload(asset) for asset in catalog.list_for_review(session.organization_id, kind=kind, review_state=review_state, featured=featured, search=search, origin=origin) if can_manage_work(asset, session)]}
+        return {"works": [asset_payload(asset, include_content=False) for asset in catalog.list_for_review(session.organization_id, kind=kind, review_state=review_state, featured=featured, search=search, origin=origin) if can_manage_work(asset, session)]}
 
     @router.get("/showcase")
     def list_showcase(
@@ -423,6 +428,23 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.purged", target_type="creative_asset", target_id=asset_id)
         return {"assetId": asset_id, "status": "purged", "removed": removed}
 
+    @router.get("/{asset_id}/content")
+    def get_work_content(asset_id: str, session: SessionContext = Depends(session_dependency)) -> Response:
+        """按需返回作品正文（大件单文件 HTML / 文字作品）。
+
+        三态分离（R15/R20 同口径）：非作者学生只能取「已发布」作品，草稿与
+        未审核内容不得通过这条新端点外泄。
+        """
+        try:
+            asset = checked_work(asset_id, session)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        if session.role == "student" and asset.owner_user_id != session.user_id and not is_published(asset):
+            raise HTTPException(status_code=403, detail="work access denied")
+        if not asset.content:
+            raise HTTPException(status_code=404, detail="work content not found")
+        return Response(asset.content, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "private, no-store"})
+
     @router.get("/{asset_id}/download")
     def download_uploaded_work(asset_id: str, session: SessionContext = Depends(session_dependency)) -> Response:
         try:
@@ -482,7 +504,7 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
                     asset = machine.approve(asset, reviewed_version_id="", review_note="", featured=request.featured, actor_id=session.user_id)
                 else:
                     asset = machine.reject(asset, review_note="", featured=request.featured, actor_id=session.user_id)
-                reviewed.append(asset_payload(asset))
+                reviewed.append(asset_payload(asset, include_content=False))
             except KeyError:
                 continue
             except IllegalTransition:
@@ -620,7 +642,16 @@ def reviewed_version(asset: CreativeAsset, project):
     return fallback
 
 
-def asset_payload(asset: CreativeAsset) -> dict[str, object]:
+def asset_payload(asset: CreativeAsset, *, include_content: bool = True) -> dict[str, object]:
+    """单件作品载荷。
+
+    列表端点一律传 ``include_content=False``：真实库 43 件可见作品的 content 合计
+    114 MB，内联返回会让展示墙首次加载直接卡死。超过 ``CONTENT_INLINE_LIMIT`` 的
+    大件即使单件详情也不内联，改为给 ``contentUrl`` 由前端按需取，避免 58 MB JSON。
+    ``contentAvailable`` 让前端能区分「没有内容」与「内容需要另取」。
+    """
+    has_content = bool(asset.content)
+    inline = include_content and has_content and len(asset.content) <= CONTENT_INLINE_LIMIT
     return {
         "assetId": asset.asset_id, "projectId": asset.project_id, "ownerUserId": asset.owner_user_id,
         "kind": asset.kind, "title": asset.title, "previewUrl": asset.preview_url, "prompt": asset.prompt,
@@ -628,7 +659,10 @@ def asset_payload(asset: CreativeAsset) -> dict[str, object]:
         "processSteps": list(asset.process_steps), "gradeMin": asset.grade_min, "gradeMax": asset.grade_max,
         "visibility": asset.visibility, "isExample": asset.is_example,
         "lyrics": asset.lyrics, "durationSeconds": asset.duration_seconds,
-        "content": asset.content, "versionId": asset.version_id, "reviewedVersionId": asset.reviewed_version_id,
+        "content": asset.content if inline else "",
+        "contentAvailable": has_content,
+        "contentUrl": f"/works/{asset.asset_id}/content" if has_content and not inline else "",
+        "versionId": asset.version_id, "reviewedVersionId": asset.reviewed_version_id,
         "deletedAt": asset.deleted_at, "deletedBy": asset.deleted_by, "deletedReason": asset.deleted_reason,
         # 来源出处，与「是否作为示例展示」的 isExample 是两个独立维度。
         "origin": asset.origin, "originRef": asset.origin_ref,
@@ -637,12 +671,12 @@ def asset_payload(asset: CreativeAsset) -> dict[str, object]:
 
 def trash_payload(asset: CreativeAsset) -> dict[str, object]:
     """One trash row: the full work plus the retention deadline."""
-    return {**asset_payload(asset), "retentionDays": TRASH_RETENTION_DAYS}
+    return {**asset_payload(asset, include_content=False), "retentionDays": TRASH_RETENTION_DAYS}
 
 
 def showcase_payload(asset: CreativeAsset, interactions: WorkInteractionStore, user_id: str) -> dict[str, object]:
     return {
-        **asset_payload(asset),
+        **asset_payload(asset, include_content=False),
         "likeCount": interactions.like_count(asset.asset_id),
         "liked": interactions.liked_by(asset.asset_id, user_id),
         "favoriteCount": interactions.favorite_count(asset.asset_id),

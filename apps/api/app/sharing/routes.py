@@ -94,19 +94,48 @@ def create_share_router(auth_service: AuthService, links: ShareLinkService, asse
         # Re-checked on every visit: revoking or hiding the work kills the link.
         if not share_is_publishable(asset):
             raise HTTPException(status_code=404, detail="share link is unavailable")
-        work = asset_payload(asset)
+        # 大件 content（真实库单件最大 58 MB）不内联进分享响应，改由
+        # /shares/public/{token}/content 按需返回，避免公开页一次性下载超大 JSON。
+        work = asset_payload(asset, include_content=False)
         if generated_files:
             for field, slot in (("previewUrl", "preview"), ("coverUrl", "cover")):
                 if generated_files.is_generated_url(str(work[field])):
                     work[field] = f"/shares/public/{token}/media/{slot}"
+        has_artifact_html = False
+        if asset.kind == "webpage" and artifact_store is not None:
+            try:
+                artifact = artifact_store.get(asset.asset_id, link.organization_id)
+                has_artifact_html = artifact.content_type == "text/html"
+            except (KeyError, FileNotFoundError):
+                pass
+        if asset.content or has_artifact_html:
+            work["contentAvailable"] = True
+            work["contentUrl"] = f"/shares/public/{token}/content"
+        return {"work": work, "allowDownload": link.allow_download}
+
+    @router.get("/public/{token}/content")
+    def public_share_content(token: str) -> Response:
+        if not links.is_accessible(token):
+            raise HTTPException(status_code=404, detail="share link is unavailable")
+        link = links.get(token)
+        try:
+            asset = assets.get(link.project_id, link.organization_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        # 每次访问都复核：撤销链接、草稿化或下架都会让内容立刻不可取。
+        if not share_is_publishable(asset):
+            raise HTTPException(status_code=404, detail="share link is unavailable")
+        headers = {"Cache-Control": "no-store"}
+        if asset.content:
+            return Response(asset.content, media_type="text/plain; charset=utf-8", headers=headers)
         if asset.kind == "webpage" and artifact_store is not None:
             try:
                 artifact = artifact_store.get(asset.asset_id, link.organization_id)
                 if artifact.content_type == "text/html":
-                    work["content"] = artifact_store.read(artifact).decode("utf-8")
+                    return Response(artifact_store.read(artifact).decode("utf-8"), media_type="text/plain; charset=utf-8", headers=headers)
             except (KeyError, FileNotFoundError, UnicodeDecodeError):
                 pass
-        return {"work": work, "allowDownload": link.allow_download}
+        raise HTTPException(status_code=404, detail="work content not found")
 
     @router.get("/public/{token}/media/{slot}")
     def public_share_media(token: str, slot: str) -> Response:
