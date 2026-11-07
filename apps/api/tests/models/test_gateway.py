@@ -1,3 +1,6 @@
+import json
+from typing import TypedDict
+
 import httpx
 import pytest
 
@@ -5,6 +8,26 @@ from cryptography.fernet import Fernet
 
 from apps.api.app.models.gateway import ModelGateway
 from apps.api.app.models.registry import ModelCapability, ModelProvider, ProviderRegistry, SecretVault
+
+
+class CapturedJsonRequest(TypedDict):
+    """The auth header and parsed JSON body captured from one outgoing request."""
+
+    authorization: str
+    body: dict[str, object]
+
+
+def json_body(request: httpx.Request) -> dict[str, object]:
+    """Parse an outgoing request body into a JSON object.
+
+    httpx serializes the gateway's ``json=payload`` with the stdlib encoder,
+    which inserts spaces after separators and escapes non-ASCII characters.
+    Asserting on parsed fields keeps these tests independent of that byte-level
+    representation while still checking the exact values sent.
+    """
+    payload = json.loads(request.content)
+    assert isinstance(payload, dict)
+    return payload
 
 
 def registry_with(provider: ModelProvider) -> ProviderRegistry:
@@ -24,11 +47,11 @@ def test_deepseek_text_request_uses_server_side_secret() -> None:
         provider_kind="deepseek",
         model_id="deepseek-chat",
     )
-    captured: dict[str, object] = {}
+    captured: CapturedJsonRequest = {"authorization": "", "body": {}}
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["authorization"] = request.headers["authorization"]
-        captured["body"] = request.json() if hasattr(request, "json") else request.content
+        captured["body"] = json_body(request)
         return httpx.Response(200, json={"choices": [{"message": {"content": "你好，小朋友！"}}]})
 
     gateway = ModelGateway(registry_with(provider), httpx.Client(transport=httpx.MockTransport(handler)))
@@ -38,7 +61,8 @@ def test_deepseek_text_request_uses_server_side_secret() -> None:
     assert result.content == "你好，小朋友！"
     assert result.provider_id == "deepseek-classroom"
     assert captured["authorization"] == "Bearer deepseek-private-key"
-    assert "请介绍太阳系".encode() in captured["body"]
+    assert captured["body"]["messages"] == [{"role": "user", "content": "请介绍太阳系"}]
+    assert "deepseek-private-key" not in json.dumps(captured["body"], ensure_ascii=False)
 
 
 def test_unsupported_provider_never_makes_a_network_request() -> None:
@@ -84,11 +108,11 @@ def test_model_discovery_uses_server_side_secret_and_returns_provider_models() -
 @pytest.mark.parametrize("provider_kind", ["deepseek", "qwen", "zhipu", "custom"])
 def test_openai_compatible_connection_uses_minimal_generation(provider_kind: str) -> None:
     provider = ModelProvider("provider-classroom", None, ModelCapability.TEXT, "domestic", 1, "provider-private-key", provider_kind=provider_kind, model_id="model-flash")
-    captured: dict[str, str] = {}
+    captured: CapturedJsonRequest = {"authorization": "", "body": {}}
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["authorization"] = request.headers["authorization"]
-        captured["body"] = request.content.decode()
+        captured["body"] = json_body(request)
         assert request.method == "POST"
         assert request.url.path == "/chat/completions"
         return httpx.Response(200, json={"choices": [{"message": {"content": "OK"}}]})
@@ -98,17 +122,17 @@ def test_openai_compatible_connection_uses_minimal_generation(provider_kind: str
     result = gateway.test_connection("provider-classroom")
 
     assert captured["authorization"] == "Bearer provider-private-key"
-    assert '"max_tokens":1' in captured["body"]
+    assert captured["body"]["max_tokens"] == 1
     assert result.status == "connected"
 
 
 def test_doubao_text_connection_uses_minimal_chat_request() -> None:
     provider = ModelProvider("doubao-classroom", None, ModelCapability.TEXT, "domestic", 1, "doubao-private-key", provider_kind="doubao", model_id="doubao-seed-2-1-pro-260628", base_url="https://ark.cn-beijing.volces.com/api/v3")
-    captured: dict[str, object] = {}
+    captured: CapturedJsonRequest = {"authorization": "", "body": {}}
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["authorization"] = request.headers["authorization"]
-        captured["body"] = request.content
+        captured["body"] = json_body(request)
         assert request.method == "POST"
         assert request.url.path == "/api/v3/chat/completions"
         return httpx.Response(200, json={"choices": [{"message": {"content": "OK"}}]})
@@ -118,7 +142,7 @@ def test_doubao_text_connection_uses_minimal_chat_request() -> None:
     result = gateway.test_connection("doubao-classroom")
 
     assert captured["authorization"] == "Bearer doubao-private-key"
-    assert b'"max_tokens":1' in captured["body"]
+    assert captured["body"]["max_tokens"] == 1
     assert result.status == "connected"
 
 
