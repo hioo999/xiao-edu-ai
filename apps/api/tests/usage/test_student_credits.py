@@ -14,6 +14,9 @@ def credit_client(initial_credits: int):
     auth = AuthService({"admin": UserRecord("admin", "org-1", "platform_admin", hash_password("admin-password"))})
     registry = ProviderRegistry(SecretVault(Fernet.generate_key()))
     registry.register(ModelProvider("text-1", "org-1", ModelCapability.TEXT, "domestic", 1, "private-key", provider_kind="deepseek", model_id="test-model"))
+    # Media jobs now fail fast when a capability has no provider, so the credit
+    # reservation test needs an image provider configured like a real deployment.
+    registry.register(ModelProvider("image-1", "org-1", ModelCapability.IMAGE, "domestic", 1, "private-key", provider_kind="custom", model_id="test-image"))
     calls = []
 
     def respond(request: httpx.Request) -> httpx.Response:

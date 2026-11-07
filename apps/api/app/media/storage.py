@@ -11,6 +11,51 @@ from urllib.parse import urlparse
 import httpx
 
 
+# Keep in sync with media/files.py MEDIA_TYPES: an extension outside that map
+# would make the generated file permanently unreadable through the API.
+CONTENT_TYPE_SUFFIXES = {
+    "audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/wav": ".wav",
+    "audio/x-wav": ".wav", "audio/wave": ".wav", "audio/mp4": ".m4a",
+    "audio/x-m4a": ".m4a", "audio/ogg": ".ogg", "audio/webm": ".webm",
+    "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif",
+    "video/mp4": ".mp4", "video/webm": ".webm",
+}
+MEDIA_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".mp3", ".wav", ".m4a", ".ogg"})
+
+
+def sniff_media_suffix(head: bytes) -> str:
+    """Last-resort type detection when a vendor sends neither a suffix nor a usable content type."""
+
+    if head.startswith(b"ID3") or (len(head) >= 2 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0):
+        return ".mp3"
+    if head.startswith(b"RIFF") and head[8:12] == b"WAVE":
+        return ".wav"
+    if head.startswith(b"OggS"):
+        return ".ogg"
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if head[4:8] == b"ftyp":
+        return ".mp4"
+    return ""
+
+
+def suffix_for_url(source_url: str, content_type: str = "", head: bytes = b"") -> str:
+    """Pick a real media extension for a vendor download.
+
+    Music vendors commonly return a signed URL with no path suffix at all.
+    Storing that as .bin makes the API answer application/octet-stream, and
+    browsers refuse to play it even though the bytes are a valid MP3.
+    """
+
+    url_suffix = Path(urlparse(source_url).path).suffix.lower()
+    if url_suffix in MEDIA_SUFFIXES:
+        return url_suffix
+    mime = content_type.split(";", 1)[0].strip().lower()
+    return CONTENT_TYPE_SUFFIXES.get(mime) or sniff_media_suffix(head) or ".bin"
+
+
 class AssetStore(Protocol):
     def persist(self, job_id: str, source_url: str) -> str: ...
 
@@ -29,12 +74,15 @@ class GeneratedAssetStore:
         parsed = urlparse(source_url)
         if parsed.scheme not in {"http", "https"}:
             raise ValueError("provider asset URL must use http or https")
-        suffix = Path(parsed.path).suffix.lower() or ".bin"
-        destination = self._root / f"{job_id}{suffix}"
         with httpx.stream("GET", source_url, timeout=180, follow_redirects=True, trust_env=False) as response:
             response.raise_for_status()
+            chunks = response.iter_bytes()
+            first = next(chunks, b"")
+            suffix = suffix_for_url(source_url, response.headers.get("content-type", ""), first[:16])
+            destination = self._root / f"{job_id}{suffix}"
             with destination.open("wb") as output:
-                for chunk in response.iter_bytes():
+                output.write(first)
+                for chunk in chunks:
                     output.write(chunk)
         return f"{self._public_base_url}/generated-assets/{destination.name}"
 
@@ -50,14 +98,7 @@ class GeneratedAssetStore:
             raise ValueError("provider returned empty media data")
         if len(payload) > 50 * 1024 * 1024:
             raise ValueError("provider media data exceeds the 50 MB limit")
-        suffix = {
-            "audio/mpeg": ".mp3",
-            "audio/wav": ".wav",
-            "audio/wave": ".wav",
-            "image/png": ".png",
-            "image/jpeg": ".jpg",
-            "video/mp4": ".mp4",
-        }.get(match.group(1).lower(), ".bin")
+        suffix = CONTENT_TYPE_SUFFIXES.get(match.group(1).lower(), ".bin")
         destination = self._root / f"{job_id}{suffix}"
         destination.write_bytes(payload)
         return f"{self._public_base_url}/generated-assets/{destination.name}"
@@ -105,14 +146,11 @@ class TencentCosAssetStore:
             content_type = response.headers.get("content-type", "application/octet-stream").split(";", 1)[0].lower()
         if not content or len(content) > 50 * 1024 * 1024:
             raise ValueError("provider media data is empty or exceeds the 50 MB limit")
-        return content, Path(parsed.path).suffix.lower() or TencentCosAssetStore._suffix(content_type), content_type
+        return content, suffix_for_url(source_url, content_type, content[:16]), content_type
 
     @staticmethod
     def _suffix(content_type: str) -> str:
-        return {
-            "audio/mpeg": ".mp3", "audio/wav": ".wav", "audio/wave": ".wav",
-            "image/png": ".png", "image/jpeg": ".jpg", "video/mp4": ".mp4",
-        }.get(content_type, ".bin")
+        return CONTENT_TYPE_SUFFIXES.get(content_type.lower(), ".bin")
 
 
 def build_asset_store() -> AssetStore:

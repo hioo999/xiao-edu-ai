@@ -23,6 +23,8 @@ from .storage import AssetStore, build_asset_store
 
 logger = logging.getLogger(__name__)
 
+MEDIA_LABELS = {"image": "AI 绘画", "music": "AI 音乐", "video": "AI 视频", "voice": "AI 配音"}
+
 
 class MediaGenerationWorker:
     def __init__(self, ledger: MediaJobLedger, providers: ProviderRegistry, assets: CreativeAssetCatalog, gateway: MediaProviderGateway, usage: UsageLedger | None = None, asset_store: AssetStore | None = None, call_log: ModelCallLog | None = None, queue: MediaJobQueue | None = None) -> None:
@@ -77,7 +79,7 @@ class MediaGenerationWorker:
         capability = {"image": ModelCapability.IMAGE, "video": ModelCapability.VIDEO, "music": ModelCapability.MUSIC, "voice": ModelCapability.TEXT_TO_SPEECH}[job.kind]
         candidates = self._providers.resolve_candidates(job.organization_id, capability)
         if not candidates:
-            raise LookupError("no eligible media model provider")
+            raise LookupError(f"没有可用的{MEDIA_LABELS.get(job.kind, '创作')}生成模型，请老师先在后台配置模型供应商")
         self._ledger.start(job.job_id)
         last_error: Exception | None = None
         for provider in candidates:
@@ -92,7 +94,7 @@ class MediaGenerationWorker:
                 if self._call_log:
                     self._call_log.record(job.organization_id, provider.provider_id, job.kind, "failed")
                 last_error = exc
-        raise ValueError("all media model providers are unavailable") from last_error
+        raise ValueError("全部模型供应商都不可用，请稍后重试或联系老师") from last_error
 
     def _poll(self, job: MediaJob) -> None:
         if not job.provider_id:

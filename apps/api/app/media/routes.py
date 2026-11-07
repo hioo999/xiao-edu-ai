@@ -25,6 +25,22 @@ from apps.api.app.audit.service import AuditLog
 from packages.agent_runtime.src.capabilities import Capability
 
 
+CAPABILITY_LABELS = {"image": "AI 绘画", "music": "AI 音乐", "video": "AI 视频", "voice": "AI 配音"}
+
+
+def has_registered_provider(providers: ProviderRegistry) -> bool:
+    """Whether an administrator has set up any model provider at all.
+
+    A completely empty registry means the deployment has not been initialised
+    yet (or is an isolated test), so a missing capability there is not a
+    configuration mistake worth reporting to students. Once any provider
+    exists, a missing capability is a real gap and should fail fast. Records
+    whose API key cannot be decrypted still count as configured.
+    """
+
+    return bool(providers.public_providers()) or bool(providers.unreadable_provider_ids)
+
+
 class MediaJobRequest(BaseModel):
     kind: str = Field(pattern="^(image|video|music|voice)$")
     prompt: str = Field(min_length=1, max_length=4000)
@@ -90,6 +106,12 @@ def create_media_router(
         if providers is not None:
             candidates = providers.resolve_candidates(session.organization_id, capability)
             provider_id = candidates[0].provider_id if candidates else None
+            if provider_id is None and has_registered_provider(providers):
+                label = CAPABILITY_LABELS.get(request.kind, "该创作")
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail=f"{label}暂未开放：管理员还没有配置可用的生成模型，请联系老师。",
+                )
         if request.referenceImageUrl and request.kind not in {"image", "video"}:
             raise HTTPException(status_code=422, detail="reference image is only supported for image and video creation")
         if request.aspectRatio and request.kind not in {"image", "video"}:
