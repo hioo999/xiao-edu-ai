@@ -33,3 +33,4 @@
 - 本地 API 启动：`PLATFORM_DB_PATH=var/platform.db python -m uvicorn apps.api.app.main:app --host 127.0.0.1 --port 8000`；媒体生成需另起 worker，共用同一 DB / 文件目录 / 模型加密密钥。
 - 验证命令：`python -m pytest -q`、`pnpm --dir apps/web test`、`pnpm --dir apps/web exec tsc --noEmit`、`pnpm --dir apps/web test:e2e`、`pnpm --dir apps/web build`。
 - 真实供应商、收费音视频、外部云资源与压测验收一律单列，不能用模拟测试代替。
+- 生产部署（2026-11-07 实证）：`shaoer.seaai.com.cn` → `106.53.105.40`，SSH 用 `ubuntu`（root 被拒）+ `~/.ssh/id_ed25519`、免密 sudo；代码在 `/opt/shaoer.seaai.com.cn`（**非 git 仓库**，靠 rsync 快照），Docker Compose 项目 `shaoerseaaicomcn`，数据卷 `shaoerseaaicomcn_platform-data:/data`，宿主机 nginx 反代 `/api/`→8001、`/`→3001。切换须显式 `docker compose up -d api web worker backup`，**不要启 compose 里的 caddy proxy**（会抢 nginx 的 80/443）。代码同步只对 `apps/web/app/` 用 `--delete`，`public/` 的 3GB 静态资源绝不能删；`.env` 与线上 7 个静态挂载必须保留。完整回滚点与踩坑见 `.workbuddy/memory/2026-11-07.md`。
