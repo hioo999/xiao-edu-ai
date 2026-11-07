@@ -11,3 +11,9 @@ __pycache__/
 *.pyc
 .DS_Store
 .pytest-tmp/
+
+# 导入案例的大体积静态资源（约 110 MB），由 scripts/fix_imported_previews.py
+# 从 var/work-artifacts/*.zip 解包生成；属部署数据，不进仓库。
+apps/web/public/imported/web---xiao/web-水浒外传-xiao/
+apps/web/public/imported/web---xiao/web-古诗文旅行-xiao/
+apps/web/public/imported/web---xiao/web-世说新语-xiao/
