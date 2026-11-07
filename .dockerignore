@@ -3,6 +3,7 @@
 .next
 node_modules
 apps/web/.next
+apps/web/.next-dev
 apps/web/node_modules
 apps/web/public/imported
 apps/api/.pytest_cache
