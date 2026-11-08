@@ -253,7 +253,11 @@ class ProviderRegistry:
                 region=provider.region,
                 priority=provider.priority,
                 enabled=provider.enabled,
-                api_key=f"••••{provider.api_key[-4:]}",
+                api_key=(
+                    f"••••{provider.api_key.split(':')[0][-4:]}"
+                    if provider.provider_kind == "volc_music" and ":" in provider.api_key
+                    else f"••••{provider.api_key[-4:]}"
+                ),
                 provider_kind=provider.provider_kind,
                 model_id=provider.model_id,
                 base_url=provider.base_url,
