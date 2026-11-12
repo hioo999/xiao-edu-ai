@@ -37,3 +37,11 @@
 
 ## 音乐生成供应商（2026-11-08）
 - 已接火山引擎「AI 音乐生成大模型」（provider_kind=`volc_music`，AK/SK HMAC-SHA256 签名，GenSongForTime 提交 + QuerySong 轮询，异步，音频由 worker 落盘）。注册走现有 `POST /models/providers`（apiKey 存 `ACCESS_KEY_ID:SECRET_ACCESS_KEY`，零 schema 改动）。**代码完成、单测通过，待真实 AK/SK 端到端验证 + 部署**。成本 0.002 元/秒，一首约 0.24 元。详见 `.workbuddy/memory/2026-11-08.md`。
+
+## 线上供应商与媒体 URL（2026-11-12 实测）
+- 线上 `model_providers` 由 1 条修为 2 条：`text-1`(deepseek-chat) + `platform-doubao-image`(doubao-seedream-4-0-20260415)，用线上主密钥重加密写入、零 schema 改动。**文本与 AI 绘画已真实跑通**；视频/配音/音乐仍无供应商，`volc_music` 代码未部署。
+- 本地 `.env` 的 `PROVIDER_ENCRYPTION_KEY` 与线上主密钥是同一把；本地图片供应商密文线上可直接解开 → 跨环境搬供应商可只传密文、不传明文 Key。
+- compose 读 `${PUBLIC_APP_BASE_URL}`（**不是** `PUBLIC_API_BASE_URL`），线上须配 `PUBLIC_APP_BASE_URL=/api`；生成物 URL 为相对 `/api/generated-assets/...`。该路由需 Bearer 令牌（401 是正常设计），前端靠 `useWorkMediaUrl` 带令牌取 blob。
+- `apps/web/src/api-client.ts` 的 `protectedMediaPath` 曾因相对基址 `/api` 触发 `new URL` TypeError 恒返回 null，令所有生成媒体 401；已修（提交 `7eca1ff`）。
+- 工具链：本机 `pnpm` 不在 PATH，用 `corepack pnpm --dir apps/web test` / `exec tsc --noEmit`；Python 测试用 `PYTHONPATH=<repo-root> uv run --project apps/api --with pytest python -m pytest ...`。
+- 完整证据、回滚点与遗留项见 `.workbuddy/memory/2026-11-12.md`。
