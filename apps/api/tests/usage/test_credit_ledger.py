@@ -282,13 +282,16 @@ def test_student_only_sees_their_own_credit_entries(tmp_path) -> None:
     assert console.client.get("/usage/credits/mine/entries", headers=console.org_admin_headers).status_code == 403
 
 
-def test_usage_entry_routes_are_append_only(tmp_path) -> None:
-    app = create_app()
-    matched = [route for route in app.routes if getattr(route, "path", "").startswith("/usage/entries")]
+def test_usage_entry_routes_are_append_only() -> None:
+    # FastAPI 0.162+ keeps include_router() as lazy _IncludedRouter wrappers in
+    # app.routes, so those entries no longer expose .path/.methods. The OpenAPI
+    # contract is the version-stable way to inspect the registered operations.
+    paths = create_app().openapi()["paths"]
+    matched = {path: methods for path, methods in paths.items() if path.startswith("/usage/entries")}
 
     assert matched, "expected the usage entries routes to be registered"
-    for route in matched:
-        assert not ({"PUT", "PATCH", "DELETE"} & set(getattr(route, "methods", set()) or set())), route.path
+    for path, methods in matched.items():
+        assert not ({"put", "patch", "delete"} & set(methods)), path
 
 
 def test_refund_endpoint_rejects_non_charge_entries(tmp_path) -> None:
