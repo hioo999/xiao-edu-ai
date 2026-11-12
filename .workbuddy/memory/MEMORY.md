@@ -45,3 +45,8 @@
 - `apps/web/src/api-client.ts` 的 `protectedMediaPath` 曾因相对基址 `/api` 触发 `new URL` TypeError 恒返回 null，令所有生成媒体 401；已修（提交 `7eca1ff`）。
 - 工具链：本机 `pnpm` 不在 PATH，用 `corepack pnpm --dir apps/web test` / `exec tsc --noEmit`；Python 测试用 `PYTHONPATH=<repo-root> uv run --project apps/api --with pytest python -m pytest ...`。
 - 完整证据、回滚点与遗留项见 `.workbuddy/memory/2026-11-12.md`。
+
+## 学生端验收与跨进程缓存（2026-11-12）
+- **文本 + AI 绘画已从真实学生账号跑通全链路**（登录→出图→作品夹→展示墙→公开分享，18/18 验收）。测试学生 `xttest-001`（密码不入库，详见今日日志）。
+- 修掉 P0 级 bug：SQLite `CreativeAssetCatalog` 只在启动加载一次，worker 独立进程写库后 API 看不到新作品（作品夹空 / 详情 404 / 展示墙上不了）。已在六个读入口加轻量指纹同步（提交 `ff7f526`）；PostgreSQL 版本来就有 `_refresh()`。线上用 `docker cp` 单文件补丁 + 重启生效，**重建镜像前须确认宿主机源码已同步该文件**。
+- 后端全量 457 passed，`test_usage_entry_routes_are_append_only` 是既有失败（与本改动无关）。磁盘清理后 84%（剩 6.4G），11-07 旧回滚标签已删，保留 `pre-media-url-fix-20261112`。
