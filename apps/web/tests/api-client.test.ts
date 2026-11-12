@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { apiUrl, createMediaJob, sessionFromLoginResponse, textGenerationFromResponse, uploadCourseMaterial } from "../src/api-client.ts";
+import { apiUrl, createMediaJob, protectedMediaPath, sessionFromLoginResponse, textGenerationFromResponse, uploadCourseMaterial } from "../src/api-client.ts";
 
 test("api client builds versioned API URLs without exposing provider keys", () => {
   assert.equal(apiUrl("/auth/login"), "http://127.0.0.1:8000/auth/login");
@@ -69,6 +69,46 @@ test("the existing text-model hint keeps its student wording", async () => {
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("generated assets are recognised as protected media under a relative /api prefix", () => {
+  assert.equal(
+    protectedMediaPath("/api/generated-assets/job-1.jpeg", "/api"),
+    "/generated-assets/job-1.jpeg",
+  );
+  assert.equal(
+    protectedMediaPath("/generated-assets/job-1.jpeg", "/api"),
+    "/generated-assets/job-1.jpeg",
+  );
+  assert.equal(
+    protectedMediaPath("/api/works/asset-1/media/preview", "/api"),
+    "/works/asset-1/media/preview",
+  );
+  assert.equal(protectedMediaPath("/api/imported/example.png", "/api"), null);
+  assert.equal(protectedMediaPath("//evil.example/generated-assets/x.jpeg", "/api"), null);
+  assert.equal(protectedMediaPath("https://evil.example/api/generated-assets/x.jpeg", "/api"), null);
+});
+
+test("protected media detection still works with absolute API base URLs", () => {
+  assert.equal(
+    protectedMediaPath("http://localhost:8000/generated-assets/job-1.jpeg", "http://localhost:8000"),
+    "/generated-assets/job-1.jpeg",
+  );
+  assert.equal(
+    protectedMediaPath("http://127.0.0.1:8000/generated-assets/job-1.jpeg", "http://localhost:8000"),
+    "/generated-assets/job-1.jpeg",
+  );
+  assert.equal(
+    protectedMediaPath(
+      "https://shaoer.seaai.com.cn/api/generated-assets/job-1.jpeg",
+      "https://shaoer.seaai.com.cn/api",
+    ),
+    "/generated-assets/job-1.jpeg",
+  );
+  assert.equal(
+    protectedMediaPath("https://other.example/generated-assets/job-1.jpeg", "http://localhost:8000"),
+    null,
+  );
 });
 
 test("course material upload sends the selected lesson to the API", async () => {

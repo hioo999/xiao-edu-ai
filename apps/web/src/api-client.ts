@@ -42,14 +42,24 @@ export function resolveWorkMediaUrl(url: string): string {
 
 export function protectedMediaPath(url: string, baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"): string | null {
   try {
-    const base = new URL(apiUrl("/", baseUrl));
+    // NEXT_PUBLIC_API_BASE_URL is commonly a same-origin prefix such as "/api".
+    // A bare new URL("/api/") throws, which used to make every generated asset
+    // look like a public URL and silently skip the Authorization header.
+    const origin = typeof window === "undefined" ? "http://localhost" : window.location.origin;
+    const base = new URL(apiUrl("/", baseUrl), origin);
     if (url.startsWith("//")) return null;
-    const candidate = new URL(url.startsWith("/") ? apiUrl(url, baseUrl) : url);
-    if (candidate.username || candidate.password) return null;
-    const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
-    const localAlias = loopback.has(base.hostname) && loopback.has(candidate.hostname) && base.protocol === candidate.protocol && base.port === candidate.port;
-    if (candidate.origin !== base.origin && !localAlias) return null;
     const prefix = base.pathname.replace(/\/$/, "");
+    const relative = url.startsWith("/");
+    const candidate = new URL(
+      relative ? (prefix && url.startsWith(prefix + "/") ? url : apiUrl(url, baseUrl)) : url,
+      origin,
+    );
+    if (candidate.username || candidate.password) return null;
+    if (!relative) {
+      const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
+      const localAlias = loopback.has(base.hostname) && loopback.has(candidate.hostname) && base.protocol === candidate.protocol && base.port === candidate.port;
+      if (candidate.origin !== base.origin && !localAlias) return null;
+    }
     if (!candidate.pathname.startsWith(prefix + "/")) return null;
     const path = candidate.pathname.slice(prefix.length);
     return /^\/works\/[^/]+\/media\/(cover|preview)$/.test(path) || /^\/generated-assets\/.+/.test(path) ? path : null;
