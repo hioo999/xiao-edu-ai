@@ -99,7 +99,10 @@ export default function ShowcasePage() {
 
   useEffect(() => {
     const session = currentSession();
-    if (!session) { setLoadState("unauthenticated"); return; }
+    // Anonymous visitors (open day, admissions demo) belong in the public
+    // gallery. Old /showcase links scattered across the site must not dead-end
+    // on a login wall.
+    if (!session) { window.location.replace("/gallery"); return; }
     let cancelled = false;
     setLoadState("loading");
     setNotice("");

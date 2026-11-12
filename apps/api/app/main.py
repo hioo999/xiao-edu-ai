@@ -43,6 +43,7 @@ from .courses.learning import LearningStore, PostgresLearningStore
 from .courses.learning_routes import create_learning_router
 from .usage.service import PostgresUsageLedger, UsageLedger, sweep_orphan_reservations
 from .usage.routes import create_usage_router
+from .gallery.routes import create_gallery_router
 from .reports.service import PostgresReportService, ReportService
 from .reports.routes import create_report_router
 from .moderation.service import ModerationPolicyStore, ModerationService
@@ -165,7 +166,9 @@ def create_app(
         metrics.increment("http.requests.total")
         metrics.increment(f"http.responses.{response.status_code // 100}xx")
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
+        # Inline gallery games are streamed as HTML into a same-origin iframe.
+        # Keep DENY everywhere else; SAMEORIGIN still blocks third-party framing.
+        response.headers["X-Frame-Options"] = "SAMEORIGIN" if request.url.path.startswith("/gallery/") else "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         logging.getLogger("platform.request").info(
@@ -213,6 +216,9 @@ def create_app(
     application.include_router(create_audit_router(service, audit))
     application.include_router(create_settings_router(service, settings, audit))
     application.include_router(create_inspiration_router(service, inspiration, audit, work_artifacts))
+    # Anonymous read-only gallery for open days / classroom demos. Registered
+    # last so it never shadows an authenticated route.
+    application.include_router(create_gallery_router(creative_assets, generated_files))
 
     @application.get("/health")
     def health() -> dict[str, str]:

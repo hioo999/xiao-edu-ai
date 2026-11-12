@@ -376,6 +376,16 @@ class CreativeAssetCatalog:
             assets.append(asset)
         return sorted(assets, key=lambda asset: asset.asset_id, reverse=True)
 
+    def list_published(self) -> list[CreativeAsset]:
+        """Teacher-approved, organization-visible works across all organizations.
+
+        Powers the anonymous demo gallery. This only enforces the publication
+        state; callers decide which of those works actually have something to
+        display. Kept here so the cross-process refresh is applied exactly once.
+        """
+        self._sync_from_storage()
+        return [asset for asset in self._assets.values() if is_published(asset)]
+
     def list_showcase(self, organization_id: str, *, kind: str | None = None, limit: int = 24, sort: str = "featured", origin: str | None = None) -> list[CreativeAsset]:
         self._sync_from_storage()
         wanted_origin = normalize_origin_filter(origin)
@@ -580,6 +590,10 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
     def list_for_review(self, organization_id: str, **kwargs) -> list[CreativeAsset]:
         self._refresh()
         return super().list_for_review(organization_id, **kwargs)
+
+    def list_published(self) -> list[CreativeAsset]:
+        self._refresh()
+        return [asset for asset in self._assets.values() if is_published(asset)]
 
     def list_showcase(self, organization_id: str, **kwargs) -> list[CreativeAsset]:
         self._refresh()
