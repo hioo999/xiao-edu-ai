@@ -138,10 +138,12 @@ class CreativeAssetCatalog:
     def __init__(self, storage_path: str | Path | None = None) -> None:
         self._assets: dict[str, CreativeAsset] = {}
         self._storage_path = Path(storage_path) if storage_path else None
+        self._storage_fingerprint: tuple[tuple[object, ...], ...] | None = None
         if self._storage_path:
             self._storage_path.parent.mkdir(parents=True, exist_ok=True)
             self._initialize_storage()
             self._load_storage()
+            self._storage_fingerprint = self._read_fingerprint()
 
     def _connect(self) -> sqlite3.Connection:
         if not self._storage_path:
@@ -219,12 +221,15 @@ class CreativeAssetCatalog:
     def _load_storage(self) -> None:
         with self._connect() as connection:
             rows = connection.execute("select * from creative_assets").fetchall()
+        # Build a fresh dict and swap it in atomically: concurrent readers either see
+        # the old snapshot or the new one, never a half-updated catalog.
+        snapshot: dict[str, CreativeAsset] = {}
         for row in rows:
             try:
                 process_steps = tuple(str(step) for step in json.loads(row["process_steps"]) if str(step).strip())
             except (TypeError, json.JSONDecodeError):
                 process_steps = ()
-            self._assets[row["asset_id"]] = CreativeAsset(
+            snapshot[row["asset_id"]] = CreativeAsset(
                 row["asset_id"], row["project_id"], row["organization_id"], row["owner_user_id"], row["kind"],
                 row["title"], row["preview_url"], row["prompt"], row["review_state"], bool(row["featured"]),
                 row["cover_url"], process_steps, row["grade_min"], row["grade_max"], row["visibility"], bool(row["is_example"]), row["lyrics"], row["duration_seconds"], row["content"],
@@ -237,6 +242,37 @@ class CreativeAssetCatalog:
                 row["reviewed_version_id"] if "reviewed_version_id" in row.keys() else "",
                 row["review_note"] if "review_note" in row.keys() else "",
             )
+        self._assets = snapshot
+
+    def _read_fingerprint(self) -> tuple[tuple[object, ...], ...]:
+        """跨进程变更探针：只查短列 + content 长度，不拉正文。
+
+        生成 worker 在独立进程写 ``creative_assets``，API 进程持有内存目录，
+        读接口必须能感知这些写入。全表 ``select *`` 会把真实库里 >100 MB 的
+        ``content`` 每个请求都读一遍，所以只在指纹变化时才全量重载。
+        """
+        with self._connect() as connection:
+            rows = connection.execute(
+                "select asset_id, title, preview_url, prompt, review_state, work_state, "
+                "visibility, featured, deleted_at, origin, length(content) "
+                "from creative_assets order by asset_id"
+            ).fetchall()
+        return tuple(tuple(row) for row in rows)
+
+    def _sync_from_storage(self) -> None:
+        """读前同步其他进程（worker / 另一个 API 实例）写入的作品。
+
+        PostgreSQL 版在每个读方法前都 ``_refresh()``，SQLite 版此前只在启动时
+        加载一次，导致学生生成图片后「我的作品」为空、作品详情 404、展示墙与
+        分享都拿不到新作品。这里用轻量指纹补齐同一语义。
+        """
+        if not self._storage_path:
+            return
+        current = self._read_fingerprint()
+        if current == self._storage_fingerprint:
+            return
+        self._load_storage()
+        self._storage_fingerprint = current
 
     def _persist(self, asset: CreativeAsset) -> None:
         if self._storage_path:
@@ -303,6 +339,7 @@ class CreativeAssetCatalog:
         the three public share endpoints — loses access the moment the work is
         moved to the trash, without needing to know about the trash at all.
         """
+        self._sync_from_storage()
         asset = self._assets.get(asset_id)
         if asset is None or asset.organization_id != organization_id:
             raise KeyError(asset_id)
@@ -311,9 +348,11 @@ class CreativeAssetCatalog:
         return asset
 
     def list_for_owner(self, owner_user_id: str, organization_id: str) -> list[CreativeAsset]:
+        self._sync_from_storage()
         return [asset for asset in self._assets.values() if asset.owner_user_id == owner_user_id and asset.organization_id == organization_id and not asset.deleted_at]
 
     def list_for_review(self, organization_id: str, *, kind: str | None = None, review_state: str | None = None, featured: bool | None = None, search: str | None = None, origin: str | None = None) -> list[CreativeAsset]:
+        self._sync_from_storage()
         normalized_search = search.strip().lower() if search else None
         wanted_origin = normalize_origin_filter(origin)
         assets = []
@@ -338,6 +377,7 @@ class CreativeAssetCatalog:
         return sorted(assets, key=lambda asset: asset.asset_id, reverse=True)
 
     def list_showcase(self, organization_id: str, *, kind: str | None = None, limit: int = 24, sort: str = "featured", origin: str | None = None) -> list[CreativeAsset]:
+        self._sync_from_storage()
         wanted_origin = normalize_origin_filter(origin)
         assets = [
             asset for asset in self._assets.values()
@@ -353,12 +393,14 @@ class CreativeAssetCatalog:
 
     def list_deleted(self, organization_id: str, *, limit: int = 100) -> list[CreativeAsset]:
         """Trash listing of one organization, most recently deleted first."""
+        self._sync_from_storage()
         assets = [asset for asset in self._assets.values() if asset.organization_id == organization_id and asset.deleted_at]
         assets.sort(key=lambda asset: (asset.deleted_at, asset.asset_id), reverse=True)
         return assets[:max(0, limit)]
 
     def list_expired(self, organization_id: str, before: str, *, limit: int = 1000) -> list[CreativeAsset]:
         """Trashed works whose ``deleted_at`` is at or before ``before`` (ISO-8601)."""
+        self._sync_from_storage()
         assets = [asset for asset in self._assets.values() if asset.organization_id == organization_id and asset.deleted_at and asset.deleted_at <= before]
         assets.sort(key=lambda asset: (asset.deleted_at, asset.asset_id))
         return assets[:max(0, limit)]
