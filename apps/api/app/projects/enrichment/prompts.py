@@ -281,6 +281,17 @@ def _starts_with_category_noun(focus: str) -> bool:
     return focus.startswith(CATEGORY_NOUN_PREFIXES)
 
 
+#: 兜底标题的形状：``类型词 · 主题``。主题那一段才是能放进「主题是「…」」的内容。
+_FALLBACK_TITLE_THEME_PATTERN = re.compile(
+    r"^(?:" + "|".join(CATEGORY_NOUN_PREFIXES) + r")\s*·\s*(.+)$"
+)
+
+#: 只由一个版本词构成的主题（``作品 · 第二版``）：对家长零信息量，按「没有主题」处理。
+_THEME_VERSION_WORD_PATTERN = re.compile(
+    r"^第\s*[一二三四五六七八九十0-9]+\s*版$|^(?:初稿|终稿|定稿|修改|新版|旧版|终版)$"
+)
+
+
 def _repeats_type_noun(focus: str, kind: str) -> bool:
     """兜底双保险：关键词去掉数字 / 序号 / 标点后与句中类型名词相同即判重复。
 
@@ -319,6 +330,22 @@ def _keyword_is_usable(focus: str, kind: str) -> bool:
     return False
 
 
+def _theme_of(keyword: str) -> str:
+    """兜底标题 ``故事作品 · 我的妈妈`` 里的主题是「我的妈妈」，不是整串。
+
+    ``normalize_title`` 现在会保留分段与引号主题，标题形如 ``故事作品 · 我的妈妈``；
+    照整串拼进「主题是「…」」会同时出现品类词与分隔点，等于把好不容易救回来的主题
+    又埋掉。只由一个版本词构成的主题（``作品 · 第二版``）照旧按「没有主题」处理。
+    """
+    matched = _FALLBACK_TITLE_THEME_PATTERN.match((keyword or "").strip())
+    if matched is None:
+        return keyword
+    tail = matched.group(1).strip()
+    if _THEME_VERSION_WORD_PATTERN.match(tail) is not None:
+        return ""
+    return tail
+
+
 def template_summary(*, kind: str = "", grade: int = 3, keyword: str = "") -> str:
     """改写全部失败时的兜底句，保证作品永远有简介可展示。
 
@@ -340,7 +367,7 @@ def template_summary(*, kind: str = "", grade: int = 3, keyword: str = "") -> st
     """
     sentence = _TEMPLATE_SENTENCES.get((kind or "").strip(), DEFAULT_TEMPLATE_SENTENCE)
     opening = sentence.opening.replace("{g}", str(max(1, int(grade or 1))))
-    focus = _clean_keyword(keyword)
+    focus = _clean_keyword(_theme_of(keyword))
     if focus and _keyword_is_usable(focus, kind) and not _repeats_type_noun(focus, kind):
         candidate = f"{opening}{sentence.with_keyword.replace('{kw}', focus)}。"
         if not summary_violations(candidate):

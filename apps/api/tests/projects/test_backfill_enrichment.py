@@ -483,6 +483,7 @@ def test_creation_prompts_stored_as_titles_are_replaced(tmp_path: Path, capsys: 
 
     ``做一个海底世界网页`` 这类既是中文、又没有机器名标记、清洗也不会掉字，
     只按「是文件名」或「清洗有变化」挑件会一件都挑不出来，回填等于没跑。
+    ``AI 对话：…`` 前缀会先被剥掉，引号里的「我的妈妈」是真主题，要留住。
     """
     db_path = tmp_path / "platform.db"
     catalog = CreativeAssetCatalog(str(db_path))
@@ -503,8 +504,10 @@ def test_creation_prompts_stored_as_titles_are_replaced(tmp_path: Path, capsys: 
 
     assert "扫描 4 件" in output
     assert "标题待改 4" in output
-    # 四件都落到「未命名类型词」兜底：需求原句不能留在展厅里
+    # 需求原句不能留在展厅里；带引号主题的那件保住「我的妈妈」
+    # （标题串里没有扩展名，类型词推不出具体品类，落「作品 · 我的妈妈」，后续由 AI 标题细化）
     assert "「做一个海底世界网页」→「未命名作品」" in output
+    assert "「AI 对话：帮我写一篇主题“我的妈妈”作文」→「作品 · 我的妈妈」" in output
 
     assert main(["--db", str(db_path), "--confirm"]) == 0
     capsys.readouterr()
@@ -512,11 +515,11 @@ def test_creation_prompts_stored_as_titles_are_replaced(tmp_path: Path, capsys: 
     try:
         after = [
             dict(row)
-            for row in connection.execute("select title, title_source from creative_assets order by title").fetchall()
+            for row in connection.execute("select title, title_source from creative_assets").fetchall()
         ]
     finally:
         connection.close()
-    assert [row["title"] for row in after] == ["未命名作品"] * 4
+    assert sorted(row["title"] for row in after) == ["作品 · 我的妈妈", "未命名作品", "未命名作品", "未命名作品"]
     assert {row["title_source"] for row in after} == {"fallback"}
     # 幂等：再跑一遍一件都不改
     assert main(["--db", str(db_path), "--confirm"]) == 0

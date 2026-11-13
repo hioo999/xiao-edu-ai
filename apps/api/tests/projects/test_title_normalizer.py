@@ -8,6 +8,7 @@ from apps.api.app.projects.title_normalizer import (
     MAX_TITLE_LENGTH,
     clean_filename,
     fallback_title,
+    fallback_type_word,
     looks_like_creation_prompt,
     looks_like_filename,
     normalize_title,
@@ -144,13 +145,15 @@ def test_camera_and_numeric_filenames_fall_back_instead_of_leaking_the_machine_n
     assert "IMG" not in title.upper() and "DSC" not in title.upper() and "PXL" not in title.upper()
     assert "1430" not in title and "1234" not in title and "0123" not in title
     assert "_" not in title
-    assert type_word_for(filename) in title
+    # 兜底出口把「AI 绘画」缩成「绘画」：标题里不该出现「AI」这个词
+    assert "AI" not in title
+    assert fallback_type_word(type_word_for(filename)) in title
 
 
 def test_fallback_uses_keyword_or_untitled() -> None:
-    # 有关键词：类型词 · 关键词
+    # 有关键词：类型词 · 关键词（兜底出口把「AI 绘画」缩成「绘画」）
     keyword_title = fallback_title("截图_海底世界探秘_20240101.png")
-    assert keyword_title == "AI 绘画 · 海底世界探秘"
+    assert keyword_title == "绘画 · 海底世界探秘"
     # 无关键词：不再拼随机序号，直接「未命名类型词」
     assert fallback_title("demo.html") == "未命名网页作品"
     assert fallback_title("12345678.html") == "未命名网页作品"
@@ -178,26 +181,126 @@ def test_title_never_exceeds_limit_and_keeps_chinese_spacing() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2026-11 线上库（58 件作品）暴露的四类不合格标题
+# v2：分段保留 / 平台占位标题 / 兜底类型词 / 对话前缀 / 旧序号形状
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    "filename",
+    ("filename", "expected"),
     [
-        # 1) 中转来的创作指令被当成了标题
-        "继续完成。",
-        "做一个魔法书首页，点击按钮后出现会发光的咒语卡片。",
-        "点击麽法收会弹出不一样的效果。。。",
-        "AI 对话：帮我写一篇主题“我的妈妈”作文",
+        # 这 8 条是硬约束：v2 的任何改动都不许让它们变形
+        ("web-世说新语-xiao.html", "世说新语"),
+        ("web-AI识别展台-xiao.html", "AI识别展台"),
+        ("web-广西英语-5年级.html", "广西英语 5年级"),
+        ("tower-defense.html", "tower defense"),
+        ("pride-and-prejudice.html", "pride and prejudice"),
+        ("太阳系小网站_v2_final(1).html", "太阳系小网站"),
+        ("飞天梦·时间轴宣讲卡_修改版.html", "飞天梦·时间轴宣讲卡"),
+        ("班级宠物养成积分系统_v2.html", "班级宠物养成积分系统"),
     ],
 )
-def test_creation_prompts_never_become_titles(filename: str) -> None:
+def test_v2_regression_samples_are_unchanged(filename: str, expected: str) -> None:
+    assert clean_filename(filename) == expected
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected"),
+    [
+        # 中文之间的分隔符本来代表分段，压成空格再删掉等于自己吃掉自己的分段
+        ("唤醒沉睡千年的声音-埙的故事-互动闯关.html", "唤醒沉睡千年的声音·埙的故事·互动闯关"),
+        ("植物大战僵尸_一年级数学大作战_3D增强版.html", "植物大战僵尸·一年级数学大作战 3D增强版"),
+        ("小蝌蚪找妈妈_池塘探险剧场.html", "小蝌蚪找妈妈·池塘探险剧场"),
+        # 技术后缀整段删掉：三个字也是合法标题，不许按「太短」判死
+        ("木兰诗-离线单文件.html", "木兰诗"),
+        # 中文之间的空格仍然合并（这一条刻意保持现状）
+        ("小学语文 · 易错读音字词·抢答大作战 教学游戏.pptx", "小学语文 · 易错读音字词·抢答大作战教学游戏"),
+    ],
+)
+def test_cjk_separators_become_middle_dots(filename: str, expected: str) -> None:
+    """``_`` / ``-`` 夹在中文之间是分段，不是噪声。"""
+    assert clean_filename(filename) == expected
+    assert normalize_title(filename) == (expected, "filename_clean")
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        # 平台写死的占位标题：线上 6 件 image 作品就是这个
+        ("image 创作作品", "未命名绘画"),
+        ("video 创作作品", "未命名视频作品"),
+        ("audio 创作作品", "未命名音乐作品"),
+        ("text 创作作品", "未命名故事作品"),
+        ("webpage 创作作品", "未命名网页作品"),
+        ("document 创作作品", "未命名课件"),
+        # 大小写 / 无空格写法同样要认
+        ("Image创作作品", "未命名绘画"),
+    ],
+)
+def test_platform_placeholder_titles_are_replaced(title: str, expected: str) -> None:
+    """``image 创作作品`` 既不是文件名也不是标题，必须被挑出来改掉。
+
+    它清洗前后一模一样，所以「清洗有变化」那条判据抓不到；判据必须与
+    ``normalize_title`` 同口径，否则函数判「要改」、脚本判「不用改」。
+    """
+    assert looks_like_filename(title) is True
+    assert normalize_title(title) == (expected, "fallback")
+
+
+def test_camera_filename_uses_the_short_type_word() -> None:
+    """``AI 绘画`` 里的「AI」在标题里扎眼，兜底出口缩成「绘画」。"""
+    assert normalize_title("IMG_20241106_1430.jpg") == ("未命名绘画", "fallback")
+    # 幂等：拿这个结果再跑一遍不许漂成「未命名作品」
+    assert normalize_title("未命名绘画") == ("未命名绘画", "fallback")
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        # 前缀先剥再判：引号里的「我的妈妈」是真主题，不许连前缀一起扔
+        ("AI 对话：帮我写一篇主题“我的妈妈”作文.txt", "故事作品 · 我的妈妈"),
+        ("AI 对话：写一篇关于“我的妈妈”的作文。可以写.txt", "故事作品 · 我的妈妈"),
+        ("AI对话:帮我写一篇主题「我的妈妈」作文.txt", "故事作品 · 我的妈妈"),
+        # 剥完仍是截断的指令：只能兜底，交给 AI 标题
+        ("AI 对话：帮我想一个保护海洋的故事主.txt", "未命名故事作品"),
+    ],
+)
+def test_dialogue_prefix_is_stripped_before_judging(title: str, expected: str) -> None:
+    assert clean_filename(title) != title, "前缀必须被剥掉，否则脚本会判「不用改」"
+    assert normalize_title(title) == (expected, "fallback")
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["作品 87", "网页作品 05", "AI 绘画 72", "绘画 12", "故事作品 3", "课件 9"],
+)
+def test_legacy_serial_titles_are_recognised_and_rewritten(title: str) -> None:
+    """生成侧不再产出随机序号，判定侧也得认，否则存量里这种名字永远不会被挑出来。"""
+    rewritten, source = normalize_title(title)
+
+    assert source == "fallback"
+    assert not any(character.isdigit() for character in rewritten), rewritten
+    assert rewritten.startswith("未命名"), rewritten
+
+
+# ---------------------------------------------------------------------------
+# 创作指令 / 版本词 / 机器名
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected"),
+    [
+        ("继续完成。", "未命名作品"),
+        ("做一个魔法书首页，点击按钮后出现会发光的咒语卡片。", "未命名作品"),
+        ("点击麽法收会弹出不一样的效果。。。", "未命名作品"),
+    ],
+)
+def test_creation_prompts_never_become_titles(filename: str, expected: str) -> None:
     """需求原句不是标题：展厅里家长不该看到「继续完成。」这种话。"""
     title, source = normalize_title(filename)
 
     assert source == "fallback", title
-    assert title.startswith("未命名"), title
+    assert title == expected
     assert "点击" not in title and "帮我" not in title and "继续" not in title
     assert "。" not in title
 
@@ -253,16 +356,16 @@ def test_pure_english_titles_are_never_stripped(filename: str) -> None:
 @pytest.mark.parametrize(
     "title",
     [
-        "植物大战僵尸一年级数学大作战 3D增强版",
-        "唤醒沉睡千年的声音埙的故事互动闯关",
+        "植物大战僵尸·一年级数学大作战 3D增强版",
+        "唤醒沉睡千年的声音·埙的故事·互动闯关",
         "小学语文 · 易错读音字词·抢答大作战教学游戏",
-        "木兰诗离线单文件",
+        "木兰诗",
         "飞天梦·时间轴宣讲卡",
         "我们的海底世界",
     ],
 )
 def test_real_titles_are_not_mistaken_for_creation_prompts(title: str) -> None:
-    """反例：真有信息量的长标题不能被指令判定误杀。"""
+    """反例：真有信息量的长标题不能被指令判定误杀，也不能被二次规范化改写。"""
     assert looks_like_creation_prompt(title) is False
     assert normalize_title(title) == (title, "filename_clean")
 
@@ -272,6 +375,7 @@ def test_looks_like_creation_prompt_flags_instructions_only() -> None:
     assert looks_like_creation_prompt("帮我做一个会飞的汽车") is True
     assert looks_like_creation_prompt("继续完成") is True
     assert looks_like_creation_prompt("AI 对话：写一篇关于春天的作文") is True
+    assert looks_like_creation_prompt("AI对话:写一篇关于春天的作文") is True
     assert looks_like_creation_prompt("给我画一张海底世界") is True
     assert looks_like_creation_prompt("太阳系小网站，可以点开看每颗行星") is True
     assert looks_like_creation_prompt("把这个想法做成会动的动画网页") is True
@@ -279,3 +383,58 @@ def test_looks_like_creation_prompt_flags_instructions_only() -> None:
     assert looks_like_creation_prompt("太阳系小网站") is False
     assert looks_like_creation_prompt("海底世界") is False
     assert looks_like_creation_prompt("") is False
+
+
+#: 幂等语料：覆盖 v1+v2 的全部出口形态（含带 ``·`` 与带引号主题的兜底标题）。
+IDEMPOTENCY_CORPUS = (
+    "继续完成。",
+    "做一个魔法书首页，点击按钮后出现会发光的咒语卡片。",
+    "点击麽法收会弹出不一样的效果。。。",
+    "AI 对话：帮我写一篇主题“我的妈妈”作文.txt",
+    "AI 对话：写一篇关于“我的妈妈”的作文。可以写.txt",
+    "AI 对话：帮我想一个保护海洋的故事主.txt",
+    "第一版",
+    "第二版",
+    "index",
+    "demo.html",
+    "作品 87",
+    "网页作品 05",
+    "image 创作作品",
+    "text 创作作品",
+    "IMG_20241106_1430.jpg",
+    "12345678.html",
+    "截图_海底世界探秘_20240101.png",
+    "唤醒沉睡千年的声音-埙的故事-互动闯关.html",
+    "植物大战僵尸_一年级数学大作战_3D增强版.html",
+    "小蝌蚪找妈妈_池塘探险剧场.html",
+    "木兰诗-离线单文件.html",
+    "web-世说新语-xiao.html",
+    "web-AI识别展台-xiao.html",
+    "web-广西英语-5年级.html",
+    "tower-defense.html",
+    "pride-and-prejudice.html",
+    "太阳系小网站_v2_final(1).html",
+    "飞天梦·时间轴宣讲卡_修改版.html",
+    "班级宠物养成积分系统_v2.html",
+    "小学语文 · 易错读音字词·抢答大作战 教学游戏.pptx",
+    "Sunny Day 1.5倍速.mp3",
+)
+
+
+@pytest.mark.parametrize("filename", IDEMPOTENCY_CORPUS)
+def test_normalize_title_is_idempotent(filename: str) -> None:
+    """对 ``normalize_title`` 的**输出**再跑一遍，结果必须一字不差。
+
+    这是回填脚本「第二次运行仍是 no-op」的前提：标题被自己的清洗逻辑反复改写，
+    比不改更糟。``·`` 进场之后尤其要盯——它不能被下一遍当成噪声吃掉。
+    """
+    once, _ = normalize_title(filename)
+    twice, _ = normalize_title(once)
+    assert twice == once, f"{filename!r} → {once!r} → {twice!r}"
+
+
+def test_separator_and_quote_keywords_survive_the_second_pass() -> None:
+    """三个最容易被第二遍吃掉的形状：带中点、带引号主题、映射后的类型词。"""
+    for title in ("植物大战僵尸·一年级数学大作战 3D增强版", "故事作品 · 我的妈妈", "未命名绘画"):
+        assert "·" not in title or "·" in normalize_title(title)[0]
+        assert normalize_title(title)[0] == title
