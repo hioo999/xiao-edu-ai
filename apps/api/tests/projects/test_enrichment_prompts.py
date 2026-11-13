@@ -1,0 +1,253 @@
+"""提示词与简介文案校验。
+
+校验器是「不许出现什么」的唯一执行点，所以每个禁用项都要有一条真断言。
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from apps.api.app.projects.enrichment import prompts
+
+
+def test_cover_prompt_carries_style_subject_grade_and_negative_constraint() -> None:
+    text = prompts.cover_prompt(title="太阳系小网站", summary="可以拖动行星，点一下能看到行星的名字。", kind="webpage", grade_min=3, grade_max=4)
+
+    assert prompts.COVER_STYLE_PREFIX in text
+    assert "太阳系小网站" in text
+    assert "可以拖动行星" in text
+    assert "小学 3 到 4 年级" in text
+    assert "网页作品" in text
+    # 负面约束必须在最后，权重最高
+    assert text.endswith(prompts.COVER_NEGATIVE)
+    assert "不要出现任何文字" in text
+
+
+def test_cover_prompt_clips_the_summary_keyword_to_forty_chars() -> None:
+    long_summary = "关键词" * 40
+    text = prompts.cover_prompt(title="标题", summary=long_summary, kind="document", grade_min=5, grade_max=6)
+
+    assert ("关键词" * 40) not in text
+    assert "课件" in text
+
+
+def test_summary_prompt_states_structure_and_bans() -> None:
+    text = prompts.summary_prompt(title="火山", kind="document", prompt="讲讲火山", grade_min=3, grade_max=6, outline={"slides": [{"title": "为什么会喷发"}]})
+
+    assert "80–120 字" in text
+    assert "做了什么" in text and "能玩什么或看到什么" in text and "一个亮点" in text
+    assert "AI" in text and "禁止" in text
+    assert "为什么会喷发" in text
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "这个作品由大模型生成，可以拖动星球，还能看到行星名字，非常适合三年级同学观看学习哦。",
+        "本作品充分体现了孩子们的想象力，通过三维方式展现了太阳系的运行规律与行星分布情况。",
+        "快来玩这个太阳系网页吧，点击星球就能看到它的名字和一圈漂亮的光环，特别有意思哦哦。",
+        "我做了一个太阳系的网页，可以拖动行星，点一下行星还能看到它的名字和一圈光环，很好玩。",
+        "孩子们做了一个可以拖动星球的网页 😀，点一下星球能看到名字，最亮眼的是右上角那颗太阳。",
+    ],
+)
+def test_bad_summaries_are_flagged(bad: str) -> None:
+    assert prompts.summary_violations(bad) != []
+
+
+def test_a_good_summary_passes_every_rule() -> None:
+    good = "孩子们做了一个可以拖动星球的小网页，点一下星球能看到它的名字和一圈光环。最亮眼的是右上角那颗会自己慢慢转的太阳。"
+
+    assert prompts.summary_violations(good) == []
+
+
+def test_copied_prompt_is_flagged() -> None:
+    prompt = "做一个可以拖动行星的太阳系网页，每颗行星要有自己的名字和一圈光环"
+    copied = "做一个可以拖动行星的太阳系网页，每颗行星要有自己的名字和一圈光环，孩子们做得很认真。"
+
+    assert any("照抄" in problem for problem in prompts.summary_violations(copied, prompt=prompt))
+
+
+def test_length_is_counted_in_chinese_characters_and_latin_words() -> None:
+    assert prompts.summary_length("太阳系") == 3
+    assert prompts.summary_length("solar system") == 2
+    assert prompts.summary_length("太阳系 solar") == 4
+
+
+def test_too_short_and_too_long_are_flagged() -> None:
+    assert prompts.summary_violations("太短了") != []
+    assert prompts.summary_violations("字" * (prompts.SUMMARY_MAX_CHARS + 1)) != []
+
+
+def test_template_summary_follows_the_agreed_sentence() -> None:
+    text = prompts.template_summary(kind="webpage", grade=3, keyword="拖动星球")
+
+    assert text == "这是一件3年级同学创作的网页作品，主题是「拖动星球」，点开就能玩，页面上还留了几处能点的小机关。"
+    # 兜底句本身必须通过校验，否则会陷入「模板也不合格」的死循环
+    assert prompts.summary_violations(text) == []
+
+
+def test_template_summary_survives_an_empty_keyword() -> None:
+    text = prompts.template_summary(kind="document", grade=5, keyword="")
+
+    assert text == "这是一份5年级课堂使用的学习资料，可以逐页浏览要点，每页后面都留了思考题。"
+    # 关键词为空时不能留下空引号
+    assert "「" not in text and "」" not in text
+    assert prompts.summary_violations(text) == []
+
+
+#: 六个品类各一条；回填脚本会往 50+ 件存量作品里写这些句子，文案要一眼像人写的。
+TEMPLATE_KINDS = ("webpage", "document", "image", "video", "music", "text")
+
+
+@pytest.mark.parametrize("kind", TEMPLATE_KINDS)
+@pytest.mark.parametrize("keyword", ["太阳系", ""], ids=["有主题", "无主题"])
+def test_every_template_passes_the_validator(kind: str, keyword: str) -> None:
+    """防回归：模板句绝不能被子校验器判死（上次的死循环坑）。"""
+    text = prompts.template_summary(kind=kind, grade=3, keyword=keyword)
+
+    assert prompts.summary_violations(text) == [], text
+    assert 24 <= prompts.summary_length(text) <= 60, (prompts.summary_length(text), text)
+    assert text.endswith("。")
+    assert text.startswith("这是一")
+
+
+def test_template_sentences_differ_across_kinds() -> None:
+    sentences = {prompts.template_summary(kind=kind, grade=3, keyword="太阳系") for kind in TEMPLATE_KINDS}
+
+    assert len(sentences) == len(TEMPLATE_KINDS), sentences
+
+
+def test_theme_is_wrapped_in_quotes_so_numbers_never_touch_chinese() -> None:
+    text = prompts.template_summary(kind="webpage", grade=3, keyword="太阳系 2.0")
+
+    assert "主题是「太阳系 2.0」" in text
+    # 数字后面紧跟的是中文引号而不是汉字
+    assert "2.0」" in text
+    assert prompts.summary_violations(text) == []
+
+
+@pytest.mark.parametrize(
+    "keyword",
+    ["AI 绘画 72", "网页作品 05", "故事作品 12", "作品 · 第二版", "作品 87", "未命名网页作品 3"],
+)
+@pytest.mark.parametrize("kind", TEMPLATE_KINDS)
+def test_fallback_titles_are_never_repeated_as_the_theme(kind: str, keyword: str) -> None:
+    """兜底标题本身就是「品类名词 + 序号」，再当主题词会出现「AI 绘画…「AI 绘画 72」」。"""
+    text = prompts.template_summary(kind=kind, grade=3, keyword=keyword)
+
+    assert "「" not in text and "」" not in text, text
+    assert prompts.summary_violations(text) == []
+
+
+@pytest.mark.parametrize(
+    "keyword",
+    ["AI 绘画 72", "网页作品 05", "作品 · 第二版", "作品 87", "故事作品 12", "image 创作作品",
+     "太阳系", "我的妈妈", "snake game", "3D 太阳系", "火山为什么会喷发以及岩浆冷却之后形成的岩石类型观察记录表", ""],
+)
+@pytest.mark.parametrize("kind", TEMPLATE_KINDS)
+def test_no_template_sentence_ever_repeats_the_theme_word(kind: str, keyword: str) -> None:
+    """全局不变式：引号里的内容不许在引号外再出现一次（同一个词不许出现两次）。"""
+    text = prompts.template_summary(kind=kind, grade=4, keyword=keyword)
+    quoted = re.search(r"「([^」]*)」", text)
+
+    assert prompts.summary_violations(text) == [], text
+    if quoted is not None:
+        outside = text.replace(quoted.group(0), "")
+        assert quoted.group(1) not in outside, text
+
+
+@pytest.mark.parametrize("keyword", ["网页作品", "AI 绘画", "image 创作作品"])
+def test_generic_keywords_fall_back_to_a_sentence_without_theme(keyword: str) -> None:
+    """与品类重复、或只剩通用词的关键词（库里 8 件绘画作品的标题就是「image 创作作品」）不带主题。"""
+    text = prompts.template_summary(kind="image", grade=3, keyword=keyword)
+
+    assert "「" not in text and "」" not in text, text
+    assert prompts.summary_violations(text) == []
+
+
+def test_long_keyword_is_truncated_with_an_ellipsis() -> None:
+    keyword = "火山为什么会喷发以及岩浆冷却之后形成的岩石类型观察记录表"
+    text = prompts.template_summary(kind="document", grade=4, keyword=keyword)
+
+    assert "…」" in text, text
+    assert len(keyword) > 20
+    assert ("主题是「" + keyword + "」") not in text
+    assert prompts.summary_length(text) <= 60
+    assert prompts.summary_violations(text) == []
+
+
+@pytest.mark.parametrize(
+    "keyword",
+    ["我的妈妈", "AI 对话：帮我写一个保护海洋的故事", "web AI识别展台 xiao"],
+)
+def test_quoted_titles_keep_their_theme_even_with_first_person_or_ai_wording(keyword: str) -> None:
+    """引号里的标题是「被引用的作品名」，不是作者自述，不该被「我 / AI」禁词判死。"""
+    text = prompts.template_summary(kind="text", grade=4, keyword=keyword)
+
+    assert f"主题是「{keyword}」" in text
+    assert prompts.summary_violations(text) == [], prompts.summary_violations(text)
+
+
+def test_first_person_narration_outside_quotes_is_still_flagged() -> None:
+    """引号豁免只针对引用内容：叙述里的第一人称照样拦。"""
+    narrated = "我创作这件作品的时候用积木搭了一个太阳系网页，点一下行星能看到它的名字和距离。"
+
+    assert prompts.summary_violations(narrated) != []
+    assert any("我" in problem for problem in prompts.summary_violations(narrated))
+
+
+def test_ai_narration_outside_quotes_is_still_flagged() -> None:
+    bragging = "这个网页由 AI 生成，孩子们做了一个可以拖动星球的太阳系页面，点一下能看到行星名字。"
+
+    assert prompts.summary_violations(bragging) != []
+    # 但引号里提到 AI 作品名不算
+    assert prompts.summary_violations("这件作品讲的是「AI 识别展台」，孩子用摄像头做了个能认出水果的互动网页。") == []
+
+
+def test_a_keyword_that_still_breaks_the_validator_degrades_instead_of_leaking() -> None:
+    """关键词清洗后为空（纯 emoji）时退化成不带主题的句子，不能留下空引号。"""
+    text = prompts.template_summary(kind="text", grade=4, keyword="😀😀")
+
+    assert "「" not in text and "」" not in text, text
+    assert prompts.summary_violations(text) == []
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    ["邀请朋友一起玩", "我们自己想的点子"],
+)
+def test_innocent_words_are_not_flagged(phrase: str) -> None:
+    """「请」「我」不能按单字全文匹配：会把「邀请」「我们自己想的」正常表达误杀。"""
+    text = f"这个网页点开就能玩，页面里那些小机关是{phrase}，每个人都能找到不一样的玩法。"
+
+    assert prompts.summary_violations(text) == [], prompts.summary_violations(text)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "这个太阳系网页做得不错，点开就能拖动行星，请点击右上角的按钮切换行星的名字与距离。",
+        "这个太阳系网页做得不错，点开就能拖动行星，请使用鼠标操作，每颗行星都标了名字。",
+        "这个太阳系网页做得不错，快请同学上来试一下，每颗行星都标了名字和它到太阳的距离。",
+        "我做了一个太阳系的网页，可以拖动行星，点一下能看到每颗行星的名字和它到太阳的距离。",
+        "我们自己想的点子都在这个网页里，拖动星球就能看到名字，还有一圈会慢慢转的光环。",
+    ],
+)
+def test_imperatives_and_first_person_are_still_flagged(bad: str) -> None:
+    assert prompts.summary_violations(bad) != []
+
+
+def test_ai_painting_is_the_only_allowed_ai_phrase() -> None:
+    # 品类名放行：绘画类兜底句里必然出现「AI 绘画」
+    assert prompts.summary_violations("这是一幅3年级同学创作的 AI 绘画，画的是「太阳系」，画面完整，配色明亮又耐看。") == []
+    # 但技术炫耀仍然要拦住
+    assert prompts.summary_violations("这是一段由 AI 生成的介绍，孩子们做了一个可以拖动星球的网页，点一下就能看到行星名字。") != []
+
+
+def test_kind_and_grade_helpers() -> None:
+    assert prompts.kind_noun("document") == "课件"
+    assert prompts.base_noun("document") == "课件"
+    assert prompts.grade_band(3, 3) == "小学 3 年级"
+    assert prompts.grade_band(3, 6) == "小学 3 到 6 年级"

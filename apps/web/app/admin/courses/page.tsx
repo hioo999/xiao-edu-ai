@@ -35,7 +35,7 @@ export default function CoursesAdminPage() {
     const allowed = [".pdf", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".zip"];
     const extension = `.${file.name.split(".").pop()?.toLowerCase() ?? ""}`;
     if (!allowed.includes(extension)) { setStatus(`暂不支持 ${extension || "该文件类型"}，请选择 PDF、图片、视频、Office 文档或 ZIP 文件。`); event.target.value = ""; return; }
-    if (file.size > 100 * 1024 * 1024) { setStatus("文件不能超过 100 MB，请压缩后重试。"); event.target.value = ""; return; }
+    if (file.size > 50 * 1024 * 1024) { setStatus("文件不能超过 50 MB，请压缩后重试。课件要进展厅，请到「作品」里上传。"); event.target.value = ""; return; }
     setBusy(true); setStatus(`正在上传 ${file.name}…`);
     try {
       const material = await uploadCourseMaterial(session.accessToken, selectedCourseId, file);
@@ -55,7 +55,7 @@ export default function CoursesAdminPage() {
   const selectedCourse = courses.find((course) => course.courseId === selectedCourseId);
   return <AdminShell active="/admin/courses"><AdminPageLayout eyebrow="COURSE MATERIALS" title="课件上传管理" description="上传、整理和分发课件资源。当前版本不提供在线自动生成课件。">
     <AdminSection title="上传课件" description="选择已保存课程后上传 PDF、图片、视频或文档。上传完成后可在课程端继续分发。">
-      <div className="course-upload-card"><div><strong>{loading ? "正在读取课程…" : selectedCourse ? selectedCourse.title : "请选择课程"}</strong><p>文件会归入当前课程，不会触发自动生成。单个文件最大 100 MB。</p></div><div><select aria-label="选择课程" value={selectedCourseId} disabled={loading} onChange={(event) => setSelectedCourseId(event.target.value)}><option value="">选择课程</option>{courses.map((course) => <option key={course.courseId} value={course.courseId}>{course.title}</option>)}</select><label className="admin-primary-button" style={{ cursor: busy ? "wait" : "pointer", opacity: loading ? 0.6 : 1 }}> {busy ? "上传中…" : "选择文件"}<input type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip" disabled={busy || loading || !selectedCourseId} onChange={upload} /></label></div></div>
+      <div className="course-upload-card"><div><strong>{loading ? "正在读取课程…" : selectedCourse ? selectedCourse.title : "请选择课程"}</strong><p>文件会归入当前课程，不会触发自动生成。单个文件最大 50 MB。课件要进展厅展示，请到「作品」里上传。</p></div><div><select aria-label="选择课程" value={selectedCourseId} disabled={loading} onChange={(event) => setSelectedCourseId(event.target.value)}><option value="">选择课程</option>{courses.map((course) => <option key={course.courseId} value={course.courseId}>{course.title}</option>)}</select><label className="admin-primary-button" style={{ cursor: busy ? "wait" : "pointer", opacity: loading ? 0.6 : 1 }}> {busy ? "上传中…" : "选择文件"}<input type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip" disabled={busy || loading || !selectedCourseId} onChange={upload} /></label></div></div>
       {status && <div className="admin-feedback" role="status">{status}</div>}
     </AdminSection>
     <AdminSection title="当前课件" description={`${materials.length} 个文件，按课程管理。`}>

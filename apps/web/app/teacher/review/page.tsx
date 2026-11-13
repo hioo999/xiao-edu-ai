@@ -3,6 +3,18 @@
 import { useEffect, useState } from "react";
 
 import { batchReviewWorks, CreativeWork, currentSession, listReviewWorks } from "../../../src/api-client";
+import { resolveWorkCover } from "../../../src/work-cover";
+import { useWorkMediaUrl } from "../../components/use-work-media-url";
+import styles from "./review.module.css";
+
+const KIND_ICONS: Record<string, string> = { webpage: "⌘", image: "◉", music: "♫", video: "▶", document: "▤", text: "✎" };
+
+/** 96×72 缩略图：和展厅同一套封面回退，审核页看到的封面就是上墙后的封面。 */
+function ReviewThumb({ work }: { work: CreativeWork }) {
+  const source = useWorkMediaUrl(resolveWorkCover(work).source);
+  if (source) return <img className={styles.thumb} src={source} alt={`${work.title}封面缩略图`} loading="lazy" />;
+  return <span className={styles.thumbFallback} aria-hidden="true">{KIND_ICONS[work.kind] ?? "✦"}</span>;
+}
 
 export default function TeacherReviewPage() {
   const [works, setWorks] = useState<CreativeWork[]>([]);
@@ -41,7 +53,21 @@ export default function TeacherReviewPage() {
       <div className="teacher-toolbar"><div><strong>{works.length} 个作品</strong></div><div className="teacher-toolbar__actions"><button onClick={() => void review("approved", false)}>批量通过</button><button onClick={() => void review("approved", true)}>通过并精选</button><button onClick={() => void review("rejected", false)}>批量退回</button></div></div>
       <div className="backoffice-table">
         <div><span>全选</span><span>作品</span><span>类型</span><span>状态</span><span>操作</span></div>
-        {works.map((work) => <div key={work.assetId}><span><input type="checkbox" checked={selected.includes(work.assetId)} onChange={(event) => setSelected((prev) => event.target.checked ? [...prev, work.assetId] : prev.filter((id) => id !== work.assetId))} /></span><strong>{work.title}<small>{work.prompt}</small></strong><span>{work.kind}</span><span className="status-pill">{work.reviewState === "approved" ? "已通过" : work.reviewState === "rejected" ? "已退回" : "待审核"}</span><span><a className="teacher-secondary-link" href={`/works/${work.assetId}`}>查看</a></span></div>)}
+        {works.map((work) => <div key={work.assetId}>
+          <span><input type="checkbox" checked={selected.includes(work.assetId)} onChange={(event) => setSelected((prev) => event.target.checked ? [...prev, work.assetId] : prev.filter((id) => id !== work.assetId))} /></span>
+          <strong className={styles.workCell}>
+            <ReviewThumb work={work} />
+            <span className={styles.text}>
+              <span className={styles.title}>{work.title}</span>
+              {work.summary
+                ? <small className={styles.summary}>{work.summary}</small>
+                : <small className={`${styles.summary} ${styles.summaryEmpty}`}>这件作品还没有简介{work.prompt ? `：${work.prompt}` : "，也没有创作想法。"}</small>}
+            </span>
+          </strong>
+          <span>{work.kind}</span>
+          <span className="status-pill">{work.reviewState === "approved" ? "已通过" : work.reviewState === "rejected" ? "已退回" : "待审核"}</span>
+          <span><a className="teacher-secondary-link" href={`/works/${work.assetId}`}>查看</a></span>
+        </div>)}
         {works.length === 0 && <div><span>—</span><span>暂无待审核作品</span><span>—</span><span>—</span><span>—</span></div>}
       </div>
     </main>

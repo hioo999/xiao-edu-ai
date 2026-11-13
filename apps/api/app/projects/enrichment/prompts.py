@@ -1,0 +1,423 @@
+"""富化用的提示词与文案校验。
+
+两个维度各有一套「不能出现什么」的硬清单，全部写成可执行的判定函数，而不是
+靠人肉 review：
+
+* 封面图 —— 不能出现任何文字/水印。孩子看到的封面一旦带英文字母，家长第一反应
+  就是「这是网上抄的图」。
+* 简介 —— 不能出现「AI / 大模型」、不能有套话腔、不能有 emoji、不能照抄提示词。
+  展厅里的每一句介绍都会印在家长手机上，语气必须像老师写的。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import re
+
+#: 作品类型词。与 frontend 的 kind 一一对应。
+KIND_NOUNS: dict[str, str] = {
+    "webpage": "网页作品",
+    "image": "AI 绘画",
+    "music": "音乐作品",
+    "video": "视频作品",
+    "text": "故事作品",
+    "document": "课件",
+    "lesson": "课程",
+    "report": "报告",
+}
+
+DEFAULT_KIND_NOUN = "作品"
+
+#: 兜底句里用的「基础类型词」（后面要接「作品」二字，所以不能再带「作品」后缀）。
+KIND_BASE_NOUNS: dict[str, str] = {
+    "webpage": "网页",
+    "image": "绘画",
+    "music": "音乐",
+    "video": "视频",
+    "text": "故事",
+    "document": "课件",
+    "lesson": "课程",
+    "report": "报告",
+}
+
+DEFAULT_BASE_NOUN = "创作"
+
+#: 封面风格的固定前缀。整段风格描述刻意写死，避免每件作品风格漂移。
+COVER_STYLE_PREFIX = "儿童友好的扁平插画风格，明亮通透的配色，简洁构图，留白充足，画面中心一个明确的视觉主体"
+
+#: 封面的负面约束。放在提示词最后，权重最高。
+COVER_NEGATIVE = "画面中不要出现任何文字、字母、数字、水印、logo"
+
+#: 简介字数目标区间（写进提示词）与校验区间（判文案）。
+SUMMARY_TARGET_RANGE = (80, 120)
+#: 校验下限刻意低于目标区间：兜底模板句本身只有三十来字，若下限写成 40，
+#: 模板句会被自己的校验器判为不合格，进入「越兜底越不合格」的死循环。
+SUMMARY_MIN_CHARS = 24
+SUMMARY_MAX_CHARS = 160
+
+#: 简介里一律不许出现的英文词/缩写。必须按单词边界匹配，否则 ``detail`` 里的
+#: ``ai`` 会被误判成「AI」。
+FORBIDDEN_SUMMARY_ASCII = ("AI",)
+
+#: 例外：「AI 绘画」是品类名（学生选的就是这个品类），不是技术炫耀，判 AI 之前
+#: 先把它剔掉，否则所有绘画类简介都会因为品类名被判违规。
+ALLOWED_SUMMARY_PHRASES = ("AI 绘画", "AI绘画", "AI 绘画作品")
+
+#: 简介里一律不许出现的中文表述：技术词、套话腔、行动号召、第一人称。
+#: 「请」「我」不在这里——单字全文匹配会把「邀请朋友一起玩」「我们自己想的点子」
+#: 这类正常表达一起打死，它们改由下面的 :data:`FORBIDDEN_SUMMARY_PATTERNS`
+#: 按句式匹配。
+FORBIDDEN_SUMMARY_PHRASES = (
+    "人工智能",
+    "大模型",
+    "智能",
+    "本作品",
+    "该作品",
+    "旨在",
+    "充分体现",
+    "展现出",
+    "展现了",
+    "点击",
+    "快去",
+    "快来",
+    "同学们快",
+)
+
+#: 需要按句式（而不是单字）匹配的禁用表达：
+#:
+#: * 祈使 / 号召式：「请点击」「请使用」「快请」——但「邀请朋友一起玩」不算；
+#: * 第一人称开篇：「我做了一个…」「，我们班一起…」——但「是我们自己想的点子」
+#:   这种句子中段的「我们」不算。
+FORBIDDEN_SUMMARY_PATTERNS = (
+    r"请(?:你|您|大家|同学|点击|点开|使用|先|记得|务必|注意|尝试|观看|欣赏)",
+    r"(?:快请|敬请|务必请)",
+    r"(?:^|[。！？；，、\n])\s*我(?:们)?",
+)
+
+#: 引号内的内容是**被引用的作品名 / 主题词**，不是作者的自述：
+#: 「主题是「我的妈妈」」里的「我」是标题的一部分，「主题是「AI 识别展台」」里的
+#: AI 也是作品名。所以判「我 / AI / 祈使句」之前，先把引号内的内容挖掉。
+#: 只认成对的中文引号；落单的引号不挖（宁可多判，不可漏判）。
+_QUOTED_SPAN_PATTERN = re.compile(r"「[^」]*」|“[^”]*”|『[^』]*』")
+
+#: emoji / 特殊图形符号的粗略区间。
+_EMOJI_PATTERN = re.compile(
+    "[" "\U0001f300-\U0001faff" "\U00002600-\U000027bf" "\U0001f1e6-\U0001f1ff" "\U00002190-\U000021ff" "\U00002b00-\U00002bff" "\ufe0f" "\u2049" "\u203c" "]+"
+)
+
+
+def _strip_quoted(text: str) -> str:
+    """挖掉引号内的引用内容，只留下叙述部分。"""
+    return _QUOTED_SPAN_PATTERN.sub("", text or "")
+
+#: 中文按字计数，英文按词计数——否则英文简介会被误判成字数不足。
+_CJK_PATTERN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+_LATIN_WORD_PATTERN = re.compile(r"[A-Za-z]+")
+
+
+def kind_noun(kind: str) -> str:
+    return KIND_NOUNS.get((kind or "").strip(), DEFAULT_KIND_NOUN)
+
+
+def grade_band(grade_min: int, grade_max: int) -> str:
+    """「小学 X 到 Y 年级」；两端相同则只说一个年级。"""
+    low = max(1, int(grade_min or 1))
+    high = max(low, int(grade_max or low))
+    return f"小学 {low} 年级" if low == high else f"小学 {low} 到 {high} 年级"
+
+
+def cover_prompt(*, title: str, summary: str = "", kind: str = "", grade_min: int = 3, grade_max: int = 6) -> str:
+    """拼出封面图提示词（中文，供应商按中文提示词出图更贴合国内课件题材）。"""
+    parts = [COVER_STYLE_PREFIX, f"主题：{_clip(title.strip(), 40) or '儿童创作'}"]
+    keyword = _clip((summary or "").strip(), 40)
+    if keyword:
+        parts.append(f"内容关键词：{keyword}")
+    parts.append(f"适合{grade_band(grade_min, grade_max)}学生观看")
+    parts.append(f"作品类型：{kind_noun(kind)}")
+    parts.append(COVER_NEGATIVE)
+    return "；".join(parts)
+
+
+def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: int = 3, grade_max: int = 6, outline: dict[str, object] | None = None) -> str:
+    """拼出简介生成的系统指令。
+
+    给模型的是「写什么、写成什么样、不能写什么」，不要求它复述作品内容——
+    它看不到作品本体，复述只会编。
+    """
+    low, high = SUMMARY_TARGET_RANGE
+    lines = [
+        f"你要为一件{kind_noun(kind)}作品写一段给家长看的介绍。",
+        f"作品标题：{_clip(title.strip(), 40) or '未命名作品'}",
+    ]
+    if prompt.strip():
+        lines.append(f"创作者当时的需求（仅供理解，不要照抄原句）：{_clip(prompt.strip(), 120)}")
+    outline_text = _outline_text(outline)
+    if outline_text:
+        lines.append(f"作品内容提纲（仅供理解，不要照抄）：{outline_text}")
+    lines.extend(
+        [
+            f"要求：{low}–{high} 字，2–3 句话。",
+            "结构：做了什么 / 能玩什么或看到什么 / 一个亮点。",
+            "语气像老师写给家长的介绍，平实、具体，不要夸张。",
+            "禁止出现：AI、人工智能、大模型、智能；禁止套话（本作品、该作品、旨在、充分体现）；",
+            "禁止 emoji；禁止照抄上面的需求原句；禁止出现真实姓名与班级；禁止「点击/请/快去」这类号召；禁止第一人称「我」。",
+            f"读者是{grade_band(grade_min, grade_max)}学生的家长。",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _outline_text(outline: dict[str, object] | None) -> str:
+    if not outline:
+        return ""
+    slides = outline.get("slides") or []
+    titles: list[str] = []
+    if isinstance(slides, list):
+        for slide in slides[:6]:
+            if isinstance(slide, dict):
+                title = str(slide.get("title") or "").strip()
+                if title:
+                    titles.append(_clip(title, 20))
+    return " / ".join(titles)
+
+
+def base_noun(kind: str) -> str:
+    """「基础类型词」（不带「作品」后缀）。保留给调用方与既有测试使用。"""
+    return KIND_BASE_NOUNS.get((kind or "").strip(), DEFAULT_BASE_NOUN)
+
+
+@dataclass(frozen=True)
+class TemplateSentence:
+    """兜底句的三段式模板。
+
+    关键词一律用中文引号「」包住，而不是直接拼进句子里：模板拿到的关键词
+    常常是 fallback 标题（「作品 87」「网页作品 05」）或一截文件名，只有加了
+    引号，任何形态的字符串塞进去都读得通，也不会出现数字直接接汉字。
+
+    Attributes:
+        opening: 句首，含 ``{g}`` 年级占位符。
+        with_keyword: 带主题时接在后面的一段，含 ``{kw}`` 占位符。
+        without_keyword: 关键词为空、不可用（只剩品类词）或让整句过不了校验时的退化段落。
+    """
+
+    opening: str
+    with_keyword: str
+    without_keyword: str
+
+
+#: 每个 kind 一套句式。刻意按品类写具体动作（点开就能玩 / 逐页浏览要点），
+#: 比「…是它最想让人看到的地方」这种万能句更像老师写的。
+_TEMPLATE_SENTENCES: dict[str, TemplateSentence] = {
+    "webpage": TemplateSentence(
+        opening="这是一件{g}年级同学创作的网页作品",
+        with_keyword="，主题是「{kw}」，点开就能玩，页面上还留了几处能点的小机关",
+        without_keyword="，点开就能玩，页面上还留了几处能点的小机关",
+    ),
+    "document": TemplateSentence(
+        opening="这是一份{g}年级课堂使用的学习资料",
+        with_keyword="，主题是「{kw}」，可以逐页浏览要点，每页后面都留了思考题",
+        without_keyword="，可以逐页浏览要点，每页后面都留了思考题",
+    ),
+    "image": TemplateSentence(
+        opening="这是一幅{g}年级同学创作的 AI 绘画",
+        with_keyword="，画的是「{kw}」，画面完整，配色明亮又耐看",
+        without_keyword="，画面完整，配色明亮又耐看，看得出反复调整过",
+    ),
+    "video": TemplateSentence(
+        opening="这是一段{g}年级同学创作的视频作品",
+        with_keyword="，主题是「{kw}」，画面和旁白是一点点剪出来的，节奏很稳",
+        without_keyword="，画面和旁白是一点点剪出来的，节奏很稳",
+    ),
+    "music": TemplateSentence(
+        opening="这是一首{g}年级同学创作的音乐作品",
+        with_keyword="，主题是「{kw}」，旋律简单上口，听两遍就能跟着哼",
+        without_keyword="，旋律简单上口，听两遍就能跟着哼",
+    ),
+    "text": TemplateSentence(
+        opening="这是一篇{g}年级同学写的故事",
+        with_keyword="，主题是「{kw}」，情节一步步往前推，结尾还留了个小转折",
+        without_keyword="，情节一步步往前推，结尾还留了个小转折",
+    ),
+}
+
+#: 未登记的 kind 用这套通用句式。
+DEFAULT_TEMPLATE_SENTENCE = TemplateSentence(
+    opening="这是一件{g}年级同学创作的作品",
+    with_keyword="，主题是「{kw}」，里面的想法和做法都能看出反复修改的痕迹",
+    without_keyword="，里面的想法和做法都能看出反复修改的痕迹",
+)
+
+#: 判断关键词「是不是一个能当主题的词」时要忽略的通用写作词（品类词、泛称）。
+_GENERIC_KEYWORD_TOKENS = (
+    "创作",
+    "作品",
+    "图片",
+    "绘画",
+    "照片",
+    "课件",
+    "课程",
+    "报告",
+    "视频",
+    "音乐",
+    "故事",
+    "网页",
+    "文档",
+    "未命名",
+)
+
+_DIGIT_PATTERN = re.compile(r"\d")
+
+#: 品类 / 泛称名词。标题**以它们开头**说明这串字本身就是个兜底标题
+#: （「AI 绘画 72」「网页作品 05」「作品 · 第二版」），再拼进「主题是「…」」会让
+#: 同一个词在一句里出现两次：「这是一幅…创作的 AI 绘画，画的是「AI 绘画 72」」。
+CATEGORY_NOUN_PREFIXES = tuple(
+    sorted({*KIND_NOUNS.values(), DEFAULT_KIND_NOUN, "未命名"}, key=len, reverse=True)
+)
+
+
+def _starts_with_category_noun(focus: str) -> bool:
+    return focus.startswith(CATEGORY_NOUN_PREFIXES)
+
+
+def _repeats_type_noun(focus: str, kind: str) -> bool:
+    """兜底双保险：关键词去掉数字 / 序号 / 标点后与句中类型名词相同即判重复。
+
+    ``_starts_with_category_noun`` 处理「AI 绘画 72」这种前缀命中；这里再覆盖一次
+    「序号被揉进词中间」的写法（如 ``网 页 作 品 ２``），两道都过不了才允许拼主题。
+    """
+    squeezed = re.sub(r"[\d\s·\-—–._，。、:：()（）]+", "", focus)
+    if not squeezed:
+        return False
+    candidates = {kind_noun(kind), f"{base_noun(kind)}作品", DEFAULT_KIND_NOUN, *KIND_NOUNS.values()}
+    return any(squeezed == re.sub(r"\s+", "", noun) for noun in candidates)
+
+
+def _keyword_is_usable(focus: str, kind: str) -> bool:
+    """关键词放进「主题是「…」」里是否像人写的。
+
+    三类词只会让句子显得是机器拼的：与品类重复的（「网页作品」「AI 绘画」「AI 绘画
+    72」——库里回填后 8 件绘画作品的标题就长这样）、只剩通用词的（「image 创作
+    作品」）、以及以品类名词开头的兜底标题。这类关键词直接退化成不带主题的句子。
+
+    两颗「保留」的种子：带数字的普通关键词（「3D 太阳系」）至少指向具体那一件；
+    纯英文标题是孩子自己起的名字（「snake game」「super mario」），照原样引用自然。
+    """
+    if _starts_with_category_noun(focus):
+        return False
+    residue = focus
+    for token in (*_GENERIC_KEYWORD_TOKENS, kind_noun(kind), base_noun(kind)):
+        residue = residue.replace(token, "")
+    if len(_CJK_PATTERN.findall(residue)) >= 2:
+        return True
+    if _DIGIT_PATTERN.search(focus):
+        return True
+    # 一个汉字都没有：可能是纯英文标题，取最长的一个英文词判断
+    if not _CJK_PATTERN.search(focus):
+        return any(len(word) >= 3 for word in _LATIN_WORD_PATTERN.findall(focus))
+    return False
+
+
+def template_summary(*, kind: str = "", grade: int = 3, keyword: str = "") -> str:
+    """改写全部失败时的兜底句，保证作品永远有简介可展示。
+
+    三段式降级，任何一步都不会产出「不合格的兜底句」：
+
+    1. 先试「带主题」的句子（关键词用中文引号包住，杜绝数字直接接汉字）；
+    2. 关键词不可用（为空 / 只剩品类词 / **以品类名词开头**，如「AI 绘画 72」
+       「网页作品 05」「作品 · 第二版」）→ 退化成不带主题的句子，避免同一个词在
+       一句话里出现两次；
+    3. 退化句是固定文案，必须能通过 :func:`summary_violations`。
+
+    Args:
+        kind: 作品类型，决定句式（见 ``_TEMPLATE_SENTENCES``）。
+        grade: 年级，写进句首。
+        keyword: 主题词，通常取标题或从标题清洗出的关键词；过长会截断加「…」。
+
+    Returns:
+        一句 24–60 字的中文简介，结尾带句号。
+    """
+    sentence = _TEMPLATE_SENTENCES.get((kind or "").strip(), DEFAULT_TEMPLATE_SENTENCE)
+    opening = sentence.opening.replace("{g}", str(max(1, int(grade or 1))))
+    focus = _clean_keyword(keyword)
+    if focus and _keyword_is_usable(focus, kind) and not _repeats_type_noun(focus, kind):
+        candidate = f"{opening}{sentence.with_keyword.replace('{kw}', focus)}。"
+        if not summary_violations(candidate):
+            return candidate
+    return f"{opening}{sentence.without_keyword}。"
+
+
+def _clean_keyword(text: str, limit: int = 20) -> str:
+    """把关键词修成能塞进引号里的样子：压平空白、去 emoji、去首尾引号、超长截断。"""
+    value = re.sub(r"\s+", " ", (text or "").strip())
+    value = _EMOJI_PATTERN.sub("", value)
+    value = value.strip("「」“”\"'《》〈〉·-—… ,，。;；:：")
+    if len(value) > limit:
+        return value[:limit].rstrip() + "…"
+    return value
+
+
+def summary_length(text: str) -> int:
+    """按「中文字 + 英文词」计数。"""
+    value = text or ""
+    return len(_CJK_PATTERN.findall(value)) + len(_LATIN_WORD_PATTERN.findall(value))
+
+
+def summary_violations(text: str, *, prompt: str = "", title: str = "") -> list[str]:
+    """返回违规原因列表；空列表表示合格。"""
+    value = (text or "").strip()
+    problems: list[str] = []
+    if not value:
+        return ["简介为空"]
+    length = summary_length(value)
+    if length < SUMMARY_MIN_CHARS:
+        problems.append(f"简介过短（{length} 字）")
+    if length > SUMMARY_MAX_CHARS:
+        problems.append(f"简介过长（{length} 字）")
+    lowered = value.lower()
+    # 先挖掉引号内的引用内容（作品名 / 主题词），只审叙述部分：
+    # 「主题是「我的妈妈」」不算第一人称自述，「我创作了这件作品」才算。
+    narrative = _strip_quoted(value)
+    # 品类名例外：先剔掉「AI 绘画」再判 AI，避免绘画类简介被自己的品类名判死。
+    ascii_probe = narrative
+    for allowed in ALLOWED_SUMMARY_PHRASES:
+        ascii_probe = ascii_probe.replace(allowed, "")
+    for phrase in FORBIDDEN_SUMMARY_ASCII:
+        if re.search(rf"(?<![A-Za-z]){re.escape(phrase)}(?![A-Za-z])", ascii_probe, flags=re.IGNORECASE) is not None:
+            problems.append(f"含禁用表述「{phrase}」")
+    for phrase in FORBIDDEN_SUMMARY_PHRASES:
+        if phrase.lower() in lowered:
+            problems.append(f"含禁用表述「{phrase}」")
+    for pattern in FORBIDDEN_SUMMARY_PATTERNS:
+        matched = re.search(pattern, narrative)
+        if matched is not None:
+            problems.append(f"含禁用表述「{re.sub(r'^[。！？；，、 \n]+', '', matched.group(0))}」")
+    if _EMOJI_PATTERN.search(value):
+        problems.append("含 emoji")
+    if _copies_prompt(value, prompt):
+        problems.append("照抄了需求原句")
+    if title.strip() and _is_only_title(value, title):
+        problems.append("正文只有标题")
+    if value.count("。") > 4:
+        problems.append("句子过多")
+    return problems
+
+
+def _copies_prompt(value: str, prompt: str) -> bool:
+    """连续 12 个字与需求原句完全重合即视为照抄。"""
+    source = re.sub(r"\s+", "", prompt or "")
+    if len(source) < 12:
+        return False
+    normalised = re.sub(r"\s+", "", value)
+    for index in range(0, len(source) - 12 + 1):
+        if source[index:index + 12] in normalised:
+            return True
+    return False
+
+
+def _is_only_title(value: str, title: str) -> bool:
+    return re.sub(r"[\s。，,.]", "", value) == re.sub(r"[\s。，,.]", "", title)
+
+
+def _clip(text: str, limit: int) -> str:
+    value = (text or "").strip()
+    return value[:limit]

@@ -35,6 +35,9 @@ from .sharing.routes import create_share_router
 from .projects.artifact_storage import WorkArtifactStore
 from .projects.interactions import WorkInteractionStore
 from .projects.deployments import DeploymentService
+from .projects.showcase_media import ShowcaseMediaStore
+from .projects.enrichment.jobs import EnrichmentJobStore, PostgresEnrichmentJobStore
+from .media.gateway import MediaProviderGateway
 from .tenants.routes import create_tenant_router
 from .courses.routes import create_course_router
 from .courses.storage import CourseMaterialStore, PostgresCourseMaterialStore, build_course_blob_store
@@ -168,7 +171,10 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         # Inline gallery games are streamed as HTML into a same-origin iframe.
         # Keep DENY everywhere else; SAMEORIGIN still blocks third-party framing.
-        response.headers["X-Frame-Options"] = "SAMEORIGIN" if request.url.path.startswith("/gallery/") else "DENY"
+        # 课件详情页也要在 iframe 里内联预览 PDF，所以 /document 与 /document/outline
+        # 一并放行，否则登录态详情页会被 DENY 拦掉（匿名展厅本来就在 /gallery/ 下）。
+        frameable = request.url.path.startswith("/gallery/") or request.url.path.endswith("/document") or request.url.path.endswith("/outline")
+        response.headers["X-Frame-Options"] = "SAMEORIGIN" if frameable else "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         logging.getLogger("platform.request").info(
@@ -205,7 +211,16 @@ def create_app(
     application.include_router(create_project_router(service, workspace, creative_assets, settings, classrooms, work_artifacts, usage))
     work_interactions = WorkInteractionStore(os.getenv("WORK_INTERACTION_STORAGE_PATH", "var/work-interactions"))
     deployments = DeploymentService(os.getenv("DEPLOYMENT_STORAGE_PATH", "var/deployments"))
-    application.include_router(create_asset_router(service, creative_assets, settings, audit, classrooms, work_artifacts, work_interactions, deployments, html_service=workspace, shares=shares))
+    # 展示媒体与富化任务账本在 gallery / asset 两处都要用，必须共用同一个实例：
+    # 老师手传的封面只有同一个 ShowcaseMediaStore 认得，展厅代理才读得到。
+    showcase_media_store = ShowcaseMediaStore(os.getenv("SHOWCASE_MEDIA_STORAGE_PATH", "var/showcase-media"))
+    enrichment_jobs = PostgresEnrichmentJobStore(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else EnrichmentJobStore(os.getenv("PLATFORM_DB_PATH", "var/platform.db"))
+    application.include_router(create_asset_router(
+        service, creative_assets, settings, audit, classrooms, work_artifacts, work_interactions, deployments,
+        showcase_media=showcase_media_store, html_service=workspace, shares=shares,
+        providers=models, model_gateway=gateway, media_gateway=MediaProviderGateway(models), model_call_log=calls,
+        enrichment_jobs=enrichment_jobs,
+    ))
     application.include_router(create_share_router(service, shares, creative_assets, artifact_store=work_artifacts, classrooms=classrooms, generated_files=generated_files, audit_log=audit))
     application.include_router(create_tenant_router(service))
     application.include_router(create_course_router(service, course_materials, courses, audit, classrooms, staff_lifecycle))
@@ -218,7 +233,7 @@ def create_app(
     application.include_router(create_inspiration_router(service, inspiration, audit, work_artifacts))
     # Anonymous read-only gallery for open days / classroom demos. Registered
     # last so it never shadows an authenticated route.
-    application.include_router(create_gallery_router(creative_assets, generated_files))
+    application.include_router(create_gallery_router(creative_assets, generated_files, showcase_media_store, work_artifacts))
 
     @application.get("/health")
     def health() -> dict[str, str]:

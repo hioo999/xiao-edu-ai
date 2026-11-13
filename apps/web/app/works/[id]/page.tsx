@@ -1,10 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { apiUrl, commentOnWork, CreativeWork, createShare, currentSession, favoriteWork, fetchWorkMedia, protectedMediaPath, getWork, getWorkInteractions, likeWork, listWorkShares, resolveWorkMediaUrl, revokeShare, submitWork, withdrawWork, WorkComment, WorkShareLink } from "../../../src/api-client";
+import { apiUrl, commentOnWork, CreativeWork, createShare, currentSession, DocumentOutline, favoriteWork, fetchWorkMedia, protectedMediaPath, getWork, getWorkInteractions, getWorkOutline, likeWork, listWorkShares, resolveWorkMediaUrl, revokeShare, submitWork, withdrawWork, WorkComment, WorkShareLink, workDocumentUrl } from "../../../src/api-client";
+import { videoFrameSrc } from "../../../src/work-cover";
 import { FullscreenButton, useFullscreenPreview } from "../../components/fullscreen-preview";
+import { WorkDocumentPreview } from "../../components/work-document-preview";
 import { useWorkMediaUrl } from "../../components/use-work-media-url";
 const workspaces: Record<string, string> = { webpage: "html", image: "image", music: "music", video: "video", text: "chat" };
+// 详情页眉标里显示的中文类型名，别再直接拼 kind 原始值（会露出 document / webpage 这种 slug）。
+const KIND_NAMES: Record<string, string> = { webpage: "网页", image: "绘画", music: "音乐", video: "视频", document: "课件", text: "文字", lesson: "课程", report: "报告" };
 // Turns a link expiry into "剩余 2 天 3 小时" so families can tell live links apart.
 function remainingValidity(expiresAt: string | null): string {
   if (!expiresAt) return "长期有效";
@@ -21,10 +25,35 @@ function WorkPreview({ work, html }: { work: CreativeWork; html: string | null }
   const cover = work.kind === "image" ? work.coverUrl || work.previewUrl : "";
   const coverSource = useWorkMediaUrl(cover);
   const previewSource = useWorkMediaUrl(work.kind === "video" || work.kind === "music" ? work.previewUrl : "");
+  // 课件：大纲走 JSON 接口，本体需要带 token 取回 blob 才能内嵌/下载。
+  const [outline, setOutline] = useState<DocumentOutline | null>(null);
+  const [outlineLoading, setOutlineLoading] = useState(false);
+  const [outlineError, setOutlineError] = useState("");
+  const [documentBlobUrl, setDocumentBlobUrl] = useState("");
+  const isDocument = work.kind === "document";
+  useEffect(() => {
+    if (!isDocument) return;
+    const session = currentSession();
+    if (!session) return;
+    let cancelled = false;
+    let objectUrl = "";
+    setOutlineLoading(true);
+    setOutlineError("");
+    setDocumentBlobUrl("");
+    void getWorkOutline(session.accessToken, work.assetId)
+      .then((data) => { if (!cancelled) { setOutline(data); setOutlineLoading(false); } })
+      .catch(() => { if (!cancelled) { setOutline(null); setOutlineError("课件目录暂时读不出来，可以直接下载原件查看。"); setOutlineLoading(false); } });
+    void fetch(workDocumentUrl(work.assetId), { headers: { Authorization: `Bearer ${session.accessToken}` } })
+      .then((response) => { if (!response.ok) throw new Error("document"); return response.blob(); })
+      .then((blob) => { if (cancelled) return; objectUrl = URL.createObjectURL(blob); setDocumentBlobUrl(objectUrl); })
+      .catch(() => { if (!cancelled) setDocumentBlobUrl(""); });
+    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [isDocument, work.assetId]);
   // 细预览条留在全屏容器内部，进入全屏后「退出全屏」仍然可见可点。
   const playerBar = (status: string, label: string) => <div className="work-detail__player-bar"><span>{status}</span>{supported ? <FullscreenButton className="work-detail__fullscreen-button" label={label} isFullscreen={isFullscreen} onClick={toggle} /> : null}</div>;
+  if (isDocument) return <WorkDocumentPreview outline={outline} loading={outlineLoading} error={outlineError} fileUrl={documentBlobUrl} title={work.title} />;
   if (work.kind === "image" && cover) return coverSource ? <div className="work-detail__player" ref={containerRef}><img className="work-detail__media" src={coverSource} alt={`${work.title}作品预览`} />{playerBar("AI 绘画作品", "全屏查看")}</div> : <p>正在加载作品图片…</p>;
-  if (work.kind === "video" && work.previewUrl) return previewSource ? <div className="work-detail__player" ref={containerRef}><video className="work-detail__media" controls autoPlay muted playsInline src={previewSource}>你的浏览器暂不支持视频播放。</video>{playerBar("视频作品 · 点击播放", "全屏观看")}</div> : <p>正在加载作品视频…</p>;
+  if (work.kind === "video" && work.previewUrl) return previewSource ? <div className="work-detail__player" ref={containerRef}><video className="work-detail__media" controls autoPlay muted playsInline src={videoFrameSrc(previewSource)}>你的浏览器暂不支持视频播放。</video>{playerBar("视频作品 · 点击播放", "全屏观看")}</div> : <p>正在加载作品视频…</p>;
   if (work.kind === "music" && work.previewUrl) return <div className="work-detail__audio"><span>♫</span>{previewSource ? <audio controls src={previewSource}>你的浏览器暂不支持音频播放。</audio> : <p>正在加载作品音乐…</p>}{work.lyrics ? <details open><summary>查看歌词</summary><pre className="work-detail__lyrics">{work.lyrics}</pre></details> : <small>这首歌暂未返回歌词。</small>}</div>;
   if (work.kind === "webpage" && work.previewUrl) return <div className="work-detail__player" ref={containerRef}><iframe className="work-detail__iframe" title={`${work.title}在线预览`} allow="fullscreen" sandbox="allow-forms allow-modals allow-popups allow-scripts allow-same-origin" src={work.previewUrl} />{playerBar("作品正在运行中 · 可以直接操作", "全屏玩")}</div>;
   if (work.kind === "webpage" && html) return <div className="work-detail__player" ref={containerRef}><iframe className="work-detail__iframe" title={`${work.title}预览`} allow="fullscreen" sandbox="allow-scripts" srcDoc={html} />{playerBar("作品正在运行中 · 可以直接操作", "全屏玩")}</div>;
@@ -135,5 +164,10 @@ export default function WorkDetailPage() {
   const canComment = isManager;
   const createRoute = `/workspace/${workspace}?prompt=${encodeURIComponent(work.prompt || `参考《${work.title}》的灵感，帮我做一个适合小学生的新作品`)}`;
   const steps = work.processSteps.length ? work.processSteps : [`选定主题：${work.title}`, "把自己的想法告诉 AI，并补充画面、角色或故事细节。", "预览作品，修改成自己最喜欢的样子。"];
-  return <main className="work-detail-page"><a href="/showcase" className="work-detail-page__back">← 作品展示墙</a><div className="work-detail-page__layout"><section className="work-detail__preview"><WorkPreview work={work} html={html} /><div className="work-detail__preview-bar"><span>{work.workState === "draft" ? "草稿 · 尚未提交" : work.reviewState === "approved" ? "审核已通过" : work.reviewState === "rejected" ? "已退回 · 待修改" : "已提交 · 等待审核"}</span>{canSubmitControl && work.workState === "draft" && <button type="button" disabled={busy} onClick={() => void submitForReview()}>提交审核</button>}{canSubmitControl && work.workState === "submitted" && work.reviewState === "pending" && <button type="button" disabled={busy} onClick={() => void withdrawFromReview()}>撤回提交</button>}<button type="button" onClick={() => void toggleLike()}>{liked ? "❤ 已点赞" : "♡ 点赞"} {likeCount}</button><button type="button" onClick={() => void toggleFavorite()}>{favorited ? "★ 已收藏" : "☆ 收藏"} {favoriteCount}</button><button type="button" onClick={() => void share()}>分享作品</button>{work.previewUrl && (protectedMediaPath(work.previewUrl) !== null ? <button type="button" onClick={() => void downloadPreview()}>下载作品</button> : <a href={resolveWorkMediaUrl(work.previewUrl)} download>下载作品</a>)}</div>{sharePanelVisible && <div className="work-share-panel"><h2>已分享链接</h2>{shareLinks.length === 0 ? <p className="work-share-panel__empty">还没有分享链接。点「分享作品」生成一个，随时可以在这里撤销。</p> : <ul className="work-share-panel__list">{shareLinks.map((link) => <li key={link.token} className="work-share-panel__item"><code>{link.token.slice(0, 8)}…</code><span>{remainingValidity(link.expiresAt)}</span><button type="button" disabled={revokingToken === link.token} onClick={() => void revokeLink(link.token)}>{revokingToken === link.token ? "撤销中…" : "撤销"}</button></li>)}</ul>}</div>}</section><article className="work-detail__content"><div className="work-detail__eyebrow">{work.kind}作品 · 小小创造家</div><h1>{work.title}</h1><p className="work-detail__student">✦ 小小创作者 · 适合 {work.gradeMin}-{work.gradeMax} 年级</p><p className="work-detail__description">{work.content || work.prompt || "这是我用 AI 完成的创作作品。"}</p><section><h2>我是怎样做出来的？</h2><ol className="work-detail__steps">{steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}</ol></section><section><h2>我的创作小提示</h2><div className="work-detail__prompt">{work.prompt || "继续用自己的想法完善作品。"}</div></section><section><h2>老师点评</h2><div className="work-comment-list">{comments.length === 0 ? <p className="work-comment-empty">老师点评会出现在这里；喜欢这件作品可以点一颗小心心。</p> : comments.map((comment) => <div className="work-comment" key={comment.commentId}><span className="work-comment__teacher">老师点评 · {new Date(comment.createdAt).toLocaleString()}</span><p>{comment.body}</p></div>)}</div>{canComment && <div className="work-comment-form"><input value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="写下给学生的鼓励与建议…" maxLength={2000} /><button type="button" disabled={busy} onClick={() => void submitComment()}>{busy ? "发送中…" : "发布点评"}</button></div>}</section>{message && <div className="settings-note">{message}</div>}<div className="work-detail__actions"><a href={createRoute}>用这个灵感创作</a><a href="/">继续逛逛</a></div></article></div></main>;
+  return <main className="work-detail-page"><a href="/showcase" className="work-detail-page__back">← 作品展示墙</a><div className="work-detail-page__layout"><section className="work-detail__preview"><WorkPreview work={work} html={html} /><div className="work-detail__preview-bar"><span>{work.workState === "draft" ? "草稿 · 尚未提交" : work.reviewState === "approved" ? "审核已通过" : work.reviewState === "rejected" ? "已退回 · 待修改" : "已提交 · 等待审核"}</span>{canSubmitControl && work.workState === "draft" && <button type="button" disabled={busy} onClick={() => void submitForReview()}>提交审核</button>}{canSubmitControl && work.workState === "submitted" && work.reviewState === "pending" && <button type="button" disabled={busy} onClick={() => void withdrawFromReview()}>撤回提交</button>}<button type="button" onClick={() => void toggleLike()}>{liked ? "❤ 已点赞" : "♡ 点赞"} {likeCount}</button><button type="button" onClick={() => void toggleFavorite()}>{favorited ? "★ 已收藏" : "☆ 收藏"} {favoriteCount}</button><button type="button" onClick={() => void share()}>分享作品</button>{work.previewUrl && (protectedMediaPath(work.previewUrl) !== null ? <button type="button" onClick={() => void downloadPreview()}>下载作品</button> : <a href={resolveWorkMediaUrl(work.previewUrl)} download>下载作品</a>)}</div>{sharePanelVisible && <div className="work-share-panel"><h2>已分享链接</h2>{shareLinks.length === 0 ? <p className="work-share-panel__empty">还没有分享链接。点「分享作品」生成一个，随时可以在这里撤销。</p> : <ul className="work-share-panel__list">{shareLinks.map((link) => <li key={link.token} className="work-share-panel__item"><code>{link.token.slice(0, 8)}…</code><span>{remainingValidity(link.expiresAt)}</span><button type="button" disabled={revokingToken === link.token} onClick={() => void revokeLink(link.token)}>{revokingToken === link.token ? "撤销中…" : "撤销"}</button></li>)}</ul>}</div>}</section><article className="work-detail__content"><div className="work-detail__eyebrow">{KIND_NAMES[work.kind] ?? "创意"}作品 · 小小创造家</div><h1>{work.title}</h1><p className="work-detail__student">✦ 小小创作者 · 适合 {work.gradeMin}-{work.gradeMax} 年级</p>{work.content && <p className="work-detail__description">{work.content}</p>}
+          {/* 简介为空时整块不渲染：宁可少一块，也不要出现空的「作品简介」标题，更不能用「教师上传作品」凑数。 */}
+          {work.summary && <section><h2>作品简介</h2><div className="work-detail__summary">{work.summary}</div></section>}
+          <section><h2>我是怎样做出来的？</h2><ol className="work-detail__steps">{steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}</ol></section>
+          {/* 一句话创作想法降级成灰色引文，不再冒充作品简介。 */}
+          {work.prompt && <section><h2>创作想法</h2><div className="work-detail__prompt work-detail__quote">{work.prompt}</div></section>}<section><h2>老师点评</h2><div className="work-comment-list">{comments.length === 0 ? <p className="work-comment-empty">老师点评会出现在这里；喜欢这件作品可以点一颗小心心。</p> : comments.map((comment) => <div className="work-comment" key={comment.commentId}><span className="work-comment__teacher">老师点评 · {new Date(comment.createdAt).toLocaleString()}</span><p>{comment.body}</p></div>)}</div>{canComment && <div className="work-comment-form"><input value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="写下给学生的鼓励与建议…" maxLength={2000} /><button type="button" disabled={busy} onClick={() => void submitComment()}>{busy ? "发送中…" : "发布点评"}</button></div>}</section>{message && <div className="settings-note">{message}</div>}<div className="work-detail__actions"><a href={createRoute}>用这个灵感创作</a><a href="/">继续逛逛</a></div></article></div></main>;
 }

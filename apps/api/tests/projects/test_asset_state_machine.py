@@ -42,7 +42,9 @@ def draft(catalog):
 # --- U6：列对齐守卫 ---
 def test_dataclass_has_thirty_fields():
     # 25 原始字段 + 5 个三态字段（work_state/submitted_at/submitted_by/reviewed_version_id/review_note）
-    assert len(CreativeAsset.__dataclass_fields__) == 30
+    # + 8 个富化字段（summary/summary_source/cover_source/cover_prompt/cover_locked/
+    #   summary_locked/title_source/cover_error）= 38
+    assert len(CreativeAsset.__dataclass_fields__) == 38
 
 
 def test_persist_roundtrip_keeps_new_columns(catalog, draft):

@@ -261,14 +261,29 @@ export async function listAvailableProviderModels(accessToken: string, providerI
   return (await response.json() as { models: AvailableProviderModel[] }).models;
 }
 
-export interface CreativeWork { assetId: string; projectId: string; ownerUserId: string; kind: string; title: string; previewUrl: string; prompt: string; reviewState: string; workState: string; featured: boolean; coverUrl: string; processSteps: string[]; gradeMin: number; gradeMax: number; visibility: "organization" | "private"; isExample: boolean; lyrics?: string; durationSeconds?: number | null; content?: string; contentAvailable?: boolean; contentUrl?: string; versionId?: string; reviewedVersionId?: string; likeCount?: number; favoriteCount?: number; liked?: boolean; favorited?: boolean; deletedAt?: string; deletedBy?: string; deletedReason?: string; origin?: WorkOrigin; originRef?: string; }
+/**
+ * 封面的来源。前端只在管理端展示「这张封面是哪来的」，
+ * 渲染时并不依赖它：任何来源的封面都走同一套四级回退规则。
+ */
+export type WorkCoverSource = "none" | "manual" | "ai" | "origin" | "doc_embed" | "video_frame";
+
+export interface CreativeWork { assetId: string; projectId: string; ownerUserId: string; kind: string; title: string; previewUrl: string; prompt: string; reviewState: string; workState: string; featured: boolean; coverUrl: string; processSteps: string[]; gradeMin: number; gradeMax: number; visibility: "organization" | "private"; isExample: boolean; lyrics?: string; durationSeconds?: number | null; content?: string; contentAvailable?: boolean; contentUrl?: string; versionId?: string; reviewedVersionId?: string; likeCount?: number; favoriteCount?: number; liked?: boolean; favorited?: boolean; deletedAt?: string; deletedBy?: string; deletedReason?: string; origin?: WorkOrigin; originRef?: string; /** 老师/AI 写的一句话简介，展厅卡片与详情页的「作品简介」都用它。 */ summary?: string; /** 简介来源：manual 老师手写、ai 模型生成、template 本地模板兜底。 */ summarySource?: string; /** 封面来源，见 {@link WorkCoverSource}。 */ coverSource?: WorkCoverSource; /** 上一次生图用的提示词，便于老师复用与微调。 */ coverPrompt?: string; /** 老师锁定了封面，自动生成不会覆盖。 */ coverLocked?: boolean; /** 老师锁定了简介，自动生成不会覆盖。 */ summaryLocked?: boolean; /** 标题来源：legacy 历史存量、manual 人工、filename_clean / fallback 规范化结果。 */ titleSource?: string; /** 最近一次自动生成封面的失败原因；非空时管理端要显式提示。 */ coverError?: string; /** 需要登录鉴权的封面地址（`/works/{id}/media/cover`），优先级高于 coverUrl。 */ coverMediaUrl?: string; }
 /** 作品来源出处（与「是否作为示例展示」的 isExample 是两个不同维度）。 */
 export type WorkOrigin = "student" | "teacher_upload" | "platform";
 export interface WorkTrash { works: CreativeWork[]; retentionDays: number; }
 export interface WorkComment { commentId: string; authorUserId: string; authorRole: string; body: string; createdAt: string; }
 export interface WorkDeployment { deploymentId: string; assetId: string; projectType: string; state: string; manifest: { fileCount: number; projectType: string; entrypoints: string[]; dependencies: string[]; envTemplate: Record<string, string>; hasDatabaseHint: boolean; topLevelDirs: string[] }; envTemplate: Record<string, string>; createdAt: string; updatedAt: string; publishedUrl: string; }
 export async function createWork(accessToken: string, work: { projectId: string; kind: "text" | "image" | "music" | "video" | "webpage" | "lesson" | "report"; title: string; previewUrl?: string; prompt?: string; content?: string }): Promise<CreativeWork> { return await platformRequest<CreativeWork>("/works", accessToken, work); }
-export async function uploadExternalWork(accessToken: string, file: File, title = "", ownerUserId = "", publishAsExample = false): Promise<CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: "static_html" | "deployment_package"; deployment: WorkDeployment | null }> {
+/**
+ * 上传一件外部作品。
+ *
+ * 支持三类文件：`.html/.htm`（静态网页）、`.zip`（Web 工程包）、
+ * `.pdf/.docx/.pptx`（课件，后端识别为 `kind=document` 并自动排封面与简介）。
+ * 页面上的 `accept` 列表与此保持一致。
+ */
+export type ExternalWorkUploadMode = "static_html" | "deployment_package" | "document";
+
+export async function uploadExternalWork(accessToken: string, file: File, title = "", ownerUserId = "", publishAsExample = false): Promise<CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: ExternalWorkUploadMode; deployment: WorkDeployment | null }> {
   const body = new FormData();
   body.append("file", file);
   if (title.trim()) body.append("title", title.trim());
@@ -276,7 +291,7 @@ export async function uploadExternalWork(accessToken: string, file: File, title 
   if (publishAsExample) body.append("publishAsExample", "true");
   const response = await fetch(apiUrl("/works/upload"), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body });
   if (!response.ok) { const payload = await response.json().catch(() => null) as { detail?: string } | null; throw new Error(payload?.detail ?? "作品上传失败"); }
-  return await response.json() as CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: "static_html" | "deployment_package"; deployment: WorkDeployment | null };
+  return await response.json() as CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: ExternalWorkUploadMode; deployment: WorkDeployment | null };
 }
 export async function prepareWorkDeployment(accessToken: string, assetId: string): Promise<WorkDeployment> { return await platformRequest<WorkDeployment>(`/works/${encodeURIComponent(assetId)}/deployments/prepare`, accessToken, {}); }
 export async function listWorkDeployments(accessToken: string, assetId: string): Promise<WorkDeployment[]> { const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/deployments`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取部署记录"); return (await response.json() as { deployments: WorkDeployment[] }).deployments; }
@@ -284,9 +299,183 @@ export async function publishWorkDeployment(accessToken: string, assetId: string
 export async function listReviewWorks(accessToken: string, filters: { kind?: string; reviewState?: string; featured?: boolean; search?: string; origin?: WorkOrigin } = {}): Promise<CreativeWork[]> { const query = new URLSearchParams(); if (filters.kind) query.set("kind", filters.kind); if (filters.reviewState) query.set("reviewState", filters.reviewState); if (filters.featured !== undefined) query.set("featured", String(filters.featured)); if (filters.search) query.set("search", filters.search); if (filters.origin) query.set("origin", filters.origin); const response = await fetch(apiUrl(`/works/review?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取作品审核列表"); return (await response.json() as { works: CreativeWork[] }).works; }
 export async function listShowcaseWorks(accessToken: string, kind?: string, limit = 24, sort: "featured" | "newest" | "popular" = "featured", origin?: WorkOrigin): Promise<CreativeWork[]> { const query = new URLSearchParams({ limit: String(limit), sort, ...(kind && kind !== "all" ? { kind } : {}), ...(origin ? { origin } : {}) }); const response = await fetch(apiUrl(`/works/showcase?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" }); if (!response.ok) throw new Error("无法读取作品展示"); return (await response.json() as { works: CreativeWork[] }).works; }
 export async function reviewWork(accessToken: string, assetId: string, state: "approved" | "rejected", featured: boolean): Promise<CreativeWork> { return await platformRequest<CreativeWork>(`/works/${encodeURIComponent(assetId)}/review`, accessToken, { state, featured }); }
-export async function updateWorkMetadata(accessToken: string, assetId: string, metadata: { title?: string; previewUrl?: string; coverUrl?: string; processSteps?: string[]; gradeMin?: number; gradeMax?: number; visibility?: "organization" | "private"; isExample?: boolean }): Promise<CreativeWork> { return await platformRequest<CreativeWork>(`/works/${encodeURIComponent(assetId)}/metadata`, accessToken, metadata, "PUT"); }
+export async function updateWorkMetadata(accessToken: string, assetId: string, metadata: { title?: string; previewUrl?: string; coverUrl?: string; processSteps?: string[]; gradeMin?: number; gradeMax?: number; visibility?: "organization" | "private"; isExample?: boolean; summary?: string; coverLocked?: boolean; summaryLocked?: boolean }): Promise<CreativeWork> { return await platformRequest<CreativeWork>(`/works/${encodeURIComponent(assetId)}/metadata`, accessToken, metadata, "PUT"); }
 export async function uploadWorkMedia(accessToken: string, assetId: string, slot: "cover" | "preview", file: File): Promise<{ work: CreativeWork; media: { slot: string; filename: string; contentType: string; size: number; url: string } }> { const body = new FormData(); body.append("file", file); const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/media/${slot}`), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body }); if (!response.ok) { const payload = await response.json().catch(() => null) as { detail?: string } | null; throw new Error(payload?.detail ?? "作品媒体上传失败"); } return await response.json() as { work: CreativeWork; media: { slot: string; filename: string; contentType: string; size: number; url: string } }; }
+// ---------------------------------------------------------------------------
+// 封面 / 简介富化（Enrichment）
+//
+// 后端把这些动作放进作业队列由 enrichment worker 异步执行，所以「重生成」类
+// 接口统一返回 202 + 作业信息，页面只需要轮询 `/works/enrichment/jobs` 看进度。
+// ---------------------------------------------------------------------------
+
+/** `/works/{id}/enrichment/{cover,summary}` 的请求参数。 */
+export interface EnrichmentOptions {
+  /** true 时即使已有封面/简介也重新生成。 */
+  regenerate?: boolean;
+  /** 给生图用的补充提示词（≤800 字）。 */
+  prompt?: string;
+  /** 越过「已锁定」「单作品次数用满」两条业务规则；日上限与「没有模型」越不过去。 */
+  force?: boolean;
+}
+
+/** 入队成功后的回执。 */
+export interface EnrichmentAccepted {
+  jobId: string;
+  state: string;
+  /** true 表示队列里已有同作品同类型的作业，本次没有新建。 */
+  deduplicated: boolean;
+  coverState?: string;
+  summaryState?: string;
+}
+
+export type EnrichmentMode = "cover" | "summary" | "both" | "title";
+export type EnrichmentJobState = "queued" | "running" | "succeeded" | "failed";
+
+export interface EnrichmentScope {
+  kind?: string;
+  origin?: string;
+  workState?: string;
+  /** 只处理缺封面/缺简介的作品，默认 true。 */
+  missingOnly?: boolean;
+}
+
+export interface EnrichmentBatchRequest {
+  mode: EnrichmentMode;
+  assetIds?: string[];
+  scope?: EnrichmentScope;
+  /** 单次最多处理多少件，后端上限 100。 */
+  limit?: number;
+  /** 只统计不执行，用于「本次预计 N 张生图」的确认弹窗。 */
+  dryRun?: boolean;
+}
+
+export interface EnrichmentBatchItem {
+  assetId: string;
+  kind?: string;
+  jobId?: string;
+  before?: string;
+  after?: string;
+}
+
+export interface EnrichmentBatchResult {
+  queued: number;
+  skipped: number;
+  dryRun: boolean;
+  items: EnrichmentBatchItem[];
+}
+
+export interface EnrichmentStats {
+  total: number;
+  withCover: number;
+  missingCover: number;
+  coverBySource: Record<string, number>;
+  withSummary: number;
+  missingSummary: number;
+  todayCoverCalls: number;
+  dailyLimit: number;
+  pendingJobs: number;
+  failedJobs: number;
+  lastError: string;
+}
+
+export interface EnrichmentJob {
+  jobId: string;
+  assetId: string;
+  kind: string;
+  state: EnrichmentJobState | string;
+  attempts: number;
+  nextAttemptAt: string;
+  error: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EnrichmentJobList {
+  jobs: EnrichmentJob[];
+  states: string[];
+}
+
+export interface TitleNormalizeResult {
+  before: string;
+  after: string;
+  looksLikeFilename: boolean;
+  applied: boolean;
+}
+
+/** 课件大纲里的一页（pptx 按页、docx 合成一页、pdf 只返回 kind=pdf）。 */
+export interface DocumentSlide {
+  index: number;
+  title: string;
+  bullets: string[];
+}
+
+export interface DocumentOutline {
+  kind: string;
+  title: string;
+  slides: DocumentSlide[];
+  truncated: boolean;
+}
+
+/** 重新生成封面。作品已被锁定且未传 force 时后端返回 409。 */
+export async function regenerateWorkCover(accessToken: string, assetId: string, options: EnrichmentOptions = {}): Promise<EnrichmentAccepted> {
+  return await platformRequest<EnrichmentAccepted>(`/works/${encodeURIComponent(assetId)}/enrichment/cover`, accessToken, {
+    regenerate: options.regenerate ?? true,
+    prompt: options.prompt ?? "",
+    force: options.force ?? false,
+  });
+}
+
+/** 重新生成简介。 */
+export async function regenerateWorkSummary(accessToken: string, assetId: string, options: EnrichmentOptions = {}): Promise<EnrichmentAccepted> {
+  return await platformRequest<EnrichmentAccepted>(`/works/${encodeURIComponent(assetId)}/enrichment/summary`, accessToken, {
+    regenerate: options.regenerate ?? true,
+    prompt: "",
+    force: options.force ?? false,
+  });
+}
+
+/** 批量排封面 / 简介 / 标题；`dryRun: true` 只统计不排队。 */
+export async function batchEnrichment(accessToken: string, body: EnrichmentBatchRequest): Promise<EnrichmentBatchResult> {
+  return await platformRequest<EnrichmentBatchResult>("/works/enrichment/batch", accessToken, body);
+}
+
+/** 封面 / 简介的覆盖统计，管理端顶部数据条用它。 */
+export async function getEnrichmentStats(accessToken: string): Promise<EnrichmentStats> {
+  const response = await fetch(apiUrl("/works/enrichment/stats"), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!response.ok) throw new Error("无法读取封面与简介统计");
+  return await response.json() as EnrichmentStats;
+}
+
+/** 富化作业队列，用于展示「排队中 / 生成中 / 失败」进度。 */
+export async function listEnrichmentJobs(accessToken: string, params: { state?: string; kind?: string; limit?: number } = {}): Promise<EnrichmentJobList> {
+  const query = new URLSearchParams();
+  if (params.state) query.set("state", params.state);
+  if (params.kind) query.set("kind", params.kind);
+  query.set("limit", String(params.limit ?? 50));
+  const response = await fetch(apiUrl(`/works/enrichment/jobs?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!response.ok) throw new Error("无法读取生成进度");
+  return await response.json() as EnrichmentJobList;
+}
+
+/** 课件大纲：pptx 返回分页要点，docx 合成一页，pdf 只回 kind。 */
+export async function getWorkOutline(accessToken: string, assetId: string): Promise<DocumentOutline> {
+  const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/document/outline`), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!response.ok) throw new Error("无法读取课件目录");
+  return await response.json() as DocumentOutline;
+}
+
+/** 课件本体地址（需登录鉴权，取回 blob 后再预览或下载）。 */
+export function workDocumentUrl(assetId: string): string {
+  return apiUrl(`/works/${encodeURIComponent(assetId)}/document`);
+}
+
+/** 规范化标题；`apply=false` 只看会改成什么，不改库。 */
+export async function normalizeWorkTitle(accessToken: string, assetId: string, apply: boolean): Promise<TitleNormalizeResult> {
+  return await platformRequest<TitleNormalizeResult>(`/works/${encodeURIComponent(assetId)}/title/normalize`, accessToken, { apply });
+}
+
 export async function batchReviewWorks(accessToken: string, assetIds: string[], state: "approved" | "rejected", featured: boolean): Promise<{ reviewed: number; works: CreativeWork[] }> { return await platformRequest<{ reviewed: number; works: CreativeWork[] }>("/works/review/batch", accessToken, { assetIds, state, featured }); }
+
 /** 学生/教师提交作品进入审核队列（draft → submitted）。详见三态分离设计 R63。 */
 export async function submitWork(accessToken: string, assetId: string): Promise<CreativeWork> { return await platformRequest<CreativeWork>(`/works/${encodeURIComponent(assetId)}/submit`, accessToken, {}); }
 /** 撤回已提交作品（submitted/pending → draft），仅审核未出结果时可撤。详见三态分离设计 R63。 */

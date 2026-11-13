@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowLeft, BookOpen, Bot, Code2, Heart, Image as ImageIcon, Music2, Search, Sparkles, Star, Video } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, Code2, FileText, Heart, Image as ImageIcon, Music2, Search, Sparkles, Star, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { CreativeWork, currentSession, favoriteWork, likeWork, listShowcaseWorks } from "../../src/api-client";
+import { resolveWorkCover, videoFrameSrc } from "../../src/work-cover";
 import { useWorkMediaUrl } from "../components/use-work-media-url";
 import styles from "./showcase.module.css";
 
 type ShowcaseSort = "popular" | "newest" | "featured";
-type ShowcaseKind = "all" | "webpage" | "image" | "music" | "video" | "text";
+type ShowcaseKind = "all" | "webpage" | "image" | "music" | "video" | "document" | "text";
 type GradeFilter = "all" | "3-4" | "5-6";
 type LoadState = "loading" | "ready" | "unauthenticated" | "error";
 
@@ -25,6 +26,7 @@ const KIND_OPTIONS: { id: ShowcaseKind; label: string; icon: LucideIcon }[] = [
   { id: "image", label: "图片", icon: ImageIcon },
   { id: "music", label: "音乐", icon: Music2 },
   { id: "video", label: "视频", icon: Video },
+  { id: "document", label: "课件", icon: FileText },
   { id: "text", label: "文字", icon: BookOpen },
 ];
 
@@ -33,6 +35,8 @@ const KIND_META: Record<string, { label: string; icon: LucideIcon; tone: string 
   image: { label: "图片", icon: ImageIcon, tone: "mint" },
   music: { label: "音乐", icon: Music2, tone: "pink" },
   video: { label: "视频", icon: Video, tone: "amber" },
+  // showcase.module.css 只有五套色调，课件复用 text 的蓝色，靠图标与文字区分。
+  document: { label: "课件", icon: FileText, tone: "blue" },
   text: { label: "文字", icon: BookOpen, tone: "blue" },
 };
 
@@ -52,14 +56,27 @@ function workOriginLabel(work: CreativeWork): string {
   return "同学作品";
 }
 
+/**
+ * 卡片封面，四级回退统一走 `resolveWorkCover()`。
+ *
+ * 关键点：第一级 `coverMediaUrl || coverUrl` 对**任何** kind 都生效。
+ * 过去这里只在 `kind === "image"` 时取 `coverUrl`，导致自动生成的封面
+ * 对网页、视频、音乐、课件全部不可见。
+ */
 function WorkCover({ work, compact = false }: { work: CreativeWork; compact?: boolean }) {
   const meta = KIND_META[work.kind] ?? KIND_META.text;
   const Icon = meta.icon;
-  const imageUrl = work.coverUrl || (work.kind === "image" ? work.previewUrl : "");
-  const imageSource = useWorkMediaUrl(imageUrl);
+  const cover = resolveWorkCover(work);
+  const imageSource = useWorkMediaUrl(cover.source);
   return (
     <div className={`${styles.cover} ${styles[`cover_${meta.tone}`]} ${compact ? styles.coverCompact : ""}`}>
-      {work.kind === "webpage" && work.previewUrl ? <iframe className={styles.coverPreview} style={{ width: "100%", height: "100%", minHeight: 190, border: 0, pointerEvents: "none" }} title={`${work.title}自动封面`} src={work.previewUrl} sandbox="allow-scripts allow-same-origin" tabIndex={-1} /> : imageSource ? <img src={imageSource} alt={`${work.title}作品封面`} /> : (
+      {cover.layer === "video-frame" && imageSource ? (
+        <video src={videoFrameSrc(imageSource)} preload="metadata" muted playsInline style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
+      ) : cover.layer === "poster" && work.kind === "webpage" && work.previewUrl ? (
+        <iframe className={styles.coverPreview} style={{ width: "100%", height: "100%", minHeight: 190, border: 0, pointerEvents: "none" }} title={`${work.title}自动封面`} src={work.previewUrl} sandbox="allow-scripts allow-same-origin" tabIndex={-1} />
+      ) : imageSource ? (
+        <img src={imageSource} alt={`${work.title}作品封面`} />
+      ) : (
         <div className={styles.coverPlaceholder} aria-hidden="true"><Icon size={compact ? 30 : 40} strokeWidth={1.8} /><span>{meta.label}创作</span></div>
       )}
       {work.kind === "video" && <span className={styles.playBadge} aria-label="视频作品"><Video size={18} fill="currentColor" /></span>}
@@ -76,7 +93,7 @@ function WorkCard({ work, onLike, onFavorite }: { work: CreativeWork; onLike: (w
         <div className={styles.cardBody}>
           <div className={styles.cardMeta}><span>{workOriginLabel(work)}</span><span>{work.gradeMin}-{work.gradeMax} 年级</span></div>
           <h3>{work.title}</h3>
-          <p>{work.prompt || "一件经过老师审核的 AI 创作作品，点进去看看它的创作过程。"}</p>
+          <p>{work.summary || work.prompt || "一件经过老师审核的 AI 创作作品，点进去看看它的创作过程。"}</p>
         </div>
       </a>
       <div className={styles.cardActions}>
@@ -117,7 +134,7 @@ export default function ShowcasePage() {
     return works.filter((work) => {
       const matchesKind = kind === "all" || work.kind === kind;
       const matchesGrade = grade === "all" || (grade === "3-4" ? work.gradeMin <= 4 && work.gradeMax >= 3 : work.gradeMin <= 6 && work.gradeMax >= 5);
-      const matchesQuery = !normalizedQuery || `${work.title} ${work.prompt}`.toLocaleLowerCase("zh-CN").includes(normalizedQuery);
+      const matchesQuery = !normalizedQuery || `${work.title} ${work.summary ?? ""} ${work.prompt}`.toLocaleLowerCase("zh-CN").includes(normalizedQuery);
       return matchesKind && matchesGrade && matchesQuery;
     });
   }, [grade, kind, query, works]);
@@ -177,7 +194,7 @@ export default function ShowcasePage() {
           {loadState === "error" && <section className={styles.statePanel}><Bot size={48} aria-hidden="true" /><h2>作品墙暂时没有打开</h2><p>请检查网络连接，或者稍后重新进入作品墙。</p><button type="button" className={styles.primaryAction} onClick={() => setSort((value) => value === "popular" ? "featured" : "popular")}>重新加载</button></section>}
           {noResults && <section className={styles.statePanel}><Search size={48} aria-hidden="true" /><h2>{works.length ? "没有找到符合条件的作品" : "老师还没有发布展示作品"}</h2><p>{works.length ? "换一个类型、年级或搜索词再看看。" : "先去灵感库找一个喜欢的主题，创作你的第一件作品吧。"}</p><div>{works.length ? <button type="button" className={styles.primaryAction} onClick={() => { setKind("all"); setGrade("all"); setQuery(""); }}>清除筛选</button> : <a href="/workspace/html" className={styles.primaryAction}>开始创作</a>}<a href="/inspiration" className={styles.secondaryAction}>去灵感库</a></div></section>}
 
-          {loadState === "ready" && featuredWorks.length > 0 && <section className={styles.featuredSection} aria-labelledby="featured-heading"><div className={styles.sectionHeading}><div><span>TEACHER PICKS</span><h2 id="featured-heading">老师精选</h2></div><p>老师挑选的好点子，先从这里开始逛。</p></div><div className={styles.featuredGrid}>{featuredWorks.map((work) => <a href={`/works/${work.assetId}`} className={styles.featuredCard} key={work.assetId} aria-label={`老师精选：${work.title}`}><WorkCover work={work} compact /><div><span><Star size={14} fill="currentColor" />精选作品</span><h3>{work.title}</h3><p>{work.prompt || "看看这件作品是怎样完成的。"}</p></div></a>)}</div></section>}
+          {loadState === "ready" && featuredWorks.length > 0 && <section className={styles.featuredSection} aria-labelledby="featured-heading"><div className={styles.sectionHeading}><div><span>TEACHER PICKS</span><h2 id="featured-heading">老师精选</h2></div><p>老师挑选的好点子，先从这里开始逛。</p></div><div className={styles.featuredGrid}>{featuredWorks.map((work) => <a href={`/works/${work.assetId}`} className={styles.featuredCard} key={work.assetId} aria-label={`老师精选：${work.title}`}><WorkCover work={work} compact /><div><span><Star size={14} fill="currentColor" />精选作品</span><h3>{work.title}</h3><p>{work.summary || work.prompt || "看看这件作品是怎样完成的。"}</p></div></a>)}</div></section>}
           {loadState === "ready" && galleryWorks.length > 0 && <section className={styles.gallerySection} aria-labelledby="gallery-heading"><div className={styles.sectionHeading}><div><span>EXPLORE WORKS</span><h2 id="gallery-heading">发现更多作品</h2></div><p>找到喜欢的作品，可以收藏起来慢慢研究。</p></div><div className={styles.galleryGrid}>{galleryWorks.map((work) => <WorkCard key={work.assetId} work={work} onLike={toggleLike} onFavorite={toggleFavorite} />)}</div></section>}
         </>
       )}

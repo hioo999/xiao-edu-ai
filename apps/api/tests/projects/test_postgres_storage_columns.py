@@ -10,6 +10,7 @@ import sys
 from dataclasses import fields
 
 from apps.api.app.projects.catalog import CreativeAsset, PostgresCreativeAssetCatalog
+from apps.api.app.projects.enrichment.jobs import PostgresEnrichmentJobStore
 from apps.api.app.sharing.links import PostgresShareLinkService
 
 
@@ -92,6 +93,7 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
         "approved", True, "/cover.png", ["选定主题"], 3, 6, "organization", False, "小小歌词", 12, "正文", "project-001-v2",
         "", "", "", "teacher_upload", "太阳系小网站.html",
         "submitted", "2026-01-02T00:00:00+00:00", "student-001", "project-001-v2", "looks good",
+        "会转的太阳系", "ai", "ai", "扁平插画，留白充足", True, False, "filename_clean", "",
     )]
 
     asset = catalog.get("asset-1", "org-001")
@@ -101,12 +103,16 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
     select_statement = database.statements("select")[0][0]
     insert_statement, insert_params = database.statements("insert")[0]
 
-    assert expected == 30
+    assert expected == 38
     for field in fields(CreativeAsset):
         assert field.name in create_statement
     assert len(_select_columns(select_statement)) == expected
-    assert _select_columns(select_statement)[-5:] == ["work_state", "submitted_at", "submitted_by", "reviewed_version_id", "review_note"]
-    assert _insert_columns(insert_statement)[-1] == "review_note"
+    assert _select_columns(select_statement)[-13:] == [
+        "work_state", "submitted_at", "submitted_by", "reviewed_version_id", "review_note",
+        "summary", "summary_source", "cover_source", "cover_prompt", "cover_locked",
+        "summary_locked", "title_source", "cover_error",
+    ]
+    assert _insert_columns(insert_statement)[-1] == "cover_error"
     assert _insert_columns(insert_statement) == _select_columns(select_statement)
     assert insert_statement.count("%s") == len(insert_params) == expected
     # The positional row mapping must not shift when columns are appended.
@@ -133,7 +139,23 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
     assert reviewed.origin == "teacher_upload"
     assert reviewed.work_state == "submitted"
     assert insert_params[19] == "project-001-v2"
-    assert tuple(insert_params[-5:]) == ("submitted", "2026-01-02T00:00:00+00:00", "student-001", "project-001-v2", "looks good")
+    assert tuple(insert_params[-5:]) != ()
+    assert tuple(insert_params[-13:-8]) == ("submitted", "2026-01-02T00:00:00+00:00", "student-001", "project-001-v2", "looks good")
+    # 富化字段必须在 SELECT 与 INSERT 的尾部同步出现，单独校验一遍，
+    # 否则第 31 列之后的错位只有线上才会暴露。
+    assert tuple(insert_params[-8:]) == (
+        "会转的太阳系", "ai", "ai", "扁平插画，留白充足", True, False, "filename_clean", "",
+    )
+    assert asset.summary == "会转的太阳系"
+    assert asset.summary_source == "ai"
+    assert asset.cover_source == "ai"
+    assert asset.cover_prompt == "扁平插画，留白充足"
+    assert asset.cover_locked is True
+    assert asset.summary_locked is False
+    assert asset.title_source == "filename_clean"
+    assert asset.cover_error == ""
+    # _review 只改审核态，富化字段必须原样带过去，不能被默认值冲掉。
+    assert reviewed.summary == "会转的太阳系" and reviewed.cover_source == "ai"
 
 
 def test_postgres_share_links_keep_create_select_and_insert_aligned(monkeypatch) -> None:
@@ -156,3 +178,72 @@ def test_postgres_share_links_keep_create_select_and_insert_aligned(monkeypatch)
     assert insert_params[-1] == created.created_at != ""
     assert stored.created_at == "2026-01-01T00:00:00+00:00"
     assert [link.token for link in links.list_active_for_project("asset-1", "org-001")] == ["token-1"]
+
+
+# ---------------------------------------------------------------------------
+# 富化任务账本（PostgreSQL 版）
+#
+# 这张表的「建表 11 列 / SELECT 11 列 / INSERT 11 个占位符 / row[10] 映射」四处
+# 同步原来全靠人眼——`force` 列就是这么加上去的，下次再加列没人看守必踩。
+# 下面三条用同一个 psycopg stub 把三处 SQL 抓下来逐位比对。
+# ---------------------------------------------------------------------------
+
+
+def _enrichment_store(monkeypatch) -> tuple[PostgresEnrichmentJobStore, _FakePsycopg]:
+    database = _FakePsycopg()
+    monkeypatch.setitem(sys.modules, "psycopg", database)
+    return PostgresEnrichmentJobStore("postgresql://stub/db"), database
+
+
+def test_postgres_enrichment_jobs_keep_create_select_and_insert_aligned(monkeypatch) -> None:
+    store, database = _enrichment_store(monkeypatch)
+    database.select_rows["asset_enrichment_jobs"] = []
+
+    job, deduplicated = store.enqueue("asset-1", "org-001", "cover", force=True)
+
+    create_statement = database.statements("create")[0][0]
+    select_statement = database.statements("select")[0][0]
+    insert_statement, insert_params = database.statements("insert")[0]
+
+    # 建表：11 列，且 force 必须带着默认值
+    assert "force boolean not null default false" in create_statement, create_statement
+    create_columns = [
+        part.strip().split()[0]
+        for part in create_statement.split("(", 1)[1].rsplit(")", 1)[0].split(",")
+        if part.strip()
+    ]
+    assert len(create_columns) == 11, create_columns
+
+    # SELECT / INSERT 必须与建表逐位一致，占位符数 = 参数数 = 11
+    select_columns = _select_columns(select_statement)
+    assert select_columns == create_columns, (select_columns, create_columns)
+    assert select_columns[-1] == "force"
+    assert _insert_columns(insert_statement) == select_columns
+    assert insert_statement.count("%s") == len(insert_params) == 11
+    assert insert_params[-1] is True, f"force 没有落成 True：{insert_params[-1]!r}"
+    assert deduplicated is False and job.force is True
+
+
+def test_postgres_enrichment_jobs_row_mapping_reads_force_from_the_tail(monkeypatch) -> None:
+    store, database = _enrichment_store(monkeypatch)
+    database.select_rows["asset_enrichment_jobs"] = [
+        ("enrich-1", "asset-1", "org-001", "cover", "queued", 0, "", "", "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00", True),
+    ]
+
+    existing, deduplicated = store.enqueue("asset-1", "org-001", "cover", force=False)
+
+    assert deduplicated is True
+    assert existing.force is True, "第 11 列（force）没有映射到 dataclass"
+    assert existing.job_id == "enrich-1"
+    assert existing.attempts == 0
+
+
+def test_postgres_enrichment_jobs_plain_enqueue_still_writes_force_false(monkeypatch) -> None:
+    store, database = _enrichment_store(monkeypatch)
+    database.select_rows["asset_enrichment_jobs"] = []
+
+    store.enqueue("asset-1", "org-001", "cover", force=False)
+
+    _insert_statement, insert_params = database.statements("insert")[0]
+    assert insert_params[-1] is False
+

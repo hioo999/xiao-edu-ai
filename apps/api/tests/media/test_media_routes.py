@@ -100,6 +100,16 @@ def test_successful_media_worker_update_creates_a_pending_student_work() -> None
                 "deletedReason": "",
                 "origin": "student",
                 "originRef": "",
+                # 富化字段（封面 / 简介 / 标题来源）
+                "summary": "",
+                "summarySource": "",
+                "coverSource": "none",
+                "coverPrompt": "",
+                "coverLocked": False,
+                "summaryLocked": False,
+                "titleSource": "manual",
+                "coverError": "",
+                "coverMediaUrl": f"/works/{updated.json()['assetId']}/media/cover",
         }
     ]
 

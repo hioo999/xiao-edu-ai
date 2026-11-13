@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 
-AssetKind = Literal["text", "image", "music", "video", "webpage", "lesson", "report"]
+AssetKind = Literal["text", "image", "music", "video", "webpage", "lesson", "report", "document"]
 
 ALLOWED_TRANSITIONS: set[tuple[AssetKind, AssetKind]] = {
     ("text", "image"),

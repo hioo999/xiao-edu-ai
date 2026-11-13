@@ -46,6 +46,28 @@ services:
       - platform-data:/data
     restart: unless-stopped
 
+  enrichment:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    command: ["python", "-m", "apps.api.app.projects.enrichment.worker"]
+    env_file: ${ENV_FILE:-.env}
+    environment:
+      PLATFORM_DB_PATH: /data/platform.db
+      COURSE_STORAGE_PATH: /data/course-materials
+      GENERATED_ASSET_STORAGE_PATH: /data/generated-assets
+      LEARNING_STORAGE_PATH: /data/learning
+      WORK_ARTIFACT_STORAGE_PATH: /data/work-artifacts
+      WORK_INTERACTION_STORAGE_PATH: /data/work-interactions
+      DEPLOYMENT_STORAGE_PATH: /data/deployments
+      SHOWCASE_MEDIA_STORAGE_PATH: /data/showcase-media
+      PUBLIC_API_BASE_URL: ${PUBLIC_APP_BASE_URL:-http://localhost}
+      COVER_AI_DAILY_LIMIT: ${COVER_AI_DAILY_LIMIT:-100}
+      COVER_AI_ENABLED: ${COVER_AI_ENABLED:-true}
+    volumes:
+      - platform-data:/data
+    restart: unless-stopped
+
   backup:
     build:
       context: .

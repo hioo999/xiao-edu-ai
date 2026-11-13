@@ -6,6 +6,10 @@ export interface GalleryWork {
   kind: string;
   title: string;
   prompt: string;
+  /** 老师/AI 写的一句话简介；为空时卡片回退到 prompt。 */
+  summary: string;
+  /** 封面来源（none/manual/ai/origin/doc_embed/video_frame），只用于展示徽标。 */
+  coverSource: string;
   gradeMin: number;
   gradeMax: number;
   featured: boolean;
@@ -13,6 +17,10 @@ export interface GalleryWork {
   previewUrl: string;
   coverUrl: string;
   playUrl: string;
+  /** 课件本体地址（仅 kind=document 有值）。 */
+  documentUrl?: string;
+  /** 课件大纲地址（仅 kind=document 有值）。 */
+  outlineUrl?: string;
   lyrics: string;
   durationSeconds: number | null;
 }

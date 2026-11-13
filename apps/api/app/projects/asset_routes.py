@@ -14,6 +14,10 @@ from apps.api.app.settings.dependencies import require_student_creative_access
 from apps.api.app.settings.service import SettingsStore
 from apps.api.app.classrooms.assistance import AssistanceManager
 from apps.api.app.core.scanning import UnsafeUploadError, build_upload_scanner, scan_upload
+from apps.api.app.media.gateway import MediaProviderGateway
+from apps.api.app.models.calls import ModelCallLog
+from apps.api.app.models.gateway import ModelGateway
+from apps.api.app.models.registry import ProviderRegistry
 from .catalog import CreativeAsset, CreativeAssetCatalog, is_published
 from .state_machine import AssetStateMachine, IllegalTransition
 from .artifact_storage import WorkArtifactStore
@@ -21,12 +25,34 @@ from .interactions import WorkInteractionStore
 from .deployments import DeploymentService, ZipProjectAnalyzer, deployment_payload
 from .showcase_media import ShowcaseMediaStore
 from .html_service import HtmlWorkspaceService
+from .documents import extract_outline, validate_document_upload
+from .enrichment.jobs import JOB_STATES, EnrichmentJobStore
+from .enrichment.service import (
+    DailyLimitError,
+    EnrichmentRejected,
+    EnrichmentService,
+    NoModelError,
+)
+from .title_normalizer import looks_like_filename, normalize_title
 from apps.api.app.sharing.links import ShareLinkService, share_url_for
 
 
 # 单件详情里允许内联返回的 content 上限。真实库有 58 MB 的单文件 HTML 案例，
 # 整包塞进 JSON 会让展示墙/详情页直接卡死；超过上限改走 /works/{id}/content 按需取。
 CONTENT_INLINE_LIMIT = 512 * 1024
+
+#: 允许 ``POST /works/upload`` 上传的扩展名。``doc`` / ``ppt``（97-2003 老格式）
+#: 无法安全解析，明确 422 并提示另存为新格式。
+UPLOAD_EXTENSIONS = frozenset({"html", "htm", "zip", "pdf", "docx", "pptx"})
+DOCUMENT_EXTENSIONS = frozenset({"pdf", "docx", "pptx"})
+LEGACY_DOCUMENT_EXTENSIONS = frozenset({"doc", "ppt"})
+
+#: 文档作品的下载 / 内联预览 media type。
+DOCUMENT_MEDIA_TYPES = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
 
 
 class CreateAssetRequest(BaseModel):
@@ -57,6 +83,38 @@ class UpdateAssetMetadataRequest(BaseModel):
     gradeMax: int | None = Field(default=None, ge=3, le=6)
     visibility: str | None = Field(default=None, pattern="^(organization|private)$")
     isExample: bool | None = None
+    # 简介：老师手改后自动置 summary_source='manual' + summary_locked=true，
+    # 否则下一次自动生成会把老师刚写的字覆盖掉。
+    summary: str | None = Field(default=None, max_length=600)
+    coverLocked: bool | None = None
+    summaryLocked: bool | None = None
+
+
+class EnrichmentRequest(BaseModel):
+    """``POST /works/{asset_id}/enrichment/{cover,summary}`` 的 body。"""
+
+    regenerate: bool = False
+    prompt: str = Field(default="", max_length=800)
+    force: bool = False
+
+
+class EnrichmentBatchScope(BaseModel):
+    kind: str | None = None
+    origin: str | None = None
+    workState: str | None = None
+    missingOnly: bool = True
+
+
+class EnrichmentBatchRequest(BaseModel):
+    mode: str = Field(pattern="^(cover|summary|both|title)$")
+    assetIds: list[str] | None = Field(default=None, max_length=100)
+    scope: EnrichmentBatchScope | None = None
+    limit: int = Field(default=50, ge=1, le=100)
+    dryRun: bool = False
+
+
+class TitleNormalizeRequest(BaseModel):
+    apply: bool = False
 
 
 class PublishDeploymentRequest(BaseModel):
@@ -100,7 +158,7 @@ def attachment_disposition(filename: str, disposition: str = "attachment") -> st
     return f"{disposition}; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
 
 
-def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog, settings_store: SettingsStore | None = None, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, artifact_store: WorkArtifactStore | None = None, interactions: WorkInteractionStore | None = None, deployments: DeploymentService | None = None, showcase_media: ShowcaseMediaStore | None = None, html_service: HtmlWorkspaceService | None = None, shares: ShareLinkService | None = None) -> APIRouter:
+def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog, settings_store: SettingsStore | None = None, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, artifact_store: WorkArtifactStore | None = None, interactions: WorkInteractionStore | None = None, deployments: DeploymentService | None = None, showcase_media: ShowcaseMediaStore | None = None, html_service: HtmlWorkspaceService | None = None, shares: ShareLinkService | None = None, providers: ProviderRegistry | None = None, model_gateway: ModelGateway | None = None, media_gateway: MediaProviderGateway | None = None, model_call_log: ModelCallLog | None = None, enrichment_jobs: EnrichmentJobStore | None = None) -> APIRouter:
     router = APIRouter(prefix="/works", tags=["works"])
     session_dependency = require_session(auth_service)
     student_dependency = require_role(session_dependency, "student")
@@ -113,6 +171,18 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
     upload_scanner = build_upload_scanner()
     access = TeachingAccess(auth_service, classrooms)
     machine = AssetStateMachine(catalog)
+    enrichment_job_store = enrichment_jobs or EnrichmentJobStore(os.getenv("PLATFORM_DB_PATH", "var/platform.db"))
+    enrichment = EnrichmentService(
+        catalog,
+        enrichment_job_store,
+        providers=providers,
+        model_gateway=model_gateway,
+        media_gateway=media_gateway,
+        call_log=model_call_log,
+        audit_log=audit_log,
+        uploads=uploads,
+        showcase_media=showcase_media_store,
+    )
 
     def can_manage_work(asset: CreativeAsset, session: SessionContext) -> bool:
         return session.role in {"organization_admin", "platform_admin"} or asset.owner_user_id == session.user_id or access.can_manage_student(session, asset.owner_user_id)
@@ -126,6 +196,25 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         if not manage and is_published(asset):
             return asset
         raise HTTPException(status_code=403, detail="work access denied")
+
+    def _document_payload(asset_id: str, session: SessionContext) -> tuple[CreativeAsset, object, bytes]:
+        """取课件本体：只允许 document 类型，且沿用与下载一致的可见性判定。"""
+        try:
+            asset = checked_work(asset_id, session)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        if session.role == "student" and asset.owner_user_id != session.user_id and not is_published(asset):
+            raise HTTPException(status_code=403, detail="work access denied")
+        if asset.kind != "document":
+            raise HTTPException(status_code=404, detail="work document not found")
+        try:
+            artifact = uploads.get(asset_id, session.organization_id)
+            content = uploads.read(artifact)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work document not found") from exc
+        except FileNotFoundError as missing:
+            raise HTTPException(status_code=404, detail="作品文件缺失，无法打开") from missing
+        return asset, artifact, content
 
     @router.post("")
     def create_asset(request: CreateAssetRequest, session: SessionContext = Depends(session_dependency)) -> dict[str, object]:
@@ -143,17 +232,28 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
     ) -> dict[str, object]:
         filename = file.filename or "uploaded-work"
         extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-        if extension not in {"html", "htm", "zip"}:
-            raise HTTPException(status_code=422, detail="only .html and .zip project packages are supported")
+        if extension in LEGACY_DOCUMENT_EXTENSIONS:
+            # 97-2003 老格式无法安全解析，别让老师传上来再在展厅里炸掉。
+            raise HTTPException(status_code=422, detail="请另存为 .docx / .pptx 后再上传")
+        if extension not in UPLOAD_EXTENSIONS:
+            raise HTTPException(status_code=422, detail="only .html, .zip, .pdf, .docx and .pptx files are supported")
         content = await file.read()
         limit = int(os.getenv("WORK_ARTIFACT_MAX_BYTES", str(50 * 1024 * 1024)))
         if not content or len(content) > limit:
             raise HTTPException(status_code=422, detail="uploaded project is empty or exceeds the size limit")
+        is_document = extension in DOCUMENT_EXTENSIONS
+        if is_document:
+            try:
+                validate_document_upload(filename, content)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
         try:
             scan_upload(upload_scanner, content)
         except UnsafeUploadError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         is_static_html = extension in {"html", "htm"}
+        # kind 按扩展名推断：课件是 document，网页与工程包仍是 webpage。
+        work_kind = "document" if is_document else "webpage"
         owner_user_id = session.user_id
         if ownerUserId.strip():
             owner = auth_service.user_for_id(ownerUserId.strip())
@@ -161,12 +261,20 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
                 raise HTTPException(status_code=422, detail="target student must be an active student in the current organization")
             access.require_student(session, owner.user_id)
             owner_user_id = owner.user_id
+        # 老师没填标题时从文件名提纯，避免展厅里出现 ``03_水的循环-最终版.pptx``。
+        manual_title = title.strip()
+        cleaned_title, cleaned_source = normalize_title(filename)
+        resolved_title = (manual_title or cleaned_title)[:120]
+        title_source = "manual" if manual_title else cleaned_source
         work = catalog.create(
             # 每批上传单独一个 project_id：原先共用 f"upload-{owner_user_id}"，
             # 同一个老师的所有上传会挤在同一个 project 里，无法按批次追溯。
             # 保留 ``upload-`` 前缀，让既有的前缀判断与回填启发式仍然有效。
             project_id=f"upload-{uuid.uuid4().hex[:12]}", organization_id=session.organization_id, owner_user_id=owner_user_id,
-            kind="webpage", title=(title.strip() or filename)[:120], preview_url="", prompt="教师上传作品" if is_static_html else "教师上传网站工程包（含数据库项目需部署后配置预览地址）",
+            # ``prompt`` 不再硬编码「教师上传作品」：这句话会直接印在详情页上，
+            # 被家长当成孩子自己的创作原话。教师上传的真实说明由老师自己填。
+            kind=work_kind, title=resolved_title, preview_url="", prompt="",
+            title_source=title_source,
             # origin 明确写成 teacher_upload：这不是学生自己创作的，展示墙不能标成「同学作品」。
             origin="teacher_upload", origin_ref=filename,
         )
@@ -176,11 +284,12 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         if publishAsExample and not ownerUserId.strip():
             submitted = machine.submit(work, actor_id=session.user_id)
             work = machine.approve(submitted, reviewed_version_id=work.version_id, featured=True, actor_id=session.user_id)
-        artifact = uploads.save(work.asset_id, session.organization_id, filename, file.content_type or ("text/html" if is_static_html else "application/zip"), content)
+        default_type = DOCUMENT_MEDIA_TYPES.get(extension, "text/html" if is_static_html else "application/zip")
+        artifact = uploads.save(work.asset_id, session.organization_id, filename, file.content_type or default_type, content)
         if audit_log:
-            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.uploaded", target_type="creative_asset", target_id=work.asset_id)
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.document_uploaded" if is_document else "work.uploaded", target_type="creative_asset", target_id=work.asset_id)
         deployment_record = None
-        if not is_static_html:
+        if extension == "zip":
             try:
                 manifest = analyzer.analyze(content)
                 env_template = {key: "" for key in (manifest.get("envTemplate") or {})}
@@ -189,7 +298,16 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
                     audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.deployment_prepared", target_type="deployment", target_id=deployment_record.deployment_id)
             except (zipfile.BadZipFile, OSError, ValueError):
                 deployment_record = None
-        response = {**asset_payload(work), "artifact": artifact_payload(artifact), "uploadMode": "static_html" if is_static_html else "deployment_package"}
+        # 上传成功后自动排封面 + 简介；任何失败都不影响上传响应。
+        enrichment.enqueue_quietly(work, "cover")
+        enrichment.enqueue_quietly(work, "summary")
+        # 入队会回写资产（无模型时写 cover_error），``work`` 是入队前的快照，
+        # 直接用它会返回过期的 coverError。重新取一次再拼响应。
+        try:
+            work = catalog.get(work.asset_id, session.organization_id, include_deleted=True)
+        except KeyError:  # pragma: no cover - 刚创建的作品不可能不存在
+            pass
+        response = {**asset_payload(work), "artifact": artifact_payload(artifact), "uploadMode": "static_html" if is_static_html else ("document" if is_document else "deployment_package")}
         if deployment_record:
             response["deployment"] = deployment_payload(deployment_record)
         else:
@@ -233,6 +351,119 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             "works": [trash_payload(asset) for asset in catalog.list_deleted(session.organization_id, limit=200)],
             "retentionDays": TRASH_RETENTION_DAYS,
         }
+
+    # NOTE: ``/works/enrichment/*`` 必须注册在 ``/works/{asset_id}`` 之前，
+    # 否则 "enrichment" 会被当成 asset id 吞掉（``/works/trash`` 已有同样提醒）。
+    @router.post("/enrichment/batch")
+    def batch_enrichment(request: EnrichmentBatchRequest, session: SessionContext = Depends(require_role(session_dependency, "organization_admin", "platform_admin"))) -> dict[str, object]:
+        """批量排封面 / 简介 / 标题。``dryRun`` 只算不改。"""
+        candidates = _batch_candidates(catalog, session.organization_id, request, can_manage=lambda asset: can_manage_work(asset, session))
+        queued = 0
+        skipped = 0
+        items: list[dict[str, object]] = []
+        for asset in candidates:
+            if request.mode == "title":
+                after, source = _normalized_title(asset)
+                if after == asset.title:
+                    skipped += 1
+                    continue
+                if not request.dryRun:
+                    try:
+                        catalog.update_metadata(asset.asset_id, session.organization_id, title=after[:120], title_source=source)
+                    except KeyError:
+                        skipped += 1
+                        continue
+                    if audit_log:
+                        audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.title_normalized", target_type="creative_asset", target_id=asset.asset_id)
+                items.append({"assetId": asset.asset_id, "before": asset.title, "after": after})
+                queued += 1
+                continue
+            kinds = ["cover", "summary"] if request.mode == "both" else [request.mode]
+            did_enqueue = False
+            for kind in kinds:
+                try:
+                    outcome = enrichment.enqueue(asset, kind)
+                except EnrichmentRejected:
+                    continue
+                did_enqueue = True
+                items.append({"assetId": asset.asset_id, "kind": kind, "jobId": outcome.job_id})
+                queued += 1
+            if not did_enqueue:
+                skipped += 1
+        if not request.dryRun and queued:
+            if audit_log:
+                audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.enrichment_batch_queued", target_type="creative_asset", target_id=f"batch-{len(items)}")
+        return {"queued": queued, "skipped": skipped, "dryRun": request.dryRun, "items": items}
+
+    @router.get("/enrichment/stats")
+    def enrichment_stats(session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
+        return enrichment.stats(session.organization_id)
+
+    @router.get("/enrichment/jobs")
+    def list_enrichment_jobs(
+        state: str | None = Query(default=None, pattern="^(queued|running|succeeded|failed)$"),
+        kind: str | None = Query(default=None, pattern="^(cover|summary)$"),
+        limit: int = Query(default=100, ge=1, le=500),
+        session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin")),
+    ) -> dict[str, object]:
+        jobs = enrichment_job_store.list_jobs(state=state, kind=kind, limit=limit)
+        return {
+            "jobs": [
+                {
+                    "jobId": job.job_id, "assetId": job.asset_id, "kind": job.kind, "state": job.state,
+                    "attempts": job.attempts, "nextAttemptAt": job.next_attempt_at, "error": job.error,
+                    "createdAt": job.created_at, "updatedAt": job.updated_at,
+                }
+                for job in jobs
+            ],
+            "states": list(JOB_STATES),
+        }
+
+    @router.post("/{asset_id}/enrichment/cover", status_code=202)
+    def request_cover_enrichment(asset_id: str, request: EnrichmentRequest, session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
+        try:
+            asset = checked_work(asset_id, session, manage=True)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        try:
+            outcome = enrichment.enqueue(asset, "cover", force=request.force, prompt_override=request.prompt.strip())
+        except NoModelError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except DailyLimitError as exc:
+            raise HTTPException(status_code=429, detail=str(exc)) from exc
+        except EnrichmentRejected as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {**outcome.payload(), "coverState": enrichment.cover_state(asset)}
+
+    @router.post("/{asset_id}/enrichment/summary", status_code=202)
+    def request_summary_enrichment(asset_id: str, request: EnrichmentRequest, session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
+        try:
+            asset = checked_work(asset_id, session, manage=True)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        try:
+            outcome = enrichment.enqueue(asset, "summary", force=request.force)
+        except NoModelError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except EnrichmentRejected as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {**outcome.payload(), "summaryState": enrichment.summary_state(asset)}
+
+    @router.post("/{asset_id}/title/normalize")
+    def normalize_asset_title(asset_id: str, request: TitleNormalizeRequest, session: SessionContext = Depends(session_dependency)) -> dict[str, object]:
+        try:
+            asset = checked_work(asset_id, session, manage=True)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        after, source = _normalized_title(asset)
+        looks = looks_like_filename(asset.title)
+        applied = False
+        if request.apply and after and after != asset.title:
+            asset = catalog.update_metadata(asset_id, session.organization_id, title=after[:120], title_source=source)
+            applied = True
+            if audit_log:
+                audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.title_normalized", target_type="creative_asset", target_id=asset_id)
+        return {"before": asset.title, "after": after, "looksLikeFilename": looks, "applied": applied}
 
     @router.post("/{asset_id}/review")
     def review_asset(asset_id: str, request: ReviewAssetRequest, session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
@@ -292,16 +523,21 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             steps = tuple(step.strip() for step in request.processSteps if step.strip())
             if len(steps) != len(request.processSteps):
                 raise HTTPException(status_code=422, detail="process steps cannot be blank")
+        summary_text = request.summary.strip() if request.summary is not None else None
+        if summary_text is not None and not summary_text:
+            raise HTTPException(status_code=422, detail="summary cannot be blank")
         try:
             current = checked_work(asset_id, session, manage=True)
             grade_min = request.gradeMin if request.gradeMin is not None else current.grade_min
             grade_max = request.gradeMax if request.gradeMax is not None else current.grade_max
             if grade_min > grade_max:
                 raise HTTPException(status_code=422, detail="minimum grade cannot exceed maximum grade")
+            # 手改标题 → title_source='manual'，这样批量提纯不会再把老师的标题改回去。
+            manual_title = request.title.strip() if request.title is not None else None
             asset = catalog.update_metadata(
                 asset_id,
                 session.organization_id,
-                title=request.title.strip() if request.title is not None else None,
+                title=manual_title,
                 preview_url=request.previewUrl.strip() if request.previewUrl is not None else None,
                 cover_url=request.coverUrl.strip() if request.coverUrl is not None else None,
                 process_steps=steps,
@@ -309,11 +545,17 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
                 grade_max=grade_max,
                 visibility=request.visibility,
                 is_example=request.isExample,
+                # 手改简介 → 自动锁定，否则下一次自动生成会把老师刚写的字盖掉。
+                summary=summary_text,
+                summary_source="manual" if summary_text is not None else None,
+                summary_locked=True if summary_text is not None else request.summaryLocked,
+                cover_locked=request.coverLocked,
+                title_source="manual" if manual_title is not None else None,
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="work not found") from exc
         if audit_log:
-            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.metadata_updated", target_type="creative_asset", target_id=asset_id)
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.summary_edited" if summary_text is not None else "work.metadata_updated", target_type="creative_asset", target_id=asset_id)
         return asset_payload(asset)
 
     @router.post("/{asset_id}/media/{slot}")
@@ -363,7 +605,14 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
                 raise HTTPException(status_code=403, detail="work access denied")
             media = showcase_media_store.get(asset_id, session.organization_id, slot)
         except KeyError as exc:
-            raise HTTPException(status_code=404, detail="showcase media not found") from exc
+            # 自动生成的封面存的是 ``/generated-assets/cover-xxx.webp``，不在
+            # ShowcaseMediaStore 里。这里回退到 generated 文件，否则 AI 封面在
+            # 登录态详情页里 404，只有匿名展厅能看——两边不一致最难排查。
+            generated = _generated_cover_fallback(asset, slot) if slot == "cover" else None
+            if generated is None:
+                raise HTTPException(status_code=404, detail="showcase media not found") from exc
+            content, content_type = generated
+            return Response(content, media_type=content_type, headers={"Cache-Control": "no-store"})
         try:
             content = showcase_media_store.read(media)
         except FileNotFoundError as missing:
@@ -371,6 +620,23 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             # not a server bug, so it must not surface as a 500.
             raise HTTPException(status_code=404, detail="展示媒体文件缺失") from missing
         return Response(content, media_type=media.content_type, headers={"Content-Disposition": attachment_disposition(media.filename, "inline")})
+
+    @router.get("/{asset_id}/document")
+    def read_document(asset_id: str, session: SessionContext = Depends(session_dependency)) -> Response:
+        """课件内联读取（``Content-Disposition: inline`` 供 iframe 直接预览）。"""
+        asset, artifact, content = _document_payload(asset_id, session)
+        extension = _extension_of(artifact.filename)
+        return Response(
+            content,
+            media_type=DOCUMENT_MEDIA_TYPES.get(extension, "application/octet-stream"),
+            headers={"Content-Disposition": attachment_disposition(artifact.filename, "inline")},
+        )
+
+    @router.get("/{asset_id}/document/outline")
+    def read_document_outline(asset_id: str, session: SessionContext = Depends(session_dependency)) -> dict[str, object]:
+        """课件大纲：pptx 按页、docx 当单页、pdf 空大纲。"""
+        asset, artifact, content = _document_payload(asset_id, session)
+        return extract_outline(content, _extension_of(artifact.filename))
 
     @router.delete("/{asset_id}")
     def delete_asset(asset_id: str, payload: DeleteWorkRequest | None = None, session: SessionContext = Depends(require_role(session_dependency, "organization_admin", "platform_admin"))) -> dict[str, object]:
@@ -642,6 +908,97 @@ def reviewed_version(asset: CreativeAsset, project):
     return fallback
 
 
+def _extension_of(filename: str) -> str:
+    return filename.rsplit(".", 1)[-1].lower() if "." in (filename or "") else ""
+
+
+def _generated_cover_fallback(asset: CreativeAsset, slot: str) -> tuple[bytes, str] | None:
+    """``/works/{id}/media/cover`` 在 ShowcaseMediaStore 未命中时的回退。
+
+    自动生成的封面落在 ``/generated-assets/cover-<hex>.webp``，不属于展示媒体库。
+    回退只认 ``/generated-assets/`` 白名单后缀，且文件名不允许带路径分隔符，
+    防止用 ``../`` 读到生成目录以外的东西。
+    """
+    if slot != "cover":
+        return None
+    url = (asset.cover_url or "").strip()
+    if "/generated-assets/" not in url:
+        return None
+    filename = url.rsplit("/", 1)[-1].split("?", 1)[0].split("#", 1)[0]
+    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+        return None
+    extension = _extension_of(filename)
+    media_type = {
+        "webp": "image/webp", "png": "image/png", "jpg": "image/jpeg",
+        "jpeg": "image/jpeg", "gif": "image/gif",
+    }.get(extension)
+    if media_type is None:
+        return None
+    from pathlib import Path
+
+    path = Path(os.getenv("GENERATED_ASSET_STORAGE_PATH", "var/generated-assets")) / filename
+    try:
+        if not path.is_file():
+            return None
+        return path.read_bytes(), media_type
+    except OSError:
+        return None
+
+
+def _normalized_title(asset: CreativeAsset) -> tuple[str, str]:
+    """给一件作品算「提纯后的标题」。
+
+    优先用上传时的原始文件名（``origin_ref``）——那才是机器名的真正来源；
+    标题本身已经像人写的时候直接用标题。
+    """
+    origin_ref = (asset.origin_ref or "").strip()
+    if origin_ref and looks_like_filename(asset.title or ""):
+        title, source = normalize_title(origin_ref)
+        if title:
+            return title, source
+    title, source = normalize_title(asset.title or "")
+    return (title or asset.title), source
+
+
+def _batch_candidates(catalog: CreativeAssetCatalog, organization_id: str, request: "EnrichmentBatchRequest", *, can_manage) -> list[CreativeAsset]:
+    """按显式 id 列表或 scope 挑出批量操作的对象。"""
+    if request.assetIds:
+        picked: list[CreativeAsset] = []
+        for asset_id in dict.fromkeys(request.assetIds):
+            try:
+                asset = catalog.get(asset_id, organization_id)
+            except KeyError:
+                continue
+            if can_manage(asset):
+                picked.append(asset)
+        return picked[: request.limit]
+    scope = request.scope or EnrichmentBatchScope()
+    selected: list[CreativeAsset] = []
+    for asset in catalog.list_organization(organization_id):
+        if not can_manage(asset):
+            continue
+        if scope.kind and asset.kind != scope.kind:
+            continue
+        if scope.origin and asset.origin != scope.origin:
+            continue
+        if scope.workState and asset.work_state != scope.workState:
+            continue
+        if scope.missingOnly:
+            has_cover = bool(asset.cover_url) or (asset.cover_source or "none") != "none"
+            if request.mode == "cover" and has_cover:
+                continue
+            if request.mode == "summary" and asset.summary:
+                continue
+            if request.mode == "both" and has_cover and asset.summary:
+                continue
+            if request.mode == "title" and _normalized_title(asset)[0] == asset.title:
+                continue
+        selected.append(asset)
+        if len(selected) >= request.limit:
+            break
+    return selected
+
+
 def asset_payload(asset: CreativeAsset, *, include_content: bool = True) -> dict[str, object]:
     """单件作品载荷。
 
@@ -666,6 +1023,17 @@ def asset_payload(asset: CreativeAsset, *, include_content: bool = True) -> dict
         "deletedAt": asset.deleted_at, "deletedBy": asset.deleted_by, "deletedReason": asset.deleted_reason,
         # 来源出处，与「是否作为示例展示」的 isExample 是两个独立维度。
         "origin": asset.origin, "originRef": asset.origin_ref,
+        # 富化字段。``coverUrl`` 保持原始存储值不变（后台编辑表单要回写），
+        # 另外给一个稳定的 ``coverMediaUrl`` 供前端 <img> 直接取用。
+        "summary": asset.summary,
+        "summarySource": asset.summary_source,
+        "coverSource": asset.cover_source,
+        "coverPrompt": asset.cover_prompt,
+        "coverLocked": asset.cover_locked,
+        "summaryLocked": asset.summary_locked,
+        "titleSource": asset.title_source,
+        "coverError": asset.cover_error,
+        "coverMediaUrl": f"/works/{asset.asset_id}/media/cover",
     }
 
 

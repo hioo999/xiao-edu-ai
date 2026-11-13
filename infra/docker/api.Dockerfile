@@ -6,6 +6,7 @@ RUN pip install --no-cache-dir \
     "cryptography>=43,<46" \
     "fastapi>=0.115,<1" \
     "httpx>=0.27,<1" \
+    "pillow>=11,<12" \
     "python-dotenv>=1,<2" \
     "python-multipart>=0.0.9,<1" \
     "uvicorn[standard]>=0.34,<1"

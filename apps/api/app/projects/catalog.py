@@ -95,6 +95,25 @@ class CreativeAsset:
     reviewed_version_id: str = ""
     # 审核意见（教师驳回/通过时可选填写）。
     review_note: str = ""
+    # ---- 富化（enrichment）子系统字段，全部带默认值，追加在尾部，不破坏既有
+    # 按位置构造的调用点。这 8 个字段都参与跨进程指纹，否则 worker 写完后
+    # API 进程不会重载，展厅就永远看不到自动生成的封面与简介。
+    # 作品简介（家长/访客看到的介绍语）。
+    summary: str = ""
+    # 简介来源：'' | ai | manual | template。
+    summary_source: str = ""
+    # 封面来源：none | ai | origin | doc_embed | video_frame | manual。
+    cover_source: str = "none"
+    # 生成封面时实际使用的提示词，便于复现与排查。
+    cover_prompt: str = ""
+    # 手工锁定：自动流程不得覆盖老师已经认可的结果。
+    cover_locked: bool = False
+    summary_locked: bool = False
+    # 标题来源：manual | filename_clean | fallback | legacy。
+    # 列默认 'legacy'（给 ALTER 后的存量行），``create()`` 形参默认 'manual'。
+    title_source: str = "legacy"
+    # 最近一次封面生成失败的原因（≤200 字），成功时清空。
+    cover_error: str = ""
 
     @property
     def is_deleted(self) -> bool:
@@ -168,7 +187,11 @@ class CreativeAssetCatalog:
                 origin text not null default 'student', origin_ref text not null default '',
                 work_state text not null default 'draft', submitted_at text not null default '',
                 submitted_by text not null default '', reviewed_version_id text not null default '',
-                review_note text not null default ''
+                review_note text not null default '',
+                summary text not null default '', summary_source text not null default '',
+                cover_source text not null default 'none', cover_prompt text not null default '',
+                cover_locked integer not null default 0, summary_locked integer not null default 0,
+                title_source text not null default 'legacy', cover_error text not null default ''
             )""")
             columns = {row[1] for row in connection.execute("pragma table_info(creative_assets)")}
             migrations = {
@@ -192,6 +215,14 @@ class CreativeAssetCatalog:
                 "submitted_by": "alter table creative_assets add column submitted_by text not null default ''",
                 "reviewed_version_id": "alter table creative_assets add column reviewed_version_id text not null default ''",
                 "review_note": "alter table creative_assets add column review_note text not null default ''",
+                "summary": "alter table creative_assets add column summary text not null default ''",
+                "summary_source": "alter table creative_assets add column summary_source text not null default ''",
+                "cover_source": "alter table creative_assets add column cover_source text not null default 'none'",
+                "cover_prompt": "alter table creative_assets add column cover_prompt text not null default ''",
+                "cover_locked": "alter table creative_assets add column cover_locked integer not null default 0",
+                "summary_locked": "alter table creative_assets add column summary_locked integer not null default 0",
+                "title_source": "alter table creative_assets add column title_source text not null default 'legacy'",
+                "cover_error": "alter table creative_assets add column cover_error text not null default ''",
             }
             for column, statement in migrations.items():
                 if column not in columns:
@@ -241,6 +272,14 @@ class CreativeAssetCatalog:
                 row["submitted_by"] if "submitted_by" in row.keys() else "",
                 row["reviewed_version_id"] if "reviewed_version_id" in row.keys() else "",
                 row["review_note"] if "review_note" in row.keys() else "",
+                row["summary"] if "summary" in row.keys() else "",
+                row["summary_source"] if "summary_source" in row.keys() else "",
+                row["cover_source"] if "cover_source" in row.keys() else "none",
+                row["cover_prompt"] if "cover_prompt" in row.keys() else "",
+                bool(row["cover_locked"]) if "cover_locked" in row.keys() else False,
+                bool(row["summary_locked"]) if "summary_locked" in row.keys() else False,
+                row["title_source"] if "title_source" in row.keys() else "legacy",
+                row["cover_error"] if "cover_error" in row.keys() else "",
             )
         self._assets = snapshot
 
@@ -254,7 +293,11 @@ class CreativeAssetCatalog:
         with self._connect() as connection:
             rows = connection.execute(
                 "select asset_id, title, preview_url, prompt, review_state, work_state, "
-                "visibility, featured, deleted_at, origin, length(content) "
+                "visibility, featured, deleted_at, origin, length(content), "
+                # 富化字段必须进指纹：独立 worker 进程改了 cover_url / summary 后，
+                # API 进程如果指纹不变就不会重载，展厅永远看不到自动生成的封面。
+                "cover_url, summary, cover_source, cover_error, title_source, "
+                "cover_locked, summary_locked "
                 "from creative_assets order by asset_id"
             ).fetchall()
         return tuple(tuple(row) for row in rows)
@@ -281,8 +324,9 @@ class CreativeAssetCatalog:
                 asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt,
                 review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id,
                 deleted_at, deleted_by, deleted_reason, origin, origin_ref,
-                work_state, submitted_at, submitted_by, reviewed_version_id, review_note
-            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                work_state, submitted_at, submitted_by, reviewed_version_id, review_note,
+                summary, summary_source, cover_source, cover_prompt, cover_locked, summary_locked, title_source, cover_error
+            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict(asset_id) do update set
                 title=excluded.title, preview_url=excluded.preview_url, prompt=excluded.prompt,
                 review_state=excluded.review_state, featured=excluded.featured, cover_url=excluded.cover_url,
@@ -290,7 +334,10 @@ class CreativeAssetCatalog:
                 visibility=excluded.visibility, is_example=excluded.is_example, lyrics=excluded.lyrics, duration_seconds=excluded.duration_seconds, content=excluded.content, version_id=excluded.version_id,
                 deleted_at=excluded.deleted_at, deleted_by=excluded.deleted_by, deleted_reason=excluded.deleted_reason,
                 origin=excluded.origin, origin_ref=excluded.origin_ref,
-                work_state=excluded.work_state, submitted_at=excluded.submitted_at, submitted_by=excluded.submitted_by, reviewed_version_id=excluded.reviewed_version_id, review_note=excluded.review_note""", (
+                work_state=excluded.work_state, submitted_at=excluded.submitted_at, submitted_by=excluded.submitted_by, reviewed_version_id=excluded.reviewed_version_id, review_note=excluded.review_note,
+                summary=excluded.summary, summary_source=excluded.summary_source, cover_source=excluded.cover_source,
+                cover_prompt=excluded.cover_prompt, cover_locked=excluded.cover_locked, summary_locked=excluded.summary_locked,
+                title_source=excluded.title_source, cover_error=excluded.cover_error""", (
                 asset.asset_id, asset.project_id, asset.organization_id, asset.owner_user_id, asset.kind,
                 asset.title, asset.preview_url, asset.prompt, asset.review_state, int(asset.featured),
                 asset.cover_url, json.dumps(asset.process_steps, ensure_ascii=False), asset.grade_min,
@@ -298,10 +345,12 @@ class CreativeAssetCatalog:
                 asset.deleted_at, asset.deleted_by, asset.deleted_reason,
                 asset.origin, asset.origin_ref,
                 asset.work_state, asset.submitted_at, asset.submitted_by, asset.reviewed_version_id, asset.review_note,
+                asset.summary, asset.summary_source, asset.cover_source, asset.cover_prompt,
+                int(asset.cover_locked), int(asset.summary_locked), asset.title_source, asset.cover_error,
             ))
 
-    def create(self, *, project_id: str, organization_id: str, owner_user_id: str, kind: AssetKind, title: str, preview_url: str, prompt: str, cover_url: str = "", process_steps: tuple[str, ...] = (), grade_min: int = 3, grade_max: int = 6, visibility: str = "organization", is_example: bool = False, lyrics: str = "", duration_seconds: int | None = None, content: str = "", version_id: str = "", origin: str = "student", origin_ref: str = "") -> CreativeAsset:
-        asset = CreativeAsset(f"asset-{uuid.uuid4().hex[:12]}", project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, cover_url=cover_url, process_steps=process_steps, grade_min=grade_min, grade_max=grade_max, visibility=visibility, is_example=is_example, lyrics=lyrics, duration_seconds=duration_seconds, content=content, version_id=version_id, origin=normalize_origin(origin), origin_ref=(origin_ref or "").strip())
+    def create(self, *, project_id: str, organization_id: str, owner_user_id: str, kind: AssetKind, title: str, preview_url: str, prompt: str, cover_url: str = "", process_steps: tuple[str, ...] = (), grade_min: int = 3, grade_max: int = 6, visibility: str = "organization", is_example: bool = False, lyrics: str = "", duration_seconds: int | None = None, content: str = "", version_id: str = "", origin: str = "student", origin_ref: str = "", summary: str = "", summary_source: str = "", cover_source: str = "none", cover_prompt: str = "", cover_locked: bool = False, summary_locked: bool = False, title_source: str = "manual", cover_error: str = "") -> CreativeAsset:
+        asset = CreativeAsset(f"asset-{uuid.uuid4().hex[:12]}", project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, cover_url=cover_url, process_steps=process_steps, grade_min=grade_min, grade_max=grade_max, visibility=visibility, is_example=is_example, lyrics=lyrics, duration_seconds=duration_seconds, content=content, version_id=version_id, origin=normalize_origin(origin), origin_ref=(origin_ref or "").strip(), summary=summary, summary_source=summary_source, cover_source=cover_source, cover_prompt=cover_prompt, cover_locked=cover_locked, summary_locked=summary_locked, title_source=title_source, cover_error=cover_error)
         self._assets[asset.asset_id] = asset
         self._persist(asset)
         return asset
@@ -401,6 +450,21 @@ class CreativeAssetCatalog:
             assets.sort(key=lambda asset: (not asset.featured, asset.asset_id), reverse=False)
         return assets[:limit]
 
+    def list_organization(self, organization_id: str, *, include_deleted: bool = False) -> list[CreativeAsset]:
+        """机构内全部作品（含草稿），富化统计与批量操作要用。
+
+        既有的 ``list_for_review`` 只收「已提交」，``list_for_owner`` 只收一个人，
+        都不足以回答「本机构还有几件作品没有封面」。这里刻意不加任何状态过滤，
+        让调用方自己决定口径。
+        """
+        self._sync_from_storage()
+        return [asset for asset in self._assets.values() if asset.organization_id == organization_id and (include_deleted or not asset.deleted_at)]
+
+    def list_active(self) -> list[CreativeAsset]:
+        """全平台未软删的作品，按 ``asset_id`` 升序（富化 worker 的 sweep 用）。"""
+        self._sync_from_storage()
+        return sorted((asset for asset in self._assets.values() if not asset.deleted_at), key=lambda asset: asset.asset_id)
+
     def list_deleted(self, organization_id: str, *, limit: int = 100) -> list[CreativeAsset]:
         """Trash listing of one organization, most recently deleted first."""
         self._sync_from_storage()
@@ -437,7 +501,7 @@ class CreativeAssetCatalog:
         self._persist(reviewed)
         return reviewed
 
-    def update_metadata(self, asset_id: str, organization_id: str, *, title: str | None = None, preview_url: str | None = None, cover_url: str | None = None, process_steps: tuple[str, ...] | None = None, grade_min: int | None = None, grade_max: int | None = None, visibility: str | None = None, is_example: bool | None = None) -> CreativeAsset:
+    def update_metadata(self, asset_id: str, organization_id: str, *, title: str | None = None, preview_url: str | None = None, cover_url: str | None = None, process_steps: tuple[str, ...] | None = None, grade_min: int | None = None, grade_max: int | None = None, visibility: str | None = None, is_example: bool | None = None, summary: str | None = None, summary_source: str | None = None, summary_locked: bool | None = None, cover_locked: bool | None = None, title_source: str | None = None, cover_source: str | None = None) -> CreativeAsset:
         asset = self.get(asset_id, organization_id)
         updated = replace(
             asset,
@@ -449,7 +513,29 @@ class CreativeAssetCatalog:
             grade_max=grade_max if grade_max is not None else asset.grade_max,
             visibility=visibility if visibility is not None else asset.visibility,
             is_example=is_example if is_example is not None else asset.is_example,
+            summary=summary if summary is not None else asset.summary,
+            summary_source=summary_source if summary_source is not None else asset.summary_source,
+            summary_locked=summary_locked if summary_locked is not None else asset.summary_locked,
+            cover_locked=cover_locked if cover_locked is not None else asset.cover_locked,
+            title_source=title_source if title_source is not None else asset.title_source,
+            cover_source=cover_source if cover_source is not None else asset.cover_source,
         )
+        self._assets[asset_id] = updated
+        self._persist(updated)
+        return updated
+
+    def apply_enrichment(self, asset_id: str, organization_id: str, **changes: object) -> CreativeAsset:
+        """富化 worker 的唯一写回入口。
+
+        只允许写入富化相关字段，**绝不**触碰 ``review_state`` / ``work_state`` /
+        ``visibility``——封面或简介生成失败不能阻塞审核与上墙。
+        """
+        allowed = {"summary", "summary_source", "cover_url", "cover_source", "cover_prompt", "cover_locked", "summary_locked", "title_source", "cover_error"}
+        unknown = set(changes) - allowed
+        if unknown:
+            raise ValueError(f"unsupported enrichment fields: {sorted(unknown)}")
+        asset = self.get(asset_id, organization_id)
+        updated = replace(asset, **changes)  # type: ignore[arg-type]
         self._assets[asset_id] = updated
         self._persist(updated)
         return updated
@@ -509,7 +595,11 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
                 origin text not null default 'student', origin_ref text not null default '',
                 work_state text not null default 'draft', submitted_at text not null default '',
                 submitted_by text not null default '', reviewed_version_id text not null default '',
-                review_note text not null default '')""")
+                review_note text not null default '',
+                summary text not null default '', summary_source text not null default '',
+                cover_source text not null default 'none', cover_prompt text not null default '',
+                cover_locked boolean not null default false, summary_locked boolean not null default false,
+                title_source text not null default 'legacy', cover_error text not null default '')""")
             cursor.execute("alter table runtime_creative_assets add column if not exists cover_url text not null default ''")
             cursor.execute("alter table runtime_creative_assets add column if not exists process_steps jsonb not null default '[]'::jsonb")
             cursor.execute("alter table runtime_creative_assets add column if not exists grade_min integer not null default 3")
@@ -530,6 +620,14 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
             cursor.execute("alter table runtime_creative_assets add column if not exists submitted_by text not null default ''")
             cursor.execute("alter table runtime_creative_assets add column if not exists reviewed_version_id text not null default ''")
             cursor.execute("alter table runtime_creative_assets add column if not exists review_note text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists summary text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists summary_source text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists cover_source text not null default 'none'")
+            cursor.execute("alter table runtime_creative_assets add column if not exists cover_prompt text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists cover_locked boolean not null default false")
+            cursor.execute("alter table runtime_creative_assets add column if not exists summary_locked boolean not null default false")
+            cursor.execute("alter table runtime_creative_assets add column if not exists title_source text not null default 'legacy'")
+            cursor.execute("alter table runtime_creative_assets add column if not exists cover_error text not null default ''")
             # 与 SQLite 侧同一套启发式回填：只有教师上传接口写过 ``upload-`` 前缀的
             # project_id，所以这些行的来源就是 teacher_upload。条件里的
             # ``origin = 'student'`` 让这条语句可以每次启动重复执行而不重复改写。
@@ -544,13 +642,13 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
 
     def _refresh(self) -> None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id, deleted_at, deleted_by, deleted_reason, origin, origin_ref, work_state, submitted_at, submitted_by, reviewed_version_id, review_note from runtime_creative_assets")
+            cursor.execute("select asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id, deleted_at, deleted_by, deleted_reason, origin, origin_ref, work_state, submitted_at, submitted_by, reviewed_version_id, review_note, summary, summary_source, cover_source, cover_prompt, cover_locked, summary_locked, title_source, cover_error from runtime_creative_assets")
             rows = cursor.fetchall()
         self._assets = {str(row[0]): self._row_to_asset(row) for row in rows}
 
     @staticmethod
     def _row_to_asset(row) -> CreativeAsset:
-        """Maps one runtime_creative_assets row (30 columns) onto CreativeAsset."""
+        """Maps one runtime_creative_assets row (38 columns) onto CreativeAsset."""
         return CreativeAsset(
             asset_id=str(row[0]), project_id=str(row[1]), organization_id=str(row[2]), owner_user_id=str(row[3]),
             kind=row[4], title=str(row[5]), preview_url=str(row[6]), prompt=str(row[7]), review_state=str(row[8]),
@@ -561,6 +659,10 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
             origin=normalize_origin(row[23]), origin_ref=str(row[24] or ""),
             work_state=str(row[25] or "draft"), submitted_at=str(row[26] or ""), submitted_by=str(row[27] or ""),
             reviewed_version_id=str(row[28] or ""), review_note=str(row[29] or ""),
+            summary=str(row[30] or ""), summary_source=str(row[31] or ""),
+            cover_source=str(row[32] or "none"), cover_prompt=str(row[33] or ""),
+            cover_locked=bool(row[34]), summary_locked=bool(row[35]),
+            title_source=str(row[36] or "legacy"), cover_error=str(row[37] or ""),
         )
 
     def _persist(self, asset: CreativeAsset) -> None:
@@ -569,15 +671,19 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
                 asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, review_state,
                 featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id,
                 deleted_at, deleted_by, deleted_reason, origin, origin_ref,
-                work_state, submitted_at, submitted_by, reviewed_version_id, review_note
-            ) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                work_state, submitted_at, submitted_by, reviewed_version_id, review_note,
+                summary, summary_source, cover_source, cover_prompt, cover_locked, summary_locked, title_source, cover_error
+            ) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 on conflict(asset_id) do update set title=excluded.title, preview_url=excluded.preview_url,
                 prompt=excluded.prompt, review_state=excluded.review_state, featured=excluded.featured,
                 cover_url=excluded.cover_url, process_steps=excluded.process_steps, grade_min=excluded.grade_min,
                 grade_max=excluded.grade_max, visibility=excluded.visibility, is_example=excluded.is_example, lyrics=excluded.lyrics, duration_seconds=excluded.duration_seconds, content=excluded.content, version_id=excluded.version_id,
                 deleted_at=excluded.deleted_at, deleted_by=excluded.deleted_by, deleted_reason=excluded.deleted_reason,
                 origin=excluded.origin, origin_ref=excluded.origin_ref,
-                work_state=excluded.work_state, submitted_at=excluded.submitted_at, submitted_by=excluded.submitted_by, reviewed_version_id=excluded.reviewed_version_id, review_note=excluded.review_note""", (asset.asset_id, asset.project_id, asset.organization_id, asset.owner_user_id, asset.kind, asset.title, asset.preview_url, asset.prompt, asset.review_state, asset.featured, asset.cover_url, json.dumps(asset.process_steps), asset.grade_min, asset.grade_max, asset.visibility, asset.is_example, asset.lyrics, asset.duration_seconds, asset.content, asset.version_id, asset.deleted_at, asset.deleted_by, asset.deleted_reason, asset.origin, asset.origin_ref, asset.work_state, asset.submitted_at, asset.submitted_by, asset.reviewed_version_id, asset.review_note))
+                work_state=excluded.work_state, submitted_at=excluded.submitted_at, submitted_by=excluded.submitted_by, reviewed_version_id=excluded.reviewed_version_id, review_note=excluded.review_note,
+                summary=excluded.summary, summary_source=excluded.summary_source, cover_source=excluded.cover_source,
+                cover_prompt=excluded.cover_prompt, cover_locked=excluded.cover_locked, summary_locked=excluded.summary_locked,
+                title_source=excluded.title_source, cover_error=excluded.cover_error""", (asset.asset_id, asset.project_id, asset.organization_id, asset.owner_user_id, asset.kind, asset.title, asset.preview_url, asset.prompt, asset.review_state, asset.featured, asset.cover_url, json.dumps(asset.process_steps), asset.grade_min, asset.grade_max, asset.visibility, asset.is_example, asset.lyrics, asset.duration_seconds, asset.content, asset.version_id, asset.deleted_at, asset.deleted_by, asset.deleted_reason, asset.origin, asset.origin_ref, asset.work_state, asset.submitted_at, asset.submitted_by, asset.reviewed_version_id, asset.review_note, asset.summary, asset.summary_source, asset.cover_source, asset.cover_prompt, asset.cover_locked, asset.summary_locked, asset.title_source, asset.cover_error))
 
     def get(self, asset_id: str, organization_id: str, *, include_deleted: bool = False) -> CreativeAsset:
         self._refresh()
@@ -598,6 +704,14 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
     def list_showcase(self, organization_id: str, **kwargs) -> list[CreativeAsset]:
         self._refresh()
         return super().list_showcase(organization_id, **kwargs)
+
+    def list_organization(self, organization_id: str, **kwargs) -> list[CreativeAsset]:
+        self._refresh()
+        return super().list_organization(organization_id, **kwargs)
+
+    def list_active(self) -> list[CreativeAsset]:
+        self._refresh()
+        return super().list_active()
 
     def list_deleted(self, organization_id: str, **kwargs) -> list[CreativeAsset]:
         self._refresh()

@@ -1,0 +1,198 @@
+/* 课件作品在详情页的预览：大纲卡片与内嵌 PDF 共用这一套样式。 */
+
+.wrap {
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #f5f7fd;
+}
+
+.frameWrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  min-height: 420px;
+  background: #20263d;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+.frameBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  color: #68799b;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.card {
+  display: grid;
+  gap: 16px;
+  padding: 26px 24px 22px;
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgba(126, 141, 245, .16), transparent 58%),
+    linear-gradient(160deg, #fdfdff, #f2f5ff 72%, #eef8f4);
+}
+
+.head {
+  display: grid;
+  gap: 8px;
+}
+
+.kindTag {
+  justify-self: start;
+  padding: 5px 11px;
+  border-radius: 999px;
+  color: #4c5a86;
+  background: rgba(111, 99, 218, .12);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .04em;
+}
+
+.title {
+  overflow-wrap: anywhere;
+  color: #26375f;
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.hint {
+  color: #7b89a3;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.state {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  color: #5d6d8c;
+  background: rgba(255, 255, 255, .82);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.slides {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slide {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 12px;
+  padding: 13px 15px;
+  border: 2px solid #fff;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, .9);
+  box-shadow: 0 10px 24px rgba(84, 103, 151, .08);
+}
+
+.slideIndex {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(145deg, #7e8df5, #55d7e8);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.slideTitle {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+  color: #34456d;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.5;
+}
+
+.bullets {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 17px;
+  color: #5d6d8c;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.bullets li {
+  overflow-wrap: anywhere;
+}
+
+.download {
+  justify-self: start;
+  min-height: 44px;
+  padding: 12px 20px;
+  border-radius: 13px;
+  color: #fff;
+  background: #6f63da;
+  box-shadow: 0 5px 0 #554bb5;
+  font-size: 13px;
+  font-weight: 900;
+  text-decoration: none;
+  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+
+.download:hover {
+  background: #5f53c6;
+  box-shadow: 0 6px 0 #4a41a0;
+  transform: translateY(-1px);
+}
+
+.download:focus-visible {
+  outline: 3px solid #ffcf5c;
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .frameWrap {
+    min-height: 320px;
+  }
+
+  .card {
+    padding: 20px 16px 18px;
+  }
+}
+
+@media (max-width: 560px) {
+  .frameWrap {
+    min-height: 0;
+    aspect-ratio: 3 / 4;
+  }
+
+  .frameBar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .download {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .download {
+    transition: none;
+  }
+}

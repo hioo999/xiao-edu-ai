@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { fetchGalleryWorks, GalleryWork, galleryMediaUrl } from "../../src/gallery";
+import { resolveWorkCover, videoFrameSrc, workIntroText } from "../../src/work-cover";
 import styles from "../showcase/showcase.module.css";
 import detail from "./gallery.module.css";
 
@@ -12,12 +13,13 @@ const KINDS: { id: string; label: string; icon: string }[] = [
   { id: "image", label: "AI 绘画", icon: "◉" },
   { id: "video", label: "视频", icon: "▶" },
   { id: "music", label: "音乐", icon: "♫" },
+  { id: "document", label: "课件 / 演示文稿", icon: "▤" },
   { id: "text", label: "文字", icon: "✎" },
 ];
 
-const KIND_LABEL: Record<string, string> = { webpage: "网页", image: "图片", video: "视频", music: "音乐", text: "文字" };
-const KIND_ICON: Record<string, string> = { webpage: "⌘", image: "◉", video: "▶", music: "♫", text: "✎" };
-const KIND_TONE: Record<string, string> = { webpage: "violet", image: "mint", music: "pink", video: "amber", text: "blue" };
+const KIND_LABEL: Record<string, string> = { webpage: "网页", image: "图片", video: "视频", music: "音乐", document: "课件", text: "文字" };
+const KIND_ICON: Record<string, string> = { webpage: "⌘", image: "◉", video: "▶", music: "♫", document: "▤", text: "✎" };
+const KIND_TONE: Record<string, string> = { webpage: "violet", image: "mint", music: "pink", video: "amber", document: "blue", text: "blue" };
 const COVER_TONES = ["violet", "mint", "pink", "amber", "blue"];
 
 /** Give the many game cards distinct covers instead of one repeated gradient. */
@@ -35,12 +37,31 @@ function originLabel(work: GalleryWork): string {
   return "同学作品";
 }
 
+/**
+ * 卡片封面。
+ *
+ * 四级回退由 `resolveWorkCover()` 统一决定：先看后端给的封面地址（任何 kind 都认），
+ * 再图片本体、再视频首帧，最后才是渐变海报——「有封面却不显示」的根因就是这里
+ * 过去只对 `kind === "image"` 取图。
+ */
 function Cover({ work }: { work: GalleryWork }) {
   const tone = coverTone(work);
-  const image = work.kind === "image" ? galleryMediaUrl(work.coverUrl || work.previewUrl) : "";
+  const cover = resolveWorkCover(work);
+  const source = galleryMediaUrl(cover.source);
   return (
     <div className={`${styles.cover} ${styles[`cover_${tone}`]}`}>
-      {image ? <img src={image} alt={`${work.title}作品封面`} loading="lazy" /> : (
+      {cover.layer === "video-frame" ? (
+        <video
+          className={detail.coverVideo}
+          src={videoFrameSrc(source)}
+          preload="metadata"
+          muted
+          playsInline
+          aria-label={`${work.title}视频封面`}
+        />
+      ) : source ? (
+        <img src={source} alt={`${work.title}作品封面`} loading="lazy" />
+      ) : (
         <div className={styles.coverPlaceholder} aria-hidden="true">
           <span className={detail.coverIcon} style={{ fontSize: 42, lineHeight: 1 }}>{KIND_ICON[work.kind] ?? "✦"}</span>
           <strong className={detail.coverTitle}>{work.title}</strong>
@@ -48,6 +69,7 @@ function Cover({ work }: { work: GalleryWork }) {
         </div>
       )}
       {work.kind === "webpage" && <span className={detail.coverHint}>点开就能玩</span>}
+      {work.kind === "document" && <span className={detail.coverHint}>点开看目录</span>}
       {work.kind === "video" && <span className={styles.playBadge} aria-label="视频作品">▶</span>}
       <span className={styles.kindBadge}>{KIND_ICON[work.kind] ?? "✦"} {KIND_LABEL[work.kind] ?? "创意"}</span>
     </div>
@@ -72,7 +94,7 @@ export default function GalleryPage() {
     const needle = query.trim().toLocaleLowerCase("zh-CN");
     return works.filter((work) => {
       const matchesKind = kind === "all" || work.kind === kind;
-      const matchesQuery = !needle || `${work.title} ${work.prompt}`.toLocaleLowerCase("zh-CN").includes(needle);
+      const matchesQuery = !needle || `${work.title} ${work.summary ?? ""} ${work.prompt}`.toLocaleLowerCase("zh-CN").includes(needle);
       return matchesKind && matchesQuery;
     });
   }, [works, kind, query]);
@@ -81,6 +103,7 @@ export default function GalleryPage() {
     webpage: works.filter((w) => w.kind === "webpage").length,
     image: works.filter((w) => w.kind === "image").length,
     video: works.filter((w) => w.kind === "video").length,
+    document: works.filter((w) => w.kind === "document").length,
   }), [works]);
 
   return (
@@ -97,8 +120,9 @@ export default function GalleryPage() {
         <div className={styles.heroCopy}>
           <p className={styles.eyebrow}>✦ 星芽 AI 创作岛 · 作品展厅</p>
           <h1>看看大家把想法<br />变成了什么</h1>
-          <p>这里都是经过老师审核的真实作品。不用登录，点开就能玩小游戏、看 AI 绘画、播视频。挑一个喜欢的，看看它是怎么被一句话创造出来的。</p>
+          <p>这里都是经过老师审核的真实作品。不用登录，点开就能玩小游戏、看 AI 绘画、播视频、翻课件。挑一个喜欢的，看看它是怎么被一句话创造出来的。</p>
         </div>
+        {/* 三块统计卡是固定三列网格，加第四块会被挤到第二行，所以课件数量放进下方标题行。 */}
         <div className={styles.stats}>
           <div><strong>{works.length}</strong><span>件作品</span></div>
           <div><strong>{counts.webpage}</strong><span>个小游戏</span></div>
@@ -126,7 +150,7 @@ export default function GalleryPage() {
         <section className={styles.gallerySection} aria-label="作品列表">
           <div className={styles.sectionHeading}>
             <div><span>OPEN GALLERY</span><h2>全部作品</h2></div>
-            <p>共 {visible.length} 件 · 点击卡片即可打开</p>
+            <p>共 {visible.length} 件{counts.document ? `（含 ${counts.document} 份课件）` : ""} · 点击卡片即可打开</p>
           </div>
           {visible.length === 0 ? (
             <div className={styles.statePanel}><h2>这里还没有这类作品</h2><p>换个分类，或清空搜索词再看看。</p></div>
@@ -139,7 +163,7 @@ export default function GalleryPage() {
                     <div className={styles.cardBody}>
                       <div className={styles.cardMeta}><span>{originLabel(work)}</span><span>{work.gradeMin}-{work.gradeMax} 年级</span></div>
                       <h3>{work.title}</h3>
-                      <p>{work.prompt || "一件经过老师审核的 AI 创作作品，点进去看看。"}</p>
+                      <p>{workIntroText({ summary: work.summary, prompt: work.prompt, fallback: "这件作品还没有介绍，点开看看" })}</p>
                     </div>
                   </a>
                   <div className={styles.cardActions}><a href={`/gallery/${work.assetId}`} className={styles.viewLink}>打开作品 →</a></div>
