@@ -20,9 +20,29 @@ def test_cover_prompt_carries_style_subject_grade_and_negative_constraint() -> N
     assert "可以拖动行星" in text
     assert "小学 3 到 4 年级" in text
     assert "网页作品" in text
-    # 负面约束必须在最后，权重最高
-    assert text.endswith(prompts.COVER_NEGATIVE)
+    # 负面约束排在最后（权重最高）：先是通用的「不要文字」，再接去字硬约束
+    assert prompts.COVER_NEGATIVE in text
+    assert text.endswith(prompts.COVER_NO_TEXT_RULES)
     assert "不要出现任何文字" in text
+
+
+def test_cover_prompt_bans_every_kind_of_lettering() -> None:
+    """线上实测：只写「不要文字」不够，模型会往屏幕/书页/招牌上添乱码。
+
+    这两段必须逐字在提示词里：``doubao-seedream-4-0`` 只有被点名「载体」才会改成
+    空白页 / 纯色块 / 插图示意；漏掉任何一句，封面就会出现 ``PLONER · PLIGS`` 这种
+    假英文，或者整段假汉字 + 假表头 + 对话气泡。
+    """
+    text = prompts.cover_prompt(title="世说新语", kind="webpage")
+
+    assert "整幅画面上不出现任何文字、字母、数字、汉字或书写符号" in text
+    assert "不要招牌、标签、水印、logo、签名" in text
+    # 载体也要点名，否则它会把字画在书本内页上
+    assert "屏幕、书本内页、黑板、墙面一律用空白页、纯色块或插图示意" in text
+    # 原有的构图 / 风格 / 年级语气一条都没丢
+    assert prompts.COVER_STYLE_PREFIX in text
+    assert "小学 3 到 6 年级" in text
+    assert "作品类型：网页作品" in text
 
 
 def test_cover_prompt_clips_the_summary_keyword_to_forty_chars() -> None:

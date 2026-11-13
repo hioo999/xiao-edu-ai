@@ -50,6 +50,20 @@ COVER_STYLE_PREFIX = "儿童友好的扁平插画风格，明亮通透的配色�
 #: 封面的负面约束。放在提示词最后，权重最高。
 COVER_NEGATIVE = "画面中不要出现任何文字、字母、数字、水印、logo"
 
+#: 封面的**去字硬约束**（2026-11 线上实测有效）。
+#:
+#: 只写「不要文字」不够：``doubao-seedream-4-0`` 仍会往屏幕、书页、招牌上添乱码英文
+#: （``PLONER · PLIGS``、``WEBPROCCT``）和整段假汉字，甚至画出假表头与对话气泡。
+#: 必须连「写字的载体」一起点名，它才会改成空白页 / 纯色块 / 插图示意。
+COVER_NO_TEXT_RULES = "\n".join(
+    [
+        "整幅画面上不出现任何文字、字母、数字、汉字或书写符号；",
+        "屏幕、书本内页、黑板、墙面一律用空白页、纯色块或插图示意，不要画出任何字迹线条；",
+        "不要招牌、标签、水印、logo、签名。",
+    ]
+)
+
+
 #: 简介字数目标区间（写进提示词）与校验区间（判文案）。
 SUMMARY_TARGET_RANGE = (80, 120)
 #: 校验下限刻意低于目标区间：兜底模板句本身只有三十来字，若下限写成 40，
@@ -129,7 +143,11 @@ def grade_band(grade_min: int, grade_max: int) -> str:
 
 
 def cover_prompt(*, title: str, summary: str = "", kind: str = "", grade_min: int = 3, grade_max: int = 6) -> str:
-    """拼出封面图提示词（中文，供应商按中文提示词出图更贴合国内课件题材）。"""
+    """拼出封面图提示词（中文，供应商按中文提示词出图更贴合国内课件题材）。
+
+    末尾固定接 :data:`COVER_NO_TEXT_RULES`：封面是给家长看的第一眼，画面里冒出乱码
+    英文或假汉字，比没有封面更像「网上抄的」。
+    """
     parts = [COVER_STYLE_PREFIX, f"主题：{_clip(title.strip(), 40) or '儿童创作'}"]
     keyword = _clip((summary or "").strip(), 40)
     if keyword:
@@ -137,6 +155,7 @@ def cover_prompt(*, title: str, summary: str = "", kind: str = "", grade_min: in
     parts.append(f"适合{grade_band(grade_min, grade_max)}学生观看")
     parts.append(f"作品类型：{kind_noun(kind)}")
     parts.append(COVER_NEGATIVE)
+    parts.append(COVER_NO_TEXT_RULES)
     return "；".join(parts)
 
 

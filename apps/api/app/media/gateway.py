@@ -46,7 +46,18 @@ class MediaProviderGateway:
             response = self._client.post(
                 self._endpoint(provider, "/images/generations"),
                 headers=self._headers(provider),
-                json={"model": provider.model_id, "prompt": job.prompt, "response_format": "url", **({"image" if provider.provider_kind == "doubao" else "image_url": reference_url} if reference_url else {}), **({"size": self._DOUBAO_IMAGE_SIZES[job.aspect_ratio]} if provider.provider_kind == "doubao" and job.aspect_ratio else {})},
+                json={
+                    "model": provider.model_id,
+                    "prompt": job.prompt,
+                    "response_format": "url",
+                    # 参考图字段名按供应商区分：火山认 ``image``（base64/URL），OpenAI 协议认 ``image_url``。
+                    **({"image" if provider.provider_kind == "doubao" else "image_url": reference_url} if reference_url else {}),
+                    # 尺寸同理：只有火山有这套档位。
+                    **({"size": self._DOUBAO_IMAGE_SIZES[job.aspect_ratio]} if provider.provider_kind == "doubao" and job.aspect_ratio else {}),
+                    # 火山 ``doubao-seedream-4-0`` 默认在右下角打「AI生成」水印，给家长看的展厅
+                    # 封面不能带水印。只有火山认这个字段，其它兼容 OpenAI 协议的供应商传了会 400。
+                    **({"watermark": False} if provider.provider_kind == "doubao" else {}),
+                },
             )
             response.raise_for_status()
             return MediaGenerationResult(state="succeeded", preview_url=self._image_url(response.json()))
