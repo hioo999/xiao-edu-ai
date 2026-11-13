@@ -52,3 +52,12 @@
 - **文本 + AI 绘画已从真实学生账号跑通全链路**（登录→出图→作品夹→展示墙→公开分享，18/18 验收）。测试学生 `xttest-001`（密码不入库，详见今日日志）。
 - 修掉 P0 级 bug：SQLite `CreativeAssetCatalog` 只在启动加载一次，worker 独立进程写库后 API 看不到新作品（作品夹空 / 详情 404 / 展示墙上不了）。已在六个读入口加轻量指纹同步（提交 `ff7f526`）；PostgreSQL 版本来就有 `_refresh()`。线上用 `docker cp` 单文件补丁 + 重启生效，**重建镜像前须确认宿主机源码已同步该文件**。
 - 后端全量 457 passed，`test_usage_entry_routes_are_append_only` 是既有失败（与本改动无关）。磁盘清理后 84%（剩 6.4G），11-07 旧回滚标签已删，保留 `pre-media-url-fix-20261112`。
+
+## 作品富化：封面 / 简介 / 标题 / 课件（2026-11-13~14 上线）
+- 提交 `f63348d`(主体 57 文件) + `cac69e6` + `1d35367` + `d75f14b`。后端基线**905 passed**（旧的 458 已过时）。
+- 线上 58 件已回填完成：标题 36 改写（22 件原生正常）+ 16 件兜底由 DeepSeek 起名、简介 58 件全 AI、封面 55 件（46 AI 生图 / 9 原图 / 3 视频走首帧）。展厅 38 件公开，封面匿名 200。
+- 封面四级回退唯一实现 `apps/web/src/work-cover.ts:resolveWorkCover()`；生成物是**相对 URL** `/generated-assets/…`，绝对 URL 会被 `LEGACY_HOSTS` 判空。
+- 标题规则集中在 `apps/api/app/projects/title_normalizer.py`（纯函数零依赖），10 条规则与幂等约束见 `2026-11-14.md`。`title_source` 取值 `legacy/filename_clean/fallback/ai/manual`。
+- AI 标题借 summary job 一轮顺带生成，只认 `title_source=="fallback"`。**简介已齐时不会再入队 summary job ⇒ AI 标题不触发**，需容器内直接调 `service._maybe_generate_title(asset)`；**切勿用 force 重排 summary job**，降级路径会用模板句覆盖已有 AI 简介。
+- 两个致命坑：① **`enrichment` 是独立镜像标签**，改后端必须 `docker compose build api enrichment` 两个都建，只建 api 会让 enrichment 跑旧代码；② Python 3.11 禁止 f-string 表达式内反斜杠，`ast.parse(feature_version=(3,11))` 拦不住，必须用真实 3.11 镜像 `compileall` 验。
+- 快照：`/data/platform.db.pre-enrich-20261113.bak`、`/data/platform.db.pre-title-20261114-0411.bak`。
