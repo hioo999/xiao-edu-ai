@@ -17,7 +17,9 @@ def test_cover_prompt_carries_style_subject_grade_and_negative_constraint() -> N
 
     assert prompts.COVER_STYLE_PREFIX in text
     assert "太阳系小网站" in text
-    assert "可以拖动行星" in text
+    # 简介**故意**不进提示词：它常带版式描述（可翻阅的网页 / 每则故事配卡片），
+    # 模型会当成排版指令把整页画满假汉字。线上 44 张封面大面积复现过。
+    assert "可以拖动行星" not in text
     assert "小学 3 到 4 年级" in text
     assert "网页作品" in text
     # 负面约束排在最后（权重最高）：先是通用的「不要文字」，再接去字硬约束
@@ -45,16 +47,17 @@ def test_cover_prompt_bans_every_kind_of_lettering() -> None:
     assert "作品类型：网页作品" in text
 
 
-def test_cover_prompt_clips_the_summary_keyword_to_forty_chars() -> None:
+def test_cover_prompt_ignores_summary_even_when_it_would_be_useful() -> None:
+    """简介一律不进封面提示词——宁可少一点个性化，也不要整页假汉字。"""
     long_summary = "关键词" * 40
     text = prompts.cover_prompt(title="标题", summary=long_summary, kind="document", grade_min=5, grade_max=6)
 
-    assert ("关键词" * 40) not in text
+    assert "关键词" not in text
     assert "课件" in text
 
 
 def test_cover_prompt_treats_title_as_composition_hint_only() -> None:
-    """主题必须包在「仅作构图依据」里，不能裸写 ``主题：xxx``。
+    """标题只能当「题材提示」，不能裸写 ``主题：xxx``。
 
     实测教训：裸写时模型把标题当画面上的大标题，把 ``web-世说新语-xiao`` 这种原始
     文件名整串画进了图里；首页封面因此出现过带机器前缀的巨大标题字。
@@ -62,7 +65,8 @@ def test_cover_prompt_treats_title_as_composition_hint_only() -> None:
     text = prompts.cover_prompt(title="世说新语", kind="webpage")
 
     assert "主题：" not in text
-    assert "仅作构图依据，禁止把主题词写成画面上的文字、标题或横幅" in text
+    assert "禁止把主题词写成画面上的文字、标题或横幅" in text
+    assert "不要画书本内页、卡片墙、九宫格排版、对话气泡" in text
 
 
 def test_cover_prompt_bans_ui_frames_for_interface_kinds() -> None:
