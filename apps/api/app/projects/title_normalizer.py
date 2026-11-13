@@ -333,6 +333,10 @@ def looks_like_filename(title: str) -> bool:
     # 只剩一个版本词（``第一版`` / ``终稿``）：没有信息量，等于没起名。
     if VERSION_WORD_PATTERN.match(value) is not None:
         return True
+    # 旧兜底命名（``作品 87``）：序号是机器拼的，不是内容；判定侧也必须认，
+    # 否则回填脚本会因为它「清洗前后没变化」而永远跳过这一行。
+    if _LEGACY_SERIAL_PATTERN.match(value) is not None:
+        return True
     # 纯数字 / 数字加空格：日期戳、序号，读不出内容。
     if _NUMERIC_ONLY_PATTERN.fullmatch(value) is not None:
         return True

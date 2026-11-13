@@ -277,6 +277,7 @@ def test_legacy_serial_titles_are_recognised_and_rewritten(title: str) -> None:
     """生成侧不再产出随机序号，判定侧也得认，否则存量里这种名字永远不会被挑出来。"""
     rewritten, source = normalize_title(title)
 
+    assert looks_like_filename(title) is True, "判定侧要认，否则回填脚本会跳过这一行"
     assert source == "fallback"
     assert not any(character.isdigit() for character in rewritten), rewritten
     assert rewritten.startswith("未命名"), rewritten
