@@ -159,9 +159,76 @@
   font-weight: 800;
 }
 
-.previewBar a {
-  color: #6f63da;
+.fullscreenButton {
+  flex: none;
+  min-height: 38px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  background: #6f63da;
+  box-shadow: 0 4px 0 #554bb5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
   font-weight: 900;
+  white-space: nowrap;
+  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+
+.fullscreenButton:hover {
+  background: #5f53c6;
+  box-shadow: 0 5px 0 #4a41a0;
+  transform: translateY(-1px);
+}
+
+.fullscreenButton:focus-visible {
+  outline: 3px solid #ffcf5c;
+  outline-offset: 3px;
+}
+
+.fullscreenButton[aria-pressed="true"] {
+  background: #4c439f;
+}
+
+/* 全屏时容器铺满视口；细预览条常驻，退出按钮依旧可见可点。 */
+.preview:fullscreen {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  flex-direction: column;
+  margin: 0;
+  border-radius: 0;
+  background: #20263d;
+}
+
+.preview:fullscreen .frameWrap,
+.preview:fullscreen .image {
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+.preview:fullscreen .frame {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.preview:fullscreen .previewBar {
+  flex: none;
+  color: #c9d3ef;
+  background: #20263d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fullscreenButton {
+    transition: none;
+  }
 }
 
 .emptyPreview {
