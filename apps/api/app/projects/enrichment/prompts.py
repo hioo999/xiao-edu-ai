@@ -63,6 +63,13 @@ COVER_NO_TEXT_RULES = "\n".join(
     ]
 )
 
+#: 作品本体是「界面」的类型：不显式禁止的话，模型会给封面补一个带假菜单文字的
+#: 浏览器窗口 / 文档编辑器外框，比纯插画更像糊弄。
+UI_KINDS = frozenset({"webpage", "document"})
+
+#: 界面类作品的构图约束。放在内容之后、通用禁字规则之前。
+COVER_NO_UI_RULES = "用场景插画表现主题，不要画浏览器窗口、网址栏、菜单、按钮、输入框等任何界面元素"
+
 
 #: 简介字数目标区间（写进提示词）与校验区间（判文案）。
 SUMMARY_TARGET_RANGE = (80, 120)
@@ -147,13 +154,19 @@ def cover_prompt(*, title: str, summary: str = "", kind: str = "", grade_min: in
 
     末尾固定接 :data:`COVER_NO_TEXT_RULES`：封面是给家长看的第一眼，画面里冒出乱码
     英文或假汉字，比没有封面更像「网上抄的」。
+
+    主题必须包在「仅作构图依据」里：直接写 ``主题：xxx`` 时，模型会把标题当成要画在
+    画面上的大标题，实测出现过把「web-世说新语-xiao」这种原始文件名整串画进图里。
+    网页 / 课件类还要显式禁止界面元素，否则模型会补一个带假菜单文字的浏览器窗口。
     """
-    parts = [COVER_STYLE_PREFIX, f"主题：{_clip(title.strip(), 40) or '儿童创作'}"]
+    parts = [COVER_STYLE_PREFIX, f"画面内容（仅作构图依据，禁止把主题词写成画面上的文字、标题或横幅）：{_clip(title.strip(), 40) or '儿童创作'}"]
     keyword = _clip((summary or "").strip(), 40)
     if keyword:
         parts.append(f"内容关键词：{keyword}")
     parts.append(f"适合{grade_band(grade_min, grade_max)}学生观看")
     parts.append(f"作品类型：{kind_noun(kind)}")
+    if (kind or "").strip() in UI_KINDS:
+        parts.append(COVER_NO_UI_RULES)
     parts.append(COVER_NEGATIVE)
     parts.append(COVER_NO_TEXT_RULES)
     return "；".join(parts)

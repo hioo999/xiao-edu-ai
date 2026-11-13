@@ -53,6 +53,28 @@ def test_cover_prompt_clips_the_summary_keyword_to_forty_chars() -> None:
     assert "课件" in text
 
 
+def test_cover_prompt_treats_title_as_composition_hint_only() -> None:
+    """主题必须包在「仅作构图依据」里，不能裸写 ``主题：xxx``。
+
+    实测教训：裸写时模型把标题当画面上的大标题，把 ``web-世说新语-xiao`` 这种原始
+    文件名整串画进了图里；首页封面因此出现过带机器前缀的巨大标题字。
+    """
+    text = prompts.cover_prompt(title="世说新语", kind="webpage")
+
+    assert "主题：" not in text
+    assert "仅作构图依据，禁止把主题词写成画面上的文字、标题或横幅" in text
+
+
+def test_cover_prompt_bans_ui_frames_for_interface_kinds() -> None:
+    """网页 / 课件类必须显式禁止界面元素，否则模型会补一个带假菜单文字的浏览器窗口。"""
+    for kind in ("webpage", "document"):
+        assert prompts.COVER_NO_UI_RULES in prompts.cover_prompt(title="世说新语", kind=kind)
+
+    # 图片 / 视频 / 故事不需要这条，避免挤压构图空间
+    for kind in ("image", "video", "text"):
+        assert prompts.COVER_NO_UI_RULES not in prompts.cover_prompt(title="小狐狸", kind=kind)
+
+
 def test_summary_prompt_states_structure_and_bans() -> None:
     text = prompts.summary_prompt(title="火山", kind="document", prompt="讲讲火山", grade_min=3, grade_max=6, outline={"slides": [{"title": "为什么会喷发"}]})
 
