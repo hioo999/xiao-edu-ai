@@ -8,6 +8,7 @@ from apps.api.app.projects.title_normalizer import (
     MAX_TITLE_LENGTH,
     clean_filename,
     fallback_title,
+    looks_like_creation_prompt,
     looks_like_filename,
     normalize_title,
     type_word_for,
@@ -48,7 +49,10 @@ def test_normalize_title_acceptance_examples() -> None:
 def test_demo_html_falls_back_to_generated_title() -> None:
     title, source = normalize_title("demo.html")
     assert source == "fallback"
-    assert title.startswith("网页作品")
+    # 兜底命名只有两个出口：``类型词 · 关键词`` 与 ``未命名类型词``。
+    # ``demo`` 提不出关键词，也不能再拼随机序号（「网页作品 87」对家长零信息量）。
+    assert title == "未命名网页作品"
+    assert not any(character.isdigit() for character in title)
     # 兜底结果也必须能给人看：不含扩展名、下划线、路径分隔符。
     assert "html" not in title.lower()
     assert "_" not in title and "/" not in title
@@ -143,14 +147,13 @@ def test_camera_and_numeric_filenames_fall_back_instead_of_leaking_the_machine_n
     assert type_word_for(filename) in title
 
 
-def test_fallback_uses_keyword_then_sequence_then_untitled() -> None:
+def test_fallback_uses_keyword_or_untitled() -> None:
     # 有关键词：类型词 · 关键词
     keyword_title = fallback_title("截图_海底世界探秘_20240101.png")
     assert keyword_title == "AI 绘画 · 海底世界探秘"
-    # 无关键词：类型词 + 两位数序号
-    sequence_title = fallback_title("demo.html")
-    assert sequence_title.startswith("网页作品 ")
-    assert sequence_title.split(" ")[-1].isdigit() and len(sequence_title.split(" ")[-1]) == 2
+    # 无关键词：不再拼随机序号，直接「未命名类型词」
+    assert fallback_title("demo.html") == "未命名网页作品"
+    assert fallback_title("12345678.html") == "未命名网页作品"
     # 极端：什么都没有
     assert fallback_title("") == "未命名作品"
 
@@ -172,3 +175,107 @@ def test_title_never_exceeds_limit_and_keeps_chinese_spacing() -> None:
     assert clean_filename("小 火 车.html") == "小火车"
     # 中英混排保留空格
     assert clean_filename("AI 绘画作品.html") == "AI 绘画作品"
+
+
+# ---------------------------------------------------------------------------
+# 2026-11 线上库（58 件作品）暴露的四类不合格标题
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        # 1) 中转来的创作指令被当成了标题
+        "继续完成。",
+        "做一个魔法书首页，点击按钮后出现会发光的咒语卡片。",
+        "点击麽法收会弹出不一样的效果。。。",
+        "AI 对话：帮我写一篇主题“我的妈妈”作文",
+    ],
+)
+def test_creation_prompts_never_become_titles(filename: str) -> None:
+    """需求原句不是标题：展厅里家长不该看到「继续完成。」这种话。"""
+    title, source = normalize_title(filename)
+
+    assert source == "fallback", title
+    assert title.startswith("未命名"), title
+    assert "点击" not in title and "帮我" not in title and "继续" not in title
+    assert "。" not in title
+
+
+@pytest.mark.parametrize("filename", ["第一版", "第二版", "初稿", "终稿", "定稿"])
+def test_version_only_titles_get_an_untitled_fallback(filename: str) -> None:
+    """版本词是零信息量关键词，不许拼成「作品 · 第一版」。"""
+    title, source = normalize_title(filename)
+
+    assert source == "fallback"
+    assert title == "未命名作品", title
+    assert "版" not in title
+
+
+@pytest.mark.parametrize("filename", ["index", "demo", "12345678", "untitled"])
+def test_machine_names_get_an_untitled_fallback_without_a_serial_number(filename: str) -> None:
+    """兜底命名里不许再有随机序号——序号会被下游模板句当成「主题词」再引用一次。"""
+    title, source = normalize_title(filename)
+
+    assert source == "fallback"
+    assert not any(character.isdigit() for character in title), title
+    assert "index" not in title.lower() and "demo" not in title.lower()
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected"),
+    [
+        ("web-世说新语-xiao", "世说新语"),
+        ("web-一年级数学-xiao", "一年级数学"),
+        ("web-古诗文旅行-xiao.html", "古诗文旅行"),
+        ("web-AI识别展台-xiao.html", "AI识别展台"),
+        ("web-水浒外传-xiao", "水浒外传"),
+        # 只有中文之间的噪声被剥：数字 + 年级的组合是内容，留着。
+        ("web-广西英语-5年级", "广西英语 5年级"),
+    ],
+)
+def test_latin_noise_is_stripped_from_chinese_titles(filename: str, expected: str) -> None:
+    """``web`` / ``xiao`` 这类导出残渣必须剥掉，但 ``AI`` 这种大写词要留。"""
+    assert clean_filename(filename) == expected
+    # 剥完是可读标题：不该再判成文件名，也不该被判成创作指令。
+    assert normalize_title(filename) == (expected, "filename_clean")
+
+
+@pytest.mark.parametrize(
+    "filename",
+    ["tower-defense.html", "snake-game.html", "pride-and-prejudice.html"],
+)
+def test_pure_english_titles_are_never_stripped(filename: str) -> None:
+    """纯英文标题是孩子自己起的名字，拉丁噪声规则一个字都不能动。"""
+    assert clean_filename(filename) == filename.rsplit(".", 1)[0].replace("-", " ")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "植物大战僵尸一年级数学大作战 3D增强版",
+        "唤醒沉睡千年的声音埙的故事互动闯关",
+        "小学语文 · 易错读音字词·抢答大作战教学游戏",
+        "木兰诗离线单文件",
+        "飞天梦·时间轴宣讲卡",
+        "我们的海底世界",
+    ],
+)
+def test_real_titles_are_not_mistaken_for_creation_prompts(title: str) -> None:
+    """反例：真有信息量的长标题不能被指令判定误杀。"""
+    assert looks_like_creation_prompt(title) is False
+    assert normalize_title(title) == (title, "filename_clean")
+
+
+def test_looks_like_creation_prompt_flags_instructions_only() -> None:
+    # 指令：句号 / 中文句读 / 创作动词 / AI 对话前缀 / 指令式开头（即使很短）
+    assert looks_like_creation_prompt("帮我做一个会飞的汽车") is True
+    assert looks_like_creation_prompt("继续完成") is True
+    assert looks_like_creation_prompt("AI 对话：写一篇关于春天的作文") is True
+    assert looks_like_creation_prompt("给我画一张海底世界") is True
+    assert looks_like_creation_prompt("太阳系小网站，可以点开看每颗行星") is True
+    assert looks_like_creation_prompt("把这个想法做成会动的动画网页") is True
+    # 非指令：普通的短标题、空串
+    assert looks_like_creation_prompt("太阳系小网站") is False
+    assert looks_like_creation_prompt("海底世界") is False
+    assert looks_like_creation_prompt("") is False

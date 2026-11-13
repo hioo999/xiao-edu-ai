@@ -58,6 +58,7 @@ try:  # pragma: no cover - 只影响误用系统 python 时的提示文案
     from apps.api.app.projects.enrichment.jobs import EnrichmentJobStore
     from apps.api.app.projects.title_normalizer import (
         clean_filename,
+        looks_like_creation_prompt,
         looks_like_filename,
         normalize_title,
     )
@@ -189,9 +190,14 @@ def _title_change(row: sqlite3.Row) -> TitleChange | None:
     """按「状态判断」挑选待改标题。
 
     挑件条件 = ``title_source != 'manual'`` 且（``looks_like_filename(title)``
-    **或** ``clean_filename(title) != title``）。
+    **或** ``looks_like_creation_prompt(title)`` **或** ``clean_filename(title) != title``）。
 
-    后半截是关键：``太阳系小网站_v2_final(1)``、``03_水的循环-最终版`` 这类标题
+    中间那截是 2026-11 新加的：线上有作品把「发给助手的一句需求」直接存成了标题
+    （``做一个海底世界网页``、``AI 对话：帮我写一篇主题“我的妈妈”作文``），它们
+    既不是机器名、清洗也不会掉字，前两半都判不出来。挑件条件必须与
+    ``normalize_title`` 的判定同口径，否则规范化逻辑改了、脚本却还在按老口径漏件。
+
+    第三截同样关键：``太阳系小网站_v2_final(1)``、``03_水的循环-最终版`` 这类标题
     既不是中文短名也不是英文机器名，``looks_like_filename`` 判不出来（中文、
     无标记、长度合法），但清洗确实会掉扩展名 / 版本号 / 下划线 / 日期 —— 它们
     正是用户在展厅里看到的「机器名」。只判前一半会让存量回填一件都不改。
@@ -199,7 +205,7 @@ def _title_change(row: sqlite3.Row) -> TitleChange | None:
     title = str(row["title"] or "")
     if str(row["title_source"] or "") == TITLE_SOURCE_MANUAL:
         return None
-    if not looks_like_filename(title) and clean_filename(title) == title:
+    if not looks_like_filename(title) and not looks_like_creation_prompt(title) and clean_filename(title) == title:
         return None
     after, source = normalize_title(title)
     if not after or after == title:

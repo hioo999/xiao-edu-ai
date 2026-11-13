@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
+from apps.api.app.projects.title_normalizer import looks_like_creation_prompt, looks_like_filename
+
 #: 作品类型词。与 frontend 的 kind 一一对应。
 KIND_NOUNS: dict[str, str] = {
     "webpage": "网页作品",
@@ -390,7 +392,10 @@ def summary_violations(text: str, *, prompt: str = "", title: str = "") -> list[
     for pattern in FORBIDDEN_SUMMARY_PATTERNS:
         matched = re.search(pattern, narrative)
         if matched is not None:
-            problems.append(f"含禁用表述「{re.sub(r'^[。！？；，、 \n]+', '', matched.group(0))}」")
+            # 反斜杠先算在 f-string 外面：部署镜像是 Python 3.11，
+            # 该版本不允许 f-string 表达式内出现反斜杠（3.12 才放开）。
+            excerpt = re.sub(r"^[。！？；，、 \n]+", "", matched.group(0))
+            problems.append(f"含禁用表述「{excerpt}」")
     if _EMOJI_PATTERN.search(value):
         problems.append("含 emoji")
     if _copies_prompt(value, prompt):
@@ -421,3 +426,99 @@ def _is_only_title(value: str, title: str) -> bool:
 def _clip(text: str, limit: int) -> str:
     value = (text or "").strip()
     return value[:limit]
+
+
+# ---------------------------------------------------------------------------
+# AI 标题：兜底命名（未命名作品 / 作品 · 第一版）的最后一根救命稻草
+# ---------------------------------------------------------------------------
+
+#: 给模型的期望字数区间（写进提示词）与校验区间（判候选标题）。
+#: 校验区间刻意比期望宽：模型偶尔会给到 15 个字，只要不失礼就别浪费一次调用。
+TITLE_TARGET_RANGE = (4, 14)
+TITLE_MIN_CHARS = 2
+TITLE_MAX_CHARS = 16
+
+#: 标题里一律不许出现的标点：书名号、引号、括号、句读。
+#: 分隔点 ``·`` 不在此列——「飞天梦·时间轴宣讲卡」这种写法是合理的标题。
+FORBIDDEN_TITLE_CHARS = "，。、；：！？…《》〈〉「」『』“”‘’\"'（）()【】[]"
+
+#: 标题里的版本词 / 版本号。对家长零信息量，且会让同一作品的标题在一轮轮重生成中漂移。
+#: ``v2`` 这类写法也要拦：它和被清洗掉的文件名残留是同一类东西。
+TITLE_VERSION_PATTERN = re.compile(
+    r"第\s*[一二三四五六七八九十0-9]+\s*版|(?:初稿|终稿|定稿|修改版|新版|旧版|终版)|final|(?<![A-Za-z0-9])v\d+",
+    re.IGNORECASE,
+)
+
+
+def title_prompt(*, kind: str = "", prompt: str = "", grade_min: int = 3, grade_max: int = 6, current_title: str = "") -> str:
+    """拼出「给这件作品起一个中文标题」的指令。
+
+    给模型的只有两样东西：这件作品是什么品类，以及创作者当时的需求原句。原句常常
+    就是被误当成标题的那句话，所以必须显式禁止照抄——否则模型会把
+    「做一个魔法书首页，点击按钮后出现会发光的咒语卡片」原样还回来。
+
+    Args:
+        kind: 作品类型，决定「网页作品 / AI 绘画」这类品类词。
+        prompt: 创作者当时的需求原句，可为空。
+        grade_min: 年级下限，只影响「读者是谁」这句。
+        grade_max: 年级上限。
+        current_title: 当前标题（多半是「未命名作品」），用于提醒模型别照抄。
+
+    Returns:
+        一段中文指令，只要求模型输出标题本身。
+    """
+    low, high = TITLE_TARGET_RANGE
+    lines = ["你要给一件" + kind_noun(kind) + "作品起一个中文标题。"]
+    if current_title.strip():
+        lines.append("现在的标题（多半是文件名清洗出来的，几乎没有信息量，不要照抄）：" + _clip(current_title.strip(), 40))
+    if prompt.strip():
+        lines.append("创作者当时的需求（只用来理解这件作品讲了什么，禁止照抄原句）：" + _clip(prompt.strip(), 120))
+    lines.extend(
+        [
+            "要求：" + str(low) + "–" + str(high) + " 个字，只输出标题本身。",
+            "不要书名号、不要引号、不要标点、不要序号与版本号；不要「作品」「标题：」这类前缀；不要分行。",
+            "标题要具体到这件作品的内容，家长一眼能看出孩子在做什么。",
+            "禁止出现：AI、人工智能、大模型。",
+            "读者是" + grade_band(grade_min, grade_max) + "学生的家长。",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def title_violations(text: str, *, kind: str = "") -> list[str]:
+    """返回候选标题的违规原因列表；空列表表示合格，可以落库。
+
+    校验器与 :func:`title_prompt` 的要求一一对应，并且额外复用标题提纯那边的两条
+    判定：模型偶尔会把需求原句原样还回来（``looks_like_creation_prompt``），或者给
+    一个文件名（``looks_like_filename``），这两种都必须拦住。
+
+    Args:
+        text: 模型给出的候选标题。
+        kind: 作品类型，仅用于日志与调用方对称（标题规则与品类无关）。
+
+    Returns:
+        违规原因列表。
+    """
+    value = (text or "").strip()
+    problems: list[str] = []
+    if not value:
+        return ["标题为空"]
+    if "\n" in value or "\r" in value:
+        problems.append("标题含换行")
+    length = summary_length(value)
+    if length < TITLE_MIN_CHARS:
+        problems.append(f"标题过短（{length} 字）")
+    if length > TITLE_MAX_CHARS:
+        problems.append(f"标题过长（{length} 字）")
+    hits = [character for character in value if character in FORBIDDEN_TITLE_CHARS]
+    if hits:
+        problems.append(f"标题含标点「{hits[0]}」")
+    if TITLE_VERSION_PATTERN.search(value) is not None:
+        problems.append("标题含版本词")
+    if _EMOJI_PATTERN.search(value) is not None:
+        problems.append("标题含 emoji")
+    if looks_like_filename(value):
+        problems.append("标题像文件名")
+    if looks_like_creation_prompt(value):
+        problems.append("标题像创作指令")
+    return problems

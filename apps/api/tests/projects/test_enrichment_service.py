@@ -94,13 +94,46 @@ class FakeTextGateway:
 
     def generate_text(self, organization_id: str, prompt: str, **kwargs):
         self.instructions.append(prompt)
+        return _text_result(self._content)
 
-        class _Result:
-            pass
 
-        result = _Result()
-        result.content = self._content
-        return result
+def _text_result(content: str):
+    """``generate_text`` 的返回值只需要一个 ``content`` 字段。"""
+
+    class _Result:
+        pass
+
+    result = _Result()
+    result.content = content
+    return result
+
+
+class RoutingTextGateway:
+    """按指令分流：起标题回 ``title``，写简介回 ``summary``。
+
+    简介任务现在会在末尾顺手救一次兜底标题，同一个 gateway 要能分开回答两种指令，
+    否则「标题不合格」和「简介不合格」会混在一起，测不出真正的原因。
+    """
+
+    TITLE_MARKER = "起一个中文标题"
+
+    def __init__(self, *, title: str = "", summary: str = "", title_error: Exception | None = None) -> None:
+        self.title = title
+        self.summary = summary
+        self.title_error = title_error
+        self.instructions: list[str] = []
+
+    @property
+    def title_instructions(self) -> list[str]:
+        return [prompt for prompt in self.instructions if self.TITLE_MARKER in prompt]
+
+    def generate_text(self, organization_id: str, prompt: str, **kwargs):
+        self.instructions.append(prompt)
+        if self.TITLE_MARKER in prompt:
+            if self.title_error is not None:
+                raise self.title_error
+            return _text_result(self.title)
+        return _text_result(self.summary)
 
 
 @pytest.fixture
@@ -192,12 +225,13 @@ def test_counters_and_stats(jobs: EnrichmentJobStore) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _service(catalog, jobs, *, registry=None, media_gateway=None, text_gateway=None) -> EnrichmentService:
+def _service(catalog, jobs, *, registry=None, media_gateway=None, text_gateway=None, audit_log=None) -> EnrichmentService:
     return EnrichmentService(
         catalog, jobs,
         providers=registry if registry is not None else FakeRegistry(),
         model_gateway=text_gateway,
         media_gateway=media_gateway if media_gateway is not None else FakeMediaGateway(),
+        audit_log=audit_log,
     )
 
 
@@ -522,6 +556,98 @@ def test_no_text_model_raises_unavailable(catalog, jobs) -> None:
 
     with pytest.raises(EnrichmentUnavailable):
         service._process_summary(jobs.get(job.job_id), asset)
+
+
+# ---------------------------------------------------------------------------
+# AI 标题：把兜底命名救回来
+# ---------------------------------------------------------------------------
+
+GOOD_SUMMARY = "孩子们把水的三态变化做成了可以点的动画，每一页都能看到水滴变成水蒸气再落回地面。"
+
+
+def test_fallback_title_is_replaced_by_a_valid_ai_title(catalog, jobs) -> None:
+    """兜底标题（「未命名网页作品」）必须能被 AI 换掉，且简介照常写入。"""
+    audit = RecordingAudit()
+    asset = seed(catalog, title="未命名网页作品", title_source="fallback")
+    gateway = RoutingTextGateway(title="会发光的魔法书首页", summary=GOOD_SUMMARY)
+    service = _service(catalog, jobs, text_gateway=gateway, audit_log=audit)
+
+    service.enqueue(asset, "summary")
+    job = jobs.claim_next()
+    service.process(job)
+
+    updated = catalog.get(asset.asset_id, "org-001")
+    assert updated.title == "会发光的魔法书首页"
+    assert updated.title_source == "ai"
+    # 简介不受影响，任务也是成功的
+    assert updated.summary == GOOD_SUMMARY and updated.summary_source == "ai"
+    assert jobs.get(job.job_id).state == SUCCEEDED
+    assert "work.title_generated" in audit.actions
+    # 指令里必须带上品类词与「禁止照抄」的要求
+    instruction = gateway.title_instructions[0]
+    assert "网页作品" in instruction
+    assert "禁止照抄原句" in instruction
+
+
+@pytest.mark.parametrize(
+    "bad_title",
+    [
+        "《会发光的魔法书》",  # 书名号
+        "继续完成",  # 就是被误当成标题的那句需求
+        "魔法书首页_v2",  # 版本号残留
+        "太阳系",  # 只有三个字：太短（且像单个词，不进标题池）
+        "会发光的魔法书首页😀",  # emoji
+        "第一版",  # 版本词
+    ],
+)
+def test_invalid_ai_title_keeps_the_original(catalog, jobs, bad_title: str) -> None:
+    """候选标题不合格时保持原值，绝不把第二个坏标题写进库里。"""
+    asset = seed(catalog, title="未命名网页作品", title_source="fallback")
+    gateway = RoutingTextGateway(title=bad_title, summary=GOOD_SUMMARY)
+    service = _service(catalog, jobs, text_gateway=gateway)
+
+    service.enqueue(asset, "summary")
+    job = jobs.claim_next()
+    service.process(job)
+
+    updated = catalog.get(asset.asset_id, "org-001")
+    assert updated.title == "未命名网页作品"
+    assert updated.title_source == "fallback"
+    # 简介仍然写成，任务仍然成功
+    assert updated.summary == GOOD_SUMMARY
+    assert jobs.get(job.job_id).state == SUCCEEDED
+
+
+def test_model_failure_on_the_title_never_fails_the_summary_job(catalog, jobs) -> None:
+    """起标题崩了只允许留日志：简介任务的成败不能被它拖下水。"""
+    asset = seed(catalog, title="未命名网页作品", title_source="fallback")
+    gateway = RoutingTextGateway(title="", summary=GOOD_SUMMARY, title_error=RuntimeError("供应商 500"))
+    service = _service(catalog, jobs, text_gateway=gateway)
+
+    service.enqueue(asset, "summary")
+    job = jobs.claim_next()
+    service.process(job)
+
+    updated = catalog.get(asset.asset_id, "org-001")
+    assert updated.title == "未命名网页作品" and updated.title_source == "fallback"
+    assert updated.summary == GOOD_SUMMARY
+    assert jobs.get(job.job_id).state == SUCCEEDED
+
+
+@pytest.mark.parametrize("title_source", ["manual", "filename_clean", "ai"])
+def test_only_fallback_titles_are_rewritten(catalog, jobs, title_source: str) -> None:
+    """老师起的、文件名清洗出来的、已经由 AI 起过的标题，一个字都不许动。"""
+    asset = seed(catalog, title="海底世界探秘", title_source=title_source)
+    gateway = RoutingTextGateway(title="另一个完全不同标题", summary=GOOD_SUMMARY)
+    service = _service(catalog, jobs, text_gateway=gateway)
+
+    service.enqueue(asset, "summary")
+    service.process(jobs.claim_next())
+
+    updated = catalog.get(asset.asset_id, "org-001")
+    assert updated.title == "海底世界探秘"
+    assert updated.title_source == title_source
+    assert gateway.title_instructions == []
 
 
 # ---------------------------------------------------------------------------

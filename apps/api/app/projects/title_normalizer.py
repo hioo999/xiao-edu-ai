@@ -8,8 +8,13 @@ worker 进程、测试里任意调用，结果完全可复现。
 两条出口：
 
 * ``normalize_title`` —— 名字本身还能读，返回 ``("太阳系小网站", "filename_clean")``；
-* 名字已经无法读（``demo``、``新建文档1``、纯数字），退到兜底命名，返回
-  ``(..., "fallback")``，由调用方决定是否落库。
+* 名字已经无法读（``demo``、``新建文档1``、纯数字、**中转来的创作指令**），退到兜底
+  命名，返回 ``(..., "fallback")``，由调用方决定是否落库；``fallback`` 的作品再由
+  富化 worker 用 AI 起一个真标题（见 ``enrichment/service.py::_maybe_generate_title``）。
+
+第三类出口是 2026-11 线上库暴露出来的：老师把「生成时发给助手的一句话」直接存成了
+作品标题（``做一个魔法书首页，点击按钮后出现会发光的咒语卡片。``），它既不是文件名
+也不是标题，:func:`looks_like_creation_prompt` 负责识别。
 """
 
 from __future__ import annotations
@@ -97,6 +102,61 @@ _CJK_RUN = re.compile(f"[{_CJK}]+")
 _TRAILING_PUNCTUATION = re.compile(r"^[\s\-—–_.,，。、!！?？;；:：·…]+|[\s\-—–_.,，。、!！?？;；:：·…]+$")
 
 
+#: 汇入时文件名里混着的**英文占位词**：它们不含任何内容，只是平台或导出工具的痕迹。
+#: 只做全词删除（前后不能紧挨字母数字），否则 ``news`` 里的 ``new``、``indexes`` 里的
+#: ``index`` 会被误伤。
+LATIN_NOISE_WORDS = (
+    "web", "html", "htm", "h5", "site", "website", "demo", "test",
+    "new", "copy", "final", "tmp", "temp", "src", "index",
+)
+
+_LATIN_NOISE_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9])(?:" + "|".join(LATIN_NOISE_WORDS) + r")(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+
+#: 尾部「空格 + 全小写英文词」：作者拼音或班级缩写尾缀（``web-世说新语-xiao`` → ``xiao``）。
+#: 只认全小写 2–8 个字母，且只删一次——``AI`` / ``3D`` 这类大写词必须留着。
+_TRAILING_LATIN_SUFFIX = re.compile(r"\s+[a-z]{2,8}$")
+
+#: 创作 / 交互动词。出现这些词说明这串字是「发给助手的一句话」，不是标题。
+CREATION_VERBS = (
+    "点击", "弹出", "帮我", "帮我想", "做一个", "做一件", "写一篇", "写一个",
+    "画一张", "画一幅", "生成一个", "做成", "我要", "给我", "继续",
+)
+
+#: 指令式**开头**：这类串可能短到「继续完成」四个字，靠 :data:`CREATION_VERBS` 的
+#: 长度阈值（≥10 字）永远兜不住，必须单独按开头判。
+INSTRUCTION_PREFIXES = (
+    "继续", "帮我", "给我", "我要", "做成", "做一个", "做一件",
+    "写一篇", "写一个", "画一张", "画一幅", "生成一个",
+)
+
+#: 中转指令的固定前缀：助手对话被当成需求原句存了下来。
+_AI_DIALOGUE_PREFIXES = ("AI 对话：", "AI对话：", "AI 对话:", "AI对话:", "AI 对话 ：")
+
+#: 中文句读：标题里不会这么用标点。
+_SENTENCE_PUNCTUATION = "，、；！？…"
+
+#: 零信息量的版本词。关键词等于它时按「没有关键词」处理，不再拼成「作品 · 第一版」。
+VERSION_WORD_PATTERN = re.compile(
+    r"^第\s*[一二三四五六七八九十0-9]+\s*版$|^(?:初稿|终稿|定稿|修改|新版|旧版|终版)$"
+)
+
+#: 所有「类型词」——扩展名能推出来的那些，加上兜底的「作品」。
+_KNOWN_TYPE_WORDS = tuple(sorted({*_EXTENSION_TYPE_WORDS.values(), DEFAULT_TYPE_WORD}, key=len, reverse=True))
+
+#: 只有品类意义的词：它们不是内容，拼进标题等于自说自话。
+_CATEGORY_ONLY_KEYWORDS = frozenset(
+    {*_KNOWN_TYPE_WORDS, "网页", "课件", "绘画", "音乐", "视频", "故事", "课程", "报告", "图片", "文档"}
+)
+
+#: 兜底命名的形状：``类型词 · 关键词``。
+_FALLBACK_SHAPE_PATTERN = re.compile(
+    r"^(?:" + "|".join(_KNOWN_TYPE_WORDS) + r")\s*·\s*(.+)$"
+)
+
+
 def type_word_for(filename: str) -> str:
     """Returns the human type noun for a file name's extension."""
     extension = _extension_of(filename)
@@ -125,8 +185,29 @@ def _strip_extension(name: str) -> str:
     return name
 
 
+def _strip_latin_noise(value: str) -> str:
+    """剥掉中文标题里混着的英文占位词与拼音尾缀。
+
+    只在**结果含中文**时生效：``tower defense`` / ``snake game`` / ``pride and
+    prejudice`` 是孩子自己起的英文名，一个词都不能动；而 ``web 世说新语 xiao``
+    里的 ``web`` 与 ``xiao`` 只是导出工具和作者拼音的残渣。
+
+    Args:
+        value: 已经过分隔符归一与中文空格合并的中间结果。
+
+    Returns:
+        剥完噪声的串；若剥完一个汉字都不剩，说明命中的词本身就是内容，返回原串。
+    """
+    if _CJK_RUN.search(value) is None:
+        return value
+    stripped = re.sub(r"\s+", " ", _LATIN_NOISE_PATTERN.sub(" ", value)).strip()
+    if _CJK_RUN.search(stripped) is None:
+        return value
+    return _TRAILING_LATIN_SUFFIX.sub("", stripped)
+
+
 def clean_filename(filename: str) -> str:
-    """文件名 → 干净标题（不含扩展名、版本号、日期、教学前缀）。
+    """文件名 → 干净标题（不含扩展名、版本号、日期、教学前缀、拉丁噪声）。
 
     不做可读性判断，也不做兜底；需要兜底请用 :func:`normalize_title`。
     """
@@ -141,12 +222,46 @@ def clean_filename(filename: str) -> str:
     value = re.sub(r"[_\-—–]+", " ", value)
     value = re.sub(r"\s+", " ", value)
     value = re.sub(f"(?<=[{_CJK}，。！？；：、])\\s+(?=[{_CJK}，。！？；：、])", "", value)
+    value = _strip_latin_noise(value)
     value = _TRAILING_PUNCTUATION.sub("", value)
     # 最后一道硬约束：任何结果都不得含路径分隔符、下划线、裸版本号。
     value = re.sub(r"[\\/_]", " ", value)
     value = re.sub(r"(?<![A-Za-z0-9])v\d+", " ", value, flags=re.IGNORECASE)
     value = re.sub(r"\s+", " ", value)
     return _TRAILING_PUNCTUATION.sub("", value).strip()
+
+
+def looks_like_creation_prompt(text: str) -> bool:
+    """True 表示「这串字是发给助手的一句指令」，不能当标题用。
+
+    线上真实案例：``做一个魔法书首页，点击按钮后出现会发光的咒语卡片。`` 被当成了
+    作品标题，展厅里家长看到的就是一句需求原话。四条判据：
+
+    1. 以 ``AI 对话：`` 开头 —— 中转对话被整体存了下来；
+    2. 以指令式动词开头 —— 即使短到「继续完成」四个字也要判；
+    3. 含句号 —— 标题不用句号；
+    4. 长度 ≥ 10 且含中文句读，或长度 ≥ 10 且含创作 / 交互动词。
+
+    Args:
+        text: 待判定的串（通常是清洗后的标题候选）。
+
+    Returns:
+        是否为创作指令。
+    """
+    value = (text or "").strip()
+    if not value:
+        return False
+    if value.startswith(_AI_DIALOGUE_PREFIXES):
+        return True
+    if value.startswith(INSTRUCTION_PREFIXES):
+        return True
+    if "。" in value:
+        return True
+    if len(value) < 10:
+        return False
+    if any(character in value for character in _SENTENCE_PUNCTUATION):
+        return True
+    return any(verb in value for verb in CREATION_VERBS)
 
 
 def looks_like_filename(title: str) -> bool:
@@ -212,24 +327,63 @@ def _keyword_of(cleaned: str) -> str:
     return max(runs, key=len)[:12]
 
 
-def _sequence_number(filename: str) -> int:
-    """由文件名派生的两位数序号（10-99），保证同名文件每次结果一致。"""
-    import hashlib
+def _keyword_is_informative(keyword: str) -> bool:
+    """关键词是否值得拼进兜底标题里。
 
-    digest = hashlib.sha1(filename.encode("utf-8")).hexdigest()
-    return int(digest[:8], 16) % 90 + 10
+    「第一版」「第二版」这类版本词、以及「继续完成」「帮我写一篇主题」这类指令残片，
+    对家长都是零信息量：拼成「作品 · 第一版」「作品 · 继续完成」只会比「未命名作品」
+    更难看。这类一律按「没有关键词」处理，交给 AI 标题去救。
+
+    品类词同样不算信息量：``未命名网页作品`` 剥掉「未命名」后只剩「网页作品」，再拼成
+    「网页作品 · 网页作品」就是纯粹的自说自话。
+    """
+    if not keyword:
+        return False
+    if VERSION_WORD_PATTERN.match(keyword) is not None:
+        return False
+    if keyword in _CATEGORY_ONLY_KEYWORDS:
+        return False
+    return not looks_like_creation_prompt(keyword)
+
+
+def _untitled_title(cleaned: str, type_word: str) -> str:
+    """拼「未命名类型词」；已经是这个形状时原样返回。
+
+    幂等性要求：``normalize_title`` 对自己产出的兜底标题必须保持不变。否则回填脚本
+    第二次跑会把「未命名网页作品」改成「未命名作品」（标题里没有扩展名，类型词推不出
+    来），一件作品的标题被自己的清洗逻辑反复改写。
+    """
+    value = (cleaned or "").strip()
+    if value.startswith("未命名") and value[len("未命名"):] in _KNOWN_TYPE_WORDS:
+        return value
+    return f"未命名{type_word}"
+
+
+def _is_stale_fallback(value: str) -> bool:
+    """「作品 · 第一版」这类**旧兜底命名**要不要重算。
+
+    旧版本会给没有关键词的文件名拼一个两位数序号，或把版本词当关键词拼成
+    「作品 · 第一版」。这类串既不是文件名也不是标题，只有按兜底重算一遍才对；
+    而「AI 绘画 · 海底世界探秘」这种带真关键词的兜底命名必须原样保留（幂等）。
+    """
+    matched = _FALLBACK_SHAPE_PATTERN.match((value or "").strip())
+    if matched is None:
+        return False
+    return not _keyword_is_informative(matched.group(1).strip())
 
 
 def fallback_title(filename: str) -> str:
-    """读不出标题时的兜底命名：``类型词 · 关键词`` / ``类型词 NN`` / ``未命名类型词``。"""
+    """读不出标题时的兜底命名：``类型词 · 关键词`` / ``未命名类型词``。
+
+    只有两个出口，**不再带随机序号**：序号（「作品 87」）对家长毫无意义，还会在后续
+    的模板句里被当成「主题词」再引用一次。真需要标题的作品由富化 worker 用 AI 起名。
+    """
     type_word = type_word_for(filename)
     cleaned = clean_filename(filename)
     keyword = _keyword_of(cleaned)
-    if keyword:
+    if _keyword_is_informative(keyword):
         return f"{type_word} · {keyword}"
-    if cleaned and any(character.isalnum() for character in cleaned):
-        return f"{type_word} {_sequence_number(filename):02d}"
-    return f"未命名{type_word}"
+    return _untitled_title(cleaned, type_word)
 
 
 def normalize_title(filename: str) -> tuple[str, str]:
@@ -238,14 +392,16 @@ def normalize_title(filename: str) -> tuple[str, str]:
     ``title_source`` 取值：
 
     * ``filename_clean`` —— 文件名本身就能读，只是清了噪声；
-    * ``fallback`` —— 文件名不可读，用了兜底命名。
+    * ``fallback`` —— 文件名不可读，或这串字其实是创作指令，用了兜底命名。
     """
     # 先看原始文件名（未清洗）：``IMG_20241106_1430.jpg`` 里的 ``IMG_`` 会被
     # 清洗成空格，再判就晚了。命中标记直接兜底，不进清洗流程。
     if _looks_like_raw_machine_name(_strip_extension(_basename(filename))):
         return _clip(fallback_title(filename)), "fallback"
     cleaned = clean_filename(filename)
-    if not looks_like_filename(cleaned):
+    # 文件名的三个反例：机器名、「发给助手的一句需求」（清洗后可能已经看不出句号，
+    # 所以判定函数自带指令式开头规则）、以及旧版兜底命名（「作品 · 第一版」）。
+    if not looks_like_filename(cleaned) and not looks_like_creation_prompt(cleaned) and not _is_stale_fallback(cleaned):
         return _clip(cleaned), "filename_clean"
     return _clip(fallback_title(filename)), "fallback"
 

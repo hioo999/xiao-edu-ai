@@ -418,7 +418,55 @@ class EnrichmentService:
             fallback = prompts.template_summary(kind=asset.kind, grade=asset.grade_min, keyword=keyword)
             self._catalog.apply_enrichment(asset.asset_id, asset.organization_id, summary=fallback, summary_source="template")
             _LOGGER.info("简介改写失败，已用模板句 asset=%s 原因=%s", asset.asset_id, last_problems)
+        # 兜底标题的作品在这里「顺手」救一次：一件事只花一次文字模型调用，且任何异常
+        # 都不许影响简介任务本身的成败。
+        self._maybe_generate_title(asset)
         self._jobs.mark_succeeded(job.job_id)
+
+    def _maybe_generate_title(self, asset: CreativeAsset) -> CreativeAsset:
+        """给 ``title_source == 'fallback'`` 的作品用 AI 起一个真标题。
+
+        兜底命名（「未命名网页作品」「作品 · 第一版」）能上墙但不好看；线上 58 件里
+        有 8 件属于这一类。这里不新开 job kind、不动账本表：直接借简介任务的这次
+        worker 轮次再调一次文字模型。
+
+        硬约束：
+
+        * 只处理 ``fallback``——``filename_clean`` / ``manual`` 的标题一个字都不许动；
+        * 候选标题必须先过 :func:`prompts.title_violations`，不合格就保持原值；
+        * 任何异常只记日志，绝不让简介任务失败。
+
+        Args:
+            asset: 正在处理的作品（简介已经写回）。
+
+        Returns:
+            更新后的作品；没有改动时返回入参本身。
+        """
+        if (asset.title_source or "") != "fallback":
+            return asset
+        if self._model_gateway is None:
+            return asset
+        try:
+            instruction = prompts.title_prompt(
+                kind=asset.kind,
+                prompt=asset.prompt,
+                grade_min=asset.grade_min,
+                grade_max=asset.grade_max,
+                current_title=asset.title,
+            )
+            generated = self._model_gateway.generate_text(asset.organization_id, instruction)
+            candidate = _first_line(getattr(generated, "content", "") or "")
+            problems = prompts.title_violations(candidate, kind=asset.kind)
+            if problems:
+                _LOGGER.info("AI 标题不合格，保持原值 asset=%s 原因=%s 候选=%s", asset.asset_id, problems, candidate[:40])
+                return asset
+            updated = self._catalog.apply_enrichment(asset.asset_id, asset.organization_id, title=candidate, title_source="ai")
+            self._record_audit(asset, "work.title_generated")
+            _LOGGER.info("AI 标题已写入 asset=%s title=%s", asset.asset_id, candidate)
+            return updated
+        except Exception:  # pragma: no cover - 起标题失败不影响简介
+            _LOGGER.info("AI 标题生成失败 asset=%s", asset.asset_id, exc_info=True)
+            return asset
 
     def _outline_for(self, asset: CreativeAsset) -> dict[str, object] | None:
         if asset.kind != "document" or self._uploads is None:
@@ -481,6 +529,18 @@ class EnrichmentService:
             return bool(self._providers.resolve_candidates(organization_id, ModelCapability.TEXT))
         except Exception:  # pragma: no cover
             return False
+
+
+def _first_line(text: str) -> str:
+    """只取第一行并去掉首尾空白。
+
+    刻意**不做**任何修复（不剥引号、不删标点）：模型加了引号就该被校验器拦下来，
+    这样「不合格」才有信息量，而不是被代码悄悄补救掉。
+    """
+    value = (text or "").strip()
+    if not value:
+        return ""
+    return value.splitlines()[0].strip()
 
 
 def _rewrite_instruction(instruction: str, problems: list[str]) -> str:

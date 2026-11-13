@@ -529,8 +529,12 @@ class CreativeAssetCatalog:
 
         只允许写入富化相关字段，**绝不**触碰 ``review_state`` / ``work_state`` /
         ``visibility``——封面或简介生成失败不能阻塞审核与上墙。
+
+        ``title`` 从 2026-11 起在白名单里：兜底标题（「未命名网页作品」）由 AI 在简介
+        任务里就地换掉，写回时只动 ``title`` 与 ``title_source``，且只能从
+        ``fallback`` 改成 ``ai``（判定在 ``EnrichmentService._maybe_generate_title``）。
         """
-        allowed = {"summary", "summary_source", "cover_url", "cover_source", "cover_prompt", "cover_locked", "summary_locked", "title_source", "cover_error"}
+        allowed = {"summary", "summary_source", "cover_url", "cover_source", "cover_prompt", "cover_locked", "summary_locked", "title", "title_source", "cover_error"}
         unknown = set(changes) - allowed
         if unknown:
             raise ValueError(f"unsupported enrichment fields: {sorted(unknown)}")

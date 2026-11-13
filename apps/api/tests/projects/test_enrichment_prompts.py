@@ -251,3 +251,88 @@ def test_kind_and_grade_helpers() -> None:
     assert prompts.base_noun("document") == "课件"
     assert prompts.grade_band(3, 3) == "小学 3 年级"
     assert prompts.grade_band(3, 6) == "小学 3 到 6 年级"
+
+
+# ---------------------------------------------------------------------------
+# AI 标题：指令与校验
+# ---------------------------------------------------------------------------
+
+
+def test_title_prompt_carries_kind_word_length_and_copy_ban() -> None:
+    text = prompts.title_prompt(
+        kind="webpage",
+        prompt="做一个魔法书首页，点击按钮后出现会发光的咒语卡片。",
+        grade_min=3,
+        grade_max=6,
+        current_title="未命名网页作品",
+    )
+
+    assert "网页作品" in text
+    # 长度要求是 4–14 个字
+    assert "4–14 个字" in text
+    # 需求原句只用于理解，必须显式禁止照抄
+    assert "禁止照抄原句" in text
+    assert "魔法书首页" in text
+    # 读者定位与禁用词
+    assert "小学 3 到 6 年级" in text
+    assert "禁止出现：AI、人工智能、大模型" in text
+    # 当前标题只作为「不要照抄」的参照
+    assert "未命名网页作品" in text
+
+
+def test_title_prompt_works_without_a_prompt_or_a_current_title() -> None:
+    text = prompts.title_prompt(kind="image")
+
+    assert "AI 绘画" in text
+    assert "禁止照抄原句" not in text
+    assert "现在的标题" not in text
+    # 任何情况下都必须带这两条硬要求
+    assert "只输出标题本身" in text and "不要分行" in text
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        "会发光的魔法书首页",
+        "我的太阳系探索网页",
+        "海底世界闯关",
+        "snake game",
+        "飞天梦·时间轴宣讲卡",
+        "水的三态变化课件",
+    ],
+)
+def test_real_titles_pass_the_title_validator(good: str) -> None:
+    assert prompts.title_violations(good) == [], prompts.title_violations(good)
+
+
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        ("", "标题为空"),
+        ("《会发光的魔法书》", "标点"),
+        ("会发光的魔法书。", "标点"),
+        ('"魔法书首页"', "标点"),
+        ("第一版", "版本词"),
+        ("魔法书首页_v2", "版本词"),
+        ("魔法书 final", "版本词"),
+        ("会发光的魔法书首页😀", "emoji"),
+        ("这是一个特别特别特别特别特别特别长的标题超过十六个字了", "过长"),
+        ("未命名网页作品", "文件名"),
+        ("继续完成", "创作指令"),
+        ("做一个魔法书首页，点击按钮后出现会发光的咒语卡片。", "创作指令"),
+        ("第一行\n第二行", "换行"),
+    ],
+)
+def test_bad_titles_are_flagged_with_a_reason(bad: str, reason: str) -> None:
+    problems = prompts.title_violations(bad)
+
+    assert problems != [], bad
+    assert any(reason in problem for problem in problems), problems
+
+
+def test_title_validator_never_returns_duplicate_reasons() -> None:
+    """同一句里多个坏点各报一条，但不能把同一条重复报两遍。"""
+    problems = prompts.title_violations("《第一版》😀")
+
+    assert len(problems) == len(set(problems)), problems
+    assert len(problems) >= 2, problems

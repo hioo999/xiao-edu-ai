@@ -188,11 +188,14 @@ def test_title_update_sets_expected_title_source(seeded_db: Path, capsys: pytest
     assert "太阳系小网站" in by_title
     assert by_title["太阳系小网站"]["title_source"] == "filename_clean"
 
-    # fallback：机器名（index / 相机文件名）提不出关键词，走「类型词 + 编号」兜底。
-    fallback_titles = [title for title in by_title if title.startswith("作品")]
+    # fallback：机器名（index / 相机文件名）提不出关键词，走「未命名类型词」兜底。
+    # 2026-11 起兜底命名不再带随机序号（「作品 87」对家长零信息量），所以判的是
+    # 「未命名」前缀而不是「作品」前缀。
+    fallback_titles = [title for title in by_title if title.startswith("未命名")]
     assert len(fallback_titles) >= 1, by_title.keys()
     for title in fallback_titles:
         assert by_title[title]["title_source"] == "fallback"
+        assert not any(character.isdigit() for character in title), title
     # 相机文件名不许把「IMG 1430」这种半机器标题留在展厅里
     assert not any("IMG" in title.upper() for title in by_title)
 
@@ -473,3 +476,48 @@ def test_legacy_titles_with_version_noise_are_normalized(tmp_path: Path, capsys:
     finally:
         connection.close()
     assert after == {"水的循环": "filename_clean", "太阳系小网站": "filename_clean"}
+
+
+def test_creation_prompts_stored_as_titles_are_replaced(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """线上 58 件里有 4 件把「发给助手的一句需求」存成了标题。
+
+    ``做一个海底世界网页`` 这类既是中文、又没有机器名标记、清洗也不会掉字，
+    只按「是文件名」或「清洗有变化」挑件会一件都挑不出来，回填等于没跑。
+    """
+    db_path = tmp_path / "platform.db"
+    catalog = CreativeAssetCatalog(str(db_path))
+    cases = (
+        ("做一个海底世界网页", "webpage"),
+        ("AI 对话：帮我写一篇主题“我的妈妈”作文", "text"),
+        ("继续完成。", "webpage"),
+        ("点击麽法收会弹出不一样的效果。。。", "webpage"),
+    )
+    for title, kind in cases:
+        catalog.create(
+            project_id="project-prompt", organization_id=ORGANIZATION_ID, owner_user_id="student-001",
+            kind=kind, title=title, preview_url="", prompt="", title_source="legacy",
+        )
+
+    assert main(["--db", str(db_path)]) == 0
+    output = capsys.readouterr().out
+
+    assert "扫描 4 件" in output
+    assert "标题待改 4" in output
+    # 四件都落到「未命名类型词」兜底：需求原句不能留在展厅里
+    assert "「做一个海底世界网页」→「未命名作品」" in output
+
+    assert main(["--db", str(db_path), "--confirm"]) == 0
+    capsys.readouterr()
+    connection = _connect(db_path)
+    try:
+        after = [
+            dict(row)
+            for row in connection.execute("select title, title_source from creative_assets order by title").fetchall()
+        ]
+    finally:
+        connection.close()
+    assert [row["title"] for row in after] == ["未命名作品"] * 4
+    assert {row["title_source"] for row in after} == {"fallback"}
+    # 幂等：再跑一遍一件都不改
+    assert main(["--db", str(db_path), "--confirm"]) == 0
+    assert "标题待改 0" in capsys.readouterr().out
