@@ -3,7 +3,7 @@
   --html-muted: #60739b;
   --html-line: #dce9f7;
   min-width: 0;
-  padding: 24px clamp(16px, 3vw, 36px) 48px !important;
+  padding: 20px var(--creation-pad, clamp(14px, 3vw, 36px)) 40px !important;
   color: var(--html-ink) !important;
   background: radial-gradient(circle at 7% 6%, #e0f3ff 0, transparent 27%), linear-gradient(180deg, #e5f7ff 0%, #f8fbff 58%, #fff4dc 100%) !important;
 }
@@ -37,14 +37,14 @@
 .html-workspace .workspace-actions button:hover,
 .html-workspace .workspace-actions a:hover { transform: translateY(-2px); }
 
-.html-workspace .workspace-grid { display: grid; grid-template-columns: minmax(0, 450px) minmax(0, 1fr) !important; gap: 20px; max-width: 1320px !important; min-height: 0 !important; align-items: start; }
+.html-workspace .workspace-grid { display: grid; width: 100%; grid-template-columns: minmax(0, 450px) minmax(0, 1fr) !important; gap: 20px; max-width: var(--creation-rail, 1400px) !important; margin-inline: auto !important; min-height: 0 !important; align-items: start; }
 .html-workspace .chat-panel,
 .html-workspace .preview-panel { min-width: 0; border: 3px solid #fff !important; border-radius: 26px !important; background: #fffffff0 !important; box-shadow: 0 18px 38px #5677a11f !important; }
 
 /* 宽屏：整页不滚动，对话栏吃满剩余高度，输入框始终在视口内 */
 @media (min-width: 1101px) {
-  .html-workspace.workspace-shell { display: flex; height: 100vh; height: 100dvh; flex-direction: column; overflow: hidden; overflow: clip; padding-bottom: 20px !important; }
-  .html-workspace .creation-header { flex: none; margin-bottom: 12px; }
+  .html-workspace.workspace-shell { display: flex; height: 100vh; height: 100dvh; flex-direction: column; overflow: hidden; overflow: clip; padding-bottom: 16px !important; }
+  .html-workspace .creation-header { flex: none; margin-bottom: 14px; }
   .html-workspace .workspace-grid { flex: 1 1 auto; min-height: 0 !important; align-items: stretch; }
   .html-workspace .chat-panel { position: static; height: auto; min-height: 0; overflow: hidden; }
   .html-workspace .chat-messages { flex: 1 1 auto; min-height: 0; max-height: none; }
@@ -63,7 +63,7 @@
 .html-workspace .panel-heading__title { flex: 1 1 auto; overflow: hidden; min-width: 0; color: #8794b0; font-size: 12.5px; font-weight: 800; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .html-workspace .panel-heading__new { flex: none; display: inline-flex; min-height: 32px; align-items: center; padding: 5px 11px; border: 2px solid #fff !important; border-radius: 11px; color: #555ca6 !important; background: #f0efff !important; box-shadow: 0 3px 0 #dfdcf5 !important; font-size: 12px; font-weight: 900; cursor: pointer; }
 .html-workspace .panel-heading__new:hover { transform: translateY(-1px); }
-.html-workspace .chat-messages { flex: 1 1 auto; min-height: 0; max-height: none; gap: 9px; padding: 16px 18px 10px; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; }
+.html-workspace .chat-messages { flex: 1 1 auto; min-height: 0; max-height: none; gap: 9px; padding: 16px 16px 10px; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; }
 .html-workspace .chat-messages::-webkit-scrollbar { width: 8px; }
 .html-workspace .chat-messages::-webkit-scrollbar-thumb { border-radius: 8px; background: #cdd9f2; }
 .html-workspace .chat-messages::-webkit-scrollbar-track { background: transparent; }
@@ -90,7 +90,7 @@
 .html-workspace .chat-progress small { color: #8794b0; font-size: 11.5px; line-height: 1.5; }
 
 /* 预览区顶部细进度条：不在对话区也知道正在生成 */
-.html-workspace .html-preview-progress { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 17px; border-bottom: 2px solid #edf4ff; color: #5b62b8; background: #f6f5ff; font-size: 12px; font-weight: 800; }
+.html-workspace .html-preview-progress { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-bottom: 2px solid #edf4ff; color: #5b62b8; background: #f6f5ff; font-size: 12px; font-weight: 800; }
 .html-workspace .html-preview-progress em { font-style: normal; font-variant-numeric: tabular-nums; }
 .html-workspace .html-preview-progress span { position: relative; flex: 1 1 auto; overflow: hidden; height: 4px; border-radius: 999px; background: #e4e6fb; }
 .html-workspace .html-preview-progress span::after { position: absolute; inset: 0 auto 0 0; width: 36%; border-radius: 999px; background: linear-gradient(90deg, #8f8ef0, #6db9ea); content: ""; animation: html-progress-slide 1.4s ease-in-out infinite; }
@@ -125,7 +125,7 @@
 .html-workspace .web-example-pager__nav span { color: var(--html-muted); font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .html-workspace .web-example-arrow { display: inline-grid; width: 26px; height: 26px; place-items: center; padding: 0; border: 1px solid #e0e8f8; border-radius: 9px; color: #645bc2; background: #f3f1ff; box-shadow: none; cursor: pointer; }
 .html-workspace .web-example-arrow:disabled { cursor: not-allowed; opacity: .4; }
-.html-workspace .workspace-tabs { gap: 8px; padding: 13px 17px; border-bottom: 2px solid #edf4ff !important; }
+.html-workspace .workspace-tabs { gap: 8px; padding: 13px 16px; border-bottom: 2px solid #edf4ff !important; }
 .html-workspace .workspace-tabs button { min-height: 40px; padding: 8px 19px; border-radius: 12px !important; font-size: 14px; }
 .html-workspace .workspace-tabs button.is-active { color: #fff !important; background: #6d70dd !important; }
 .html-workspace .html-preview { min-height: 620px !important; border: 0 !important; border-radius: 0 0 22px 22px; }
