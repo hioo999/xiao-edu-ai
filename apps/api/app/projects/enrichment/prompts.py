@@ -462,9 +462,10 @@ PAGE_DIGEST_TEXT_CHARS = 300
 #: 摘要整体上限（含「可见文字：」前缀与「页面组成：」后缀），给提示词留余量。
 PAGE_DIGEST_MAX_CHARS = 400
 
-#: 剥完标签后不足这么多字就判定「没有正文」返回空串，让上层走薄材料分支。
+#: 剥完标签、剥完 emoji 之后不足这么多字就判定「没有正文」返回空串，让上层走薄材料分支。
 #: 线上大量网页作品只有一行 `<div id="root"></div>`，对它们返回「可见文字：」
-#: 反而会给模型一个「有材料」的假信号。
+#: 反而会给模型一个「有材料」的假信号；只有 emoji 的页面（`<div>🎉🎉🎉</div>`）
+#: 剥完同样是空串，必须一起走薄材料分支。
 PAGE_DIGEST_MIN_VISIBLE_CHARS = 20
 
 #: 输入上限。线上最大的网页作品正文有 58MB，对 58MB 字符串连着跑四遍正则会把
@@ -502,6 +503,37 @@ _PAGE_TAG_PATTERN = re.compile(r"<[^>]*>")
 #: 连续空白（含换行、制表、``&nbsp;`` 反转义出来的不换行空格）。
 _PAGE_WHITESPACE_PATTERN = re.compile(r"\s+")
 
+#: 摘要里要剥掉的 emoji。
+#:
+#: 刻意**不**复用简介校验用的 ``_EMOJI_PATTERN``：那条要连箭头一起拦，而摘要这条
+#: 绝不能剥 ``← → ↑ ↓``——「左键拖动 旋转视角」这类操作说明里箭头是有语义的。
+#:
+#: 为什么必须剥（线上实测，2026-11）：真实导入的页面标题里全是 emoji
+#: （``3D 太阳系模型 🪐``、``玉兔登月记 🌕 📝 🔢 📕 🚀 ❤️❤️❤️``）。摘要带着 emoji
+#: 进提示词，模型就照抄进简介 → :func:`summary_violations` 命中「含 emoji」→
+#: 重写一次仍照抄 → 两次都不过 → 落 :func:`template_summary` 模板句。加了正文
+#: 反而让这几件作品的简介更差，所以这一步是防「自己打自己」的。
+_PAGE_EMOJI_PATTERN = re.compile(
+    "["
+    "\U0001f000-\U0001faff"  # Emoji 主体：🪐 🌕 🚀 📝 🎉
+    "\U0001f1e6-\U0001f1ff"  # 区域指示符（国旗由两个这类码位拼成）
+    "\U00002600-\U000027bf"  # 杂项符号 + Dingbats：★ ☆ ✓ ❤ ✨
+    "\U00002b00-\U00002bff"  # 各种箭头形装饰（➔ ➜ ➤）
+    "\ufe0f"  # 变体选择符（``❤️`` 的第二个码位）
+    "\u200d"  # ZWJ：把多个 emoji 拼成一个组合图形
+    "]+"
+)
+
+#: 实测噪音字符：图标字体掉出来的装饰字形与全角符号。
+#:
+#: ``‹ ›`` 是 U+2039 / U+203A，``＋ －`` 是全角加号 / 连字符（U+FF0B / U+FF0D），
+#: 在页面里多是「‹上一步 ▣ 下一步›」这种装饰性分隔，对「页面写了什么」零信息量。
+#: 刻意只列实测到的这几个字符，**不**按区间剥：``\u3000-\u303F``（CJK 标点）与
+#: ``\uFF00-\uFFEF``（全角标点）里全是正常标点，一动就会把「，。？！」也剥没。
+_PAGE_NOISE_CHARS = "‹›▣▲■□◆●○＋－★☆♪♫"
+
+_PAGE_NOISE_PATTERN = re.compile("[" + re.escape(_PAGE_NOISE_CHARS) + "]+")
+
 #: 「页面确实有的交互能力」探测表：``(写进摘要的说法, 命中的任一特征串)``。
 #:
 #: 只在命中时才写，绝不能改成「默认写一句」：简介的每一个具体元素都要有出处，
@@ -526,9 +558,11 @@ def page_digest(html: str) -> str:
     1. 长度守卫：超过 :data:`PAGE_DIGEST_INPUT_MAX_CHARS` 只取前 2MB；
     2. 删注释、整段删 ``<script>`` / ``<style>`` / ``<svg>`` / ``<noscript>``
        （含未闭合的情形）；
-    3. 剥掉全部标签，反转义实体（``&amp;`` → ``&``），连续空白压成单空格；
-    4. 取前 :data:`PAGE_DIGEST_TEXT_CHARS` 字，截断处补 ``…``；
-    5. 检测到交互能力时追加一句「页面组成：…」。
+    3. 剥掉全部标签，反转义实体（``&amp;`` → ``&``）；
+    4. 剥掉 emoji 与装饰字形（``🪐`` / ``❤️`` / ``‹›▣``），**再**压连续空白——
+       顺序反过来会在剥掉的位置留下 ``甲  乙`` 双空格；
+    5. 取前 :data:`PAGE_DIGEST_TEXT_CHARS` 字，截断处补 ``…``；
+    6. 检测到交互能力时追加一句「页面组成：…」。
 
     产出形如::
 
@@ -564,13 +598,13 @@ def page_digest(html: str) -> str:
 
 
 def _page_visible_text(raw: str) -> str:
-    """把 HTML 压成纯可见文字：去块级标签、剥标签、反转义、压空白。
+    """把 HTML 压成纯可见文字：去块级标签、剥标签、反转义、剥 emoji、压空白。
 
     Args:
         raw: 已经做过长度守卫的 HTML 源码。
 
     Returns:
-        单行可见文字，可能为空串。
+        单行可见文字，可能为空串（只有 emoji 的页面剥完就是空串）。
     """
     text = _PAGE_COMMENT_PATTERN.sub(" ", raw)
     for pattern in _PAGE_BLOCK_PATTERNS:
@@ -580,6 +614,9 @@ def _page_visible_text(raw: str) -> str:
     # 反转义必须放在剥标签**之后**：``&lt;div&gt;`` 在浏览器里是一段可见的
     # 字面文字，先反转义就会被当成标签连内容一起删掉。
     text = unescape(text)
+    # emoji 与装饰字形必须在压空白**之前**剥：顺序反过来会留下 ``甲  乙`` 双空格。
+    text = _PAGE_EMOJI_PATTERN.sub("", text)
+    text = _PAGE_NOISE_PATTERN.sub(" ", text)
     return _PAGE_WHITESPACE_PATTERN.sub(" ", text).strip()
 
 

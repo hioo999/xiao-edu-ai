@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import re
+import time
 
 import pytest
 
@@ -459,6 +460,88 @@ def test_page_digest_unescapes_entities_after_stripping_tags() -> None:
     assert "<div>" in text
 
 
+def test_page_digest_keeps_plain_visible_text() -> None:
+    """最普通的一页：标题 + 一段正文，原样留下来，前面加 ``可见文字：``。"""
+    text = prompts.page_digest("<html><body><h1>世说新语</h1><p>三十则名士故事，按主题分组，每则配白话解说。</p></body></html>")
+
+    assert text.startswith(prompts.PAGE_DIGEST_TEXT_PREFIX)
+    assert "世说新语" in text
+    assert "三十则名士故事" in text
+
+
+def test_page_digest_strips_emoji_and_decorative_glyphs() -> None:
+    """线上真实导入页的标题里全是 emoji，照抄进摘要会把自己打进模板句。
+
+    复现的两件作品：``3D 太阳系模型 🪐``、``玉兔登月记 🌕 📝 🔢 📕 🚀 ❤️❤️❤️ 🔊``，
+    以及图标字体掉出来的 ``‹ › ▣ ▲ ■ ＋ －``。这些字符一旦进摘要，模型就会照抄进
+    简介，``summary_violations`` 命中「含 emoji」，两次重写都不过就落成模板句——
+    加了正文反而更差。
+    """
+    html = (
+        "<html><body>"
+        "<h1>3D 太阳系模型 - 小学科学课演示 \U0001fa90</h1>"
+        "<p>\U0001f315 \U0001f4dd \U0001f522 \U0001f4d5 \U0001f680 \u2764\ufe0f\u2764\ufe0f\u2764\ufe0f \U0001f50a</p>"
+        "<p>\u2039上一步 \u25a3 \u25b2 \u25a0 \uff0b\uff0d 下一步\u203a 左键拖动 旋转视角 滚轮 拉近 / 拉远</p>"
+        "</body></html>"
+    )
+
+    text = prompts.page_digest(html)
+
+    # 1. 一个 emoji 都不许剩（🪐 在 U+1F000 之后，❤️ 是 U+2764 + U+FE0F）
+    assert not any(ord(character) > 0x1F000 for character in text), text
+    assert "\u2764" not in text and "\ufe0f" not in text, text
+    # 2. 摘要必须过得了简介那道 emoji 校验，否则等于自己给自己埋雷
+    assert prompts._EMOJI_PATTERN.search(text) is None, text
+    # 3. 装饰字形也剥干净
+    for glyph in prompts._PAGE_NOISE_CHARS:
+        assert glyph not in text, (glyph, text)
+    # 4. 真内容一个字都不能丢
+    assert "3D 太阳系模型" in text
+    assert "左键拖动 旋转视角" in text
+    # 5. 剥完不留双空格
+    assert "  " not in text
+
+
+def test_page_digest_keeps_arrows_that_carry_meaning() -> None:
+    """``← → ↑ ↓`` 在操作说明里有语义，不能跟 emoji 一起剥掉。
+
+    刻意与 ``_EMOJI_PATTERN`` 分开就是为了这件事：那条校验器要连箭头一起拦，
+    摘要这条只剥 emoji 与装饰字形。
+    """
+    text = prompts.page_digest("<html><body><p>用方向键 ← → ↑ ↓ 控制小车，空格键加速。</p></body></html>")
+
+    assert "←" in text and "→" in text and "↑" in text and "↓" in text
+
+
+@pytest.mark.parametrize(
+    "html",
+    ["<div>\U0001f389\U0001f389\U0001f389</div>", "<div> \u2764\ufe0f \u2764\ufe0f </div>", "<p>\U0001f680</p>"],
+)
+def test_page_digest_returns_empty_for_emoji_only_pages(html: str) -> None:
+    """只有 emoji 的页面剥完是空串：必须返回 ``""`` 走薄材料分支，不能返回「可见文字：」。"""
+    assert prompts.page_digest(html) == ""
+
+
+def test_page_digest_caps_a_ten_thousand_character_page() -> None:
+    """一万字的正文也只取前 300 字，整体不超 400。"""
+    text = prompts.page_digest("<html><body><p>" + "文" * 10000 + "</p></body></html>")
+
+    assert len(text) <= prompts.PAGE_DIGEST_MAX_CHARS
+    assert text.endswith("…")
+
+
+def test_page_digest_handles_a_three_megabyte_page_quickly() -> None:
+    """长度守卫的性能断言：守卫一旦被删掉，这条会因耗时超标而挂。"""
+    html = "<html><body><p>" + "文" * (3 * 1024 * 1024) + "</p></body></html>"
+
+    started = time.perf_counter()
+    text = prompts.page_digest(html)
+    elapsed = time.perf_counter() - started
+
+    assert len(text) <= prompts.PAGE_DIGEST_MAX_CHARS
+    assert elapsed < 1.0, f"3MB 正文耗时 {elapsed:.2f}s，长度守卫可能被删了"
+
+
 # ---------------------------------------------------------------------------
 # 正文摘要进提示词
 # ---------------------------------------------------------------------------
@@ -544,6 +627,30 @@ def test_the_digest_counts_as_a_source_for_details_it_really_mentions() -> None:
     assert any("音效" in problem for problem in prompts.summary_violations(summary, prompt=prompt, title="海底世界网页"))
     # 有了正文摘要，同一个词就有出处了
     assert prompts.summary_violations(summary, prompt=prompt, title="海底世界网页", material=digest) == []
+
+
+def test_the_digest_counts_as_a_source_for_level_progress_it_mentions() -> None:
+    """同一个道理再验一遍「关卡 / 过关」这一档：它们在有正文的页面上是常态。"""
+    digest = "可见文字：一共三个关卡，过关之后才能进入下一部分。"
+    summary = "网页分成三部分，每一部分都要逐关往下走，答对才能继续。"
+    prompt = "继续完成。"
+
+    assert any("逐关" in problem for problem in prompts.summary_violations(summary, prompt=prompt, title="海底世界网页"))
+    assert prompts.summary_violations(summary, prompt=prompt, title="海底世界网页", material=digest) == []
+
+
+def test_score_words_are_not_in_the_invention_list_at_all() -> None:
+    """记录一条边界：``计分`` / ``积分`` / ``得分`` 从来不在词表里。
+
+    词表只有 渐变 / 光晕 / 粒子 / 音效 / 配乐 / 逐关 六档（见 ``SUMMARY_INVENTION_SOURCES``），
+    所以「简介写「有计分」会被判编造」这个前提不成立——真正会踩雷的是「音效」「逐关」
+    这类。这条测试把边界钉死，免得以后有人照着错误的假设去改词表。
+    """
+    assert "计分" not in prompts.SUMMARY_INVENTION_SOURCES
+    assert "积分" not in prompts.SUMMARY_INVENTION_SOURCES
+    assert "得分" not in prompts.SUMMARY_INVENTION_SOURCES
+    # 没有出处也不会被这条闸门拦：简介里出现「有计分」本身不算编造
+    assert prompts.summary_violations("页面右上角有计分，答对一题就加十分，很适合课堂练习用。") == []
 
 
 # ---------------------------------------------------------------------------
