@@ -1,0 +1,68 @@
+/* 生成进度卡与完成浮层：四个创作端（对话 / 绘画 / 音乐 / 视频）共用，与网页创作页保持一致。 */
+
+.gf-progress {
+  display: grid;
+  gap: 12px;
+  margin: 22px auto;
+  width: min(560px, calc(100% - 36px));
+  padding: 20px 22px;
+  border: 3px solid #fff;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #f7f6ff, #f4fbff 70%, #fffaf1);
+  box-shadow: 0 16px 34px #5677a11f;
+  color: #283d69;
+}
+
+.gf-progress__head { display: flex; align-items: center; gap: 9px; }
+.gf-progress__head strong { flex: 1; min-width: 0; font-size: 15px; }
+.gf-progress__head em { color: #6d70dd; font-size: 13px; font-style: normal; font-weight: 900; }
+
+.gf-progress__spinner {
+  width: 15px; height: 15px; flex: none;
+  border: 2px solid #d8d4ff; border-top-color: #6d70dd; border-radius: 50%;
+  animation: gf-spin .9s linear infinite;
+}
+@keyframes gf-spin { to { transform: rotate(360deg); } }
+
+.gf-progress__steps { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.gf-progress__steps li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: #97a3bd; }
+.gf-progress__steps li.is-done { color: #5a9a72; }
+.gf-progress__steps li.is-active { color: #4a41c6; }
+.gf-progress__steps li.is-pending { color: #a9b3c8; }
+.gf-progress__dot { width: 9px; height: 9px; flex: none; border: 2px solid #d6dcea; border-radius: 50%; }
+.gf-progress__steps li.is-active .gf-progress__dot { border-color: #6d70dd; background: #6d70dd; box-shadow: 0 0 0 3px #6d70dd22; }
+
+.gf-progress__track { position: relative; height: 5px; overflow: hidden; border-radius: 999px; background: #e6e9f6; }
+.gf-progress__track span {
+  position: absolute; inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #a9a4ff, #6d70dd, #8fd0f6);
+  animation: gf-track 1.7s ease-in-out infinite;
+}
+@keyframes gf-track { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+.gf-progress small { color: #7b88a5; font-size: 12px; line-height: 1.6; }
+
+/* 完成 / 失败提示：右下角浮层，不遮挡发送按钮 */
+.gf-toast {
+  position: fixed; z-index: 70; right: 20px; bottom: 22px;
+  display: flex; align-items: flex-start; gap: 10px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 14px;
+  border: 3px solid #fff;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 20px 44px #2c3a6329;
+  animation: gf-toast-in .22s ease-out;
+}
+@keyframes gf-toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.gf-toast__icon { display: grid; width: 24px; height: 24px; flex: none; place-items: center; border-radius: 50%; background: #dff7e6; color: #2f9a5c; }
+.gf-toast > div { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.gf-toast strong { color: #283d69; font-size: 14px; }
+.gf-toast small { color: #6d7c99; font-size: 12px; line-height: 1.5; }
+.gf-toast__close { display: grid; width: 24px; height: 24px; flex: none; place-items: center; padding: 0; border: 0; border-radius: 8px; background: #f1f4fa; color: #7b88a5; cursor: pointer; }
+
+@media (max-width: 620px) {
+  .gf-progress { margin: 14px auto; padding: 16px; }
+  .gf-toast { right: 12px; bottom: 12px; }
+}

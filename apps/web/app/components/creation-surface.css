@@ -11,3 +11,34 @@
 @media(max-width:1100px){.creation-surface .student-agent-editor{height:auto;max-height:800px;min-height:0}.creation-surface .student-agent-preview{height:620px;min-height:560px}}
 .creation-surface .student-agent-composer textarea{padding:10px;border:2px solid var(--creation-border);border-radius:12px;background:#fffdf9;color:var(--creation-ink);font-weight:500}.creation-surface .student-agent-editor textarea{font-weight:500}.creation-surface .student-agent-editor{padding-bottom:28px}
 .creation-surface .tutorial-copy{min-height:40px;border:0;border-radius:12px;padding:8px 14px;background:#eeebff;color:#6253c9;cursor:pointer;font-weight:800}
+
+/* 创作端（对话 / 绘画 / 音乐 / 视频）统一成「应用外壳」：整页不滚动，表单与结果区各自内部滚动，结果区吃满剩余高度。 */
+@media (min-width:1001px){
+  .creation-surface.unified-studio{height:100vh;height:100dvh;min-height:0;overflow:hidden;overflow:clip;grid-template-rows:auto minmax(0,1fr);row-gap:14px;padding-bottom:16px!important}
+  .unified-studio>.creation-header{flex:none;margin-bottom:0}
+  .unified-studio .studio-form{height:auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+  .unified-studio .studio-stage{height:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .unified-studio .studio-empty{min-height:320px}
+}
+
+/* AI 对话端的多轮对话记录 */
+.unified-studio .studio-thread{display:flex;flex-direction:column;gap:14px;width:min(100%,880px);margin:18px auto;padding:0 18px 26px}
+.studio-thread__ask{display:grid;gap:4px;align-self:flex-end;max-width:min(88%,620px);padding:11px 14px;border-radius:16px 16px 4px 16px;background:#dcf0ff;color:#26405f}
+.studio-thread__ask small{color:#6d87a5;font-size:11px;font-weight:800}
+.studio-thread__ask p{margin:0;font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.studio-thread__answer{display:grid;gap:10px;align-self:stretch;padding:16px 18px;border:2px solid #eef2fb;border-radius:18px;background:#fff;box-shadow:0 10px 24px #5677a114;color:var(--creation-ink);line-height:1.85}
+.studio-thread__actions{display:flex;flex-wrap:wrap;gap:9px;padding-top:4px}
+.studio-thread__actions button,.studio-thread__actions a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 13px;border:1px solid #dbe4f2;border-radius:12px;background:#fff;color:#4a5b7d;font-size:13px;font-weight:800;text-decoration:none;cursor:pointer}
+.studio-thread__actions button:hover,.studio-thread__actions a:hover{border-color:#b9aef6;color:#5a45c9}
+@media (max-width:1000px){.unified-studio .studio-thread{margin:14px auto;padding:0 14px 20px}}
+
+/* 智能体端同样收成应用外壳：整页不滚动，左侧设置区滚动，右侧对话区吃满剩余高度。 */
+@media (min-width:1101px){
+  .creation-surface.student-agent-page{display:flex;height:100vh;height:100dvh;min-height:0;flex-direction:column;overflow:hidden;overflow:clip;padding-bottom:16px!important}
+  .creation-surface.student-agent-page>.creation-header{flex:none;margin-bottom:14px}
+  .creation-surface.student-agent-page .student-agent-layout{flex:1 1 auto;min-height:0;max-width:none}
+  .creation-surface.student-agent-page .student-agent-editor{height:auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+  .creation-surface.student-agent-page .student-agent-preview{height:auto;min-height:0}
+  .creation-surface.student-agent-page .student-agent-chat{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto}
+  .creation-surface.student-agent-page .student-agent-composer{flex:none}
+}

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { currentSession, deleteStudentAgent, listStudentAgents, saveStudentAgent, type SelectableTextModel, type StudentAgentDraft, type StudentAgentProfile } from "../../src/api-client";
 import { creationRequest, defaultAgentSettings, listAgentConversations, type AgentSettings, type AgentConversation, type AgentMessage, type AgentOptions } from "../../src/creation-api";
 import { CreationHeader } from "../components/creation-header";
+import { GenerationProgress, GenerationToast, type GenerationStage } from "../components/generation-feedback";
 import { AgentResult } from "./agent-result";
 import "./student-agent.css";
 
@@ -17,6 +18,14 @@ const templates: { name: string; capability: AgentSettings["capability"]; instru
   { name: "音乐伙伴", capability: "music", instruction: "你是儿歌创作伙伴。用我的主题写一首能演唱的儿歌，有主歌和重复的副歌，押韵、积极、好记。" },
 ];
 const emptyOptions: AgentOptions = { skills: [], mcp: [], knowledge: [], runtimes: ["gateway"], models: [] };
+
+// 智能体端真实会走的阶段：先保存设置，再等模型回答，最后保存对话。
+const agentSteps = [
+  { stage: "submitting" as GenerationStage, label: "保存设置并发送问题" },
+  { stage: "generating" as GenerationStage, label: "智能体正在思考" },
+  { stage: "saving" as GenerationStage, label: "保存对话与作品" },
+  { stage: "done" as GenerationStage, label: "完成，可以继续追问" },
+];
 
 export default function AgentsPage() {
   const [draft, setDraft] = useState<StudentAgentDraft>(initialDraft);
@@ -32,7 +41,13 @@ export default function AgentsPage() {
   const [status, setStatus] = useState("写好指令，再在右侧发送一个问题试试。");
   const [busy, setBusy] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [stage, setStage] = useState<GenerationStage>("idle");
+  const [elapsed, setElapsed] = useState(0);
+  const [notice, setNotice] = useState<{ title: string; detail: string } | null>(null);
+  const [answering, setAnswering] = useState(false);
   const previewRef = useRef<HTMLElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
+  const startedAtRef = useRef(0);
 
   useEffect(() => {
     const session = currentSession();
@@ -46,6 +61,26 @@ export default function AgentsPage() {
       setStatus(available.models.length ? "已准备好，可以编辑指令或开始对话。" : "老师还没有开启可用的文字模型。");
     }).catch((error) => setStatus(error instanceof Error ? error.message : "智能体暂时无法加载。")).finally(() => setBusy(false));
   }, []);
+
+  // 回答计时：让等待有真实反馈，而不是一个静止的「回答中…」。
+  useEffect(() => {
+    if (!answering) { setElapsed(0); return; }
+    setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000));
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000)), 500);
+    return () => window.clearInterval(timer);
+  }, [answering]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 9000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  // 有新消息时滚到最新一条，不用自己往下翻。
+  useEffect(() => {
+    const node = chatRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [messages, answering]);
 
   function edit<K extends keyof StudentAgentDraft>(field: K, value: StudentAgentDraft[K]) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -112,18 +147,29 @@ export default function AgentsPage() {
     if (!session) { setStatus("请先登录平台学生账号。"); return; }
     if (!question || busy) return;
     setBusy(true); setStatus("正在按照你的指令创作…");
+    setNotice(null); setAnswering(true); setStage("submitting"); startedAtRef.current = Date.now();
     try {
       const profile = await persist();
+      setStage("generating");
       let selectedConversation = conversationId;
       if (!selectedConversation) selectedConversation = (await creationRequest<AgentConversation>(session.accessToken, "/student-agents/" + profile.agentId + "/sessions", "POST", {})).sessionId;
       setConversationId(selectedConversation);
       const result = await creationRequest<{ conversation: AgentConversation }>(session.accessToken, "/student-agents/sessions/" + selectedConversation + "/messages", "POST", { text: question });
+      setStage("saving");
       setMessages(result.conversation.messages); setConversations((current) => [result.conversation, ...current.filter((item) => item.sessionId !== result.conversation.sessionId)]); setTask(""); setStatus("创作结果和对话已保存。");
-    } catch (error) { setStatus(error instanceof Error ? error.message : "这次没有完成，可以保留输入重新尝试。"); }
-    finally { setBusy(false); }
+      setStage("done");
+      setNotice({ title: "回答已生成", detail: `用时 ${Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))} 秒，回答和对话已保存。可以继续追问，或到作品夹查看。` });
+    } catch (error) {
+      setStage("idle");
+      const message = error instanceof Error ? error.message : "这次没有完成，可以保留输入重新尝试。";
+      setStatus(message);
+      setNotice({ title: "这次没有生成成功", detail: message });
+    }
+    finally { setBusy(false); setAnswering(false); }
   }
 
   return <main className="student-agent-page creation-surface">
+    <GenerationToast notice={notice} onClose={() => setNotice(null)} />
     <CreationHeader title="创建我的智能体" description="设置身份和指令，选择模型，再和自己的学习伙伴对话。" active="/agents"><button type="button" onClick={() => previewRef.current?.scrollIntoView({ behavior: "smooth" })}>去试聊 →</button></CreationHeader>
     <div className="student-agent-layout">
       <section className="student-agent-editor" aria-label="智能体设置">
@@ -141,8 +187,8 @@ export default function AgentsPage() {
       <section ref={previewRef} className="student-agent-preview" aria-label="智能体对话测试">
         <div className="student-agent-preview__head"><div className="student-agent-preview__icon"><Sparkles size={22} /></div><div><h2>{draft.name.trim() || "未命名智能体"}</h2><p>{draft.description.trim() || "写下描述，介绍你的智能体。"}</p></div><span>{models.find((model) => model.providerId === draft.providerId)?.name || "未选模型"}</span></div>
         <div className="agent-sessions"><select aria-label="历史对话" disabled={busy} value={conversationId} onChange={(event) => { const selected = conversations.find((item) => item.sessionId === event.target.value); if (selected) { setConversationId(selected.sessionId); setMessages(selected.messages); } }}><option value="">选择历史对话</option>{conversations.map((conversation) => <option key={conversation.sessionId} value={conversation.sessionId}>{conversation.title}</option>)}</select><button type="button" disabled={busy || !signedIn} onClick={() => void newConversation()}>＋ 新对话</button></div>
-        <div className="student-agent-chat" aria-live="polite">{messages.length === 0 ? <div className="student-agent-welcome"><Bot size={38} /><h3>先问我一个问题吧！</h3><p>试试：“帮我想一个关于月球花园的故事。”</p></div> : messages.map((message, index) => <div className={"student-agent-message student-agent-message--" + message.role} key={index}><b>{message.role === "student" ? "我" : draft.name || "智能体"}</b>{message.role === "assistant" ? <AgentResult message={message} name={draft.name} onStatus={setStatus} /> : <p>{message.text}</p>}</div>)}</div>
-        <div className="student-agent-composer"><p role="status">{status}</p><label>测试问题<textarea disabled={busy} aria-label="测试问题" value={task} maxLength={1000} onChange={(event) => setTask(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder={"发送消息给 " + (draft.name || "我的智能体")} rows={3} /></label><button type="button" disabled={busy || !task.trim() || !signedIn} onClick={() => void send()}><Send size={17} /> {busy ? "回答中…" : "发送"}</button></div>
+        <div className="student-agent-chat" aria-live="polite" ref={chatRef}>{messages.length === 0 && !answering ? <div className="student-agent-welcome"><Bot size={38} /><h3>先问我一个问题吧！</h3><p>试试：“帮我想一个关于月球花园的故事。”</p></div> : messages.map((message, index) => <div className={"student-agent-message student-agent-message--" + message.role} key={index}><b>{message.role === "student" ? "我" : draft.name || "智能体"}</b>{message.role === "assistant" ? <AgentResult message={message} name={draft.name} onStatus={setStatus} /> : <p>{message.text}</p>}</div>)}{answering && <GenerationProgress steps={agentSteps} stage={stage} elapsed={elapsed} hint={`已用 ${elapsed} 秒，正在等智能体回答。回答会接着出现在这里，请不要关闭页面。`} />}</div>
+        <div className="student-agent-composer"><p role="status">{status}</p><label>测试问题<textarea disabled={busy} aria-label="测试问题" value={task} maxLength={1000} onChange={(event) => setTask(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} placeholder={"发送消息给 " + (draft.name || "我的智能体")} rows={3} /></label><button type="button" disabled={busy || !task.trim() || !signedIn} onClick={() => void send()}><Send size={17} /> {answering ? `回答中 ${elapsed}s` : busy ? "处理中…" : "发送"}</button></div>
       </section>
     </div>
   </main>;

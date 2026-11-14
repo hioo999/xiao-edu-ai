@@ -7,6 +7,7 @@ import { buildWordDocument, safeDownloadName } from "../../src/creative-text-exp
 import { buildMusicLyricsPrompt, requireGeneratedLyrics } from "../../src/music-creation";
 import { FormattedCreativeText } from "./formatted-creative-text";
 import { CreationHeader } from "./creation-header";
+import { GenerationProgress, GenerationToast, type GenerationStage, type GenerationStep } from "./generation-feedback";
 import { useWorkMediaUrl } from "./use-work-media-url";
 
 export type CreativeKind = "chat" | "image" | "music" | "video";
@@ -48,6 +49,34 @@ function activeJobKey(organizationId: string, userId: string, kind: CreativeKind
   return `ai-workbench-active-job:${organizationId}:${userId}:${kind}`;
 }
 
+function chatLogKey(organizationId: string, userId: string): string {
+  return `studio-chat:${organizationId}:${userId}`;
+}
+
+// 每个创作端真实会走的阶段：媒体类走任务轮询（有真实等待），文本类是一次阻塞调用。
+function stageStepsFor(kind: CreativeKind, musicInputMode: "theme" | "lyrics"): GenerationStep[] {
+  if (kind === "chat") return [
+    { stage: "submitting", label: "收到你的想法" },
+    { stage: "generating", label: "AI 正在写内容" },
+    { stage: "saving", label: "保存到作品夹" },
+    { stage: "done", label: "完成，可以查看" },
+  ];
+  const generating = kind === "image" ? "AI 正在画图" : kind === "music" ? "AI 正在谱曲演唱" : "AI 正在生成视频";
+  return [
+    { stage: "submitting", label: kind === "music" && musicInputMode === "theme" ? "根据主题写歌词" : "提交创作任务" },
+    { stage: "generating", label: generating },
+    { stage: "saving", label: "保存并加载作品" },
+    { stage: "done", label: "完成，可以查看" },
+  ];
+}
+
+function stageWaitHint(kind: CreativeKind, elapsed: number): string {
+  if (kind === "chat") return `已用 ${elapsed} 秒，正在等模型返回。结果会出现在这块区域。`;
+  if (kind === "video") return `已等待 ${elapsed} 秒。视频通常需要 1~3 分钟，请不要关闭页面或重复提交。`;
+  if (kind === "music") return `已等待 ${elapsed} 秒。音乐通常需要 1~2 分钟，可以先切到作品夹看看别的作品。`;
+  return `已等待 ${elapsed} 秒。图片通常 10~40 秒，生成完会自动显示在这里。`;
+}
+
 function UploadBox({ label, compact = false, onSelect, selected }: { label: string; compact?: boolean; onSelect: (file: File) => void; selected?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
   return <button type="button" className={`studio-upload ${compact ? "studio-upload--compact" : ""}`} onClick={() => inputRef.current?.click()}><input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) onSelect(file); }} /><ImagePlus size={compact ? 24 : 30} /><b>{selected || label}</b><small>JPG、PNG、WEBP，5MB 以内</small></button>;
@@ -85,6 +114,13 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
   const [musicInputMode, setMusicInputMode] = useState<"theme" | "lyrics">("theme");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
+  const [stage, setStage] = useState<GenerationStage>("idle");
+  const [elapsed, setElapsed] = useState(0);
+  const [notice, setNotice] = useState<{ title: string; detail: string } | null>(null);
+  const [thread, setThread] = useState<{ role: "student" | "assistant"; text: string }[]>([]);
+  const stageRef = useRef<HTMLElement>(null);
+  const startedAtRef = useRef(0);
+  const steps = stageStepsFor(kind, musicInputMode);
 
   useEffect(() => {
     setSignedIn(Boolean(currentSession()));
@@ -102,12 +138,55 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
       const jobId = window.sessionStorage.getItem(storageKey);
       if (jobId) {
         setPending(true);
+        startedAtRef.current = Date.now();
         setStatus("正在恢复上次的创作进度…");
         void watchMediaJob(session.accessToken, jobId, storageKey, ++pollRunRef.current);
       }
     }
     return () => { pollRunRef.current += 1; };
   }, [kind]);
+
+  // 生成计时：让等待有真实反馈，而不是一个静止的「创作中…」。
+  useEffect(() => {
+    if (!pending) { setElapsed(0); return; }
+    setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000));
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000)), 500);
+    return () => window.clearInterval(timer);
+  }, [pending]);
+
+  // 完成提示 9 秒后自动收起。
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 9000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  // AI 对话端：多轮对话留在本地，刷新或重开页面还能接着看。
+  useEffect(() => {
+    if (kind !== "chat") return;
+    const session = currentSession();
+    if (!session) return;
+    try {
+      const stored = window.localStorage.getItem(chatLogKey(session.organizationId, session.userId));
+      if (!stored) return;
+      const parsed = JSON.parse(stored) as { role: "student" | "assistant"; text: string }[];
+      if (Array.isArray(parsed) && parsed.length) setThread(parsed);
+    } catch { /* 本地缓存损坏时忽略 */ }
+  }, [kind]);
+
+  useEffect(() => {
+    if (kind !== "chat") return;
+    const session = currentSession();
+    if (!session || !thread.length) return;
+    try { window.localStorage.setItem(chatLogKey(session.organizationId, session.userId), JSON.stringify(thread.slice(-40))); } catch { /* 本地存储不可用时忽略 */ }
+  }, [kind, thread]);
+
+  // AI 对话有新回复时滚到最新一条，不用自己往下翻。
+  useEffect(() => {
+    if (kind !== "chat" || !thread.length) return;
+    const node = stageRef.current;
+    if (node) node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+  }, [kind, thread]);
   const formReady = prompt.trim().length > 0 && (kind !== "music" || title.trim().length > 0) && (kind !== "video" || videoMode !== "图生视频" || Boolean(referenceImageUrl));
   const outputDescription = useMemo(() => {
     if (kind === "music") return `${title} · ${selectedPreset}`;
@@ -118,6 +197,7 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
 
   async function watchMediaJob(accessToken: string, jobId: string, storageKey: string, pollRun: number, onSuccess?: (work: CreativeWork) => void) {
     let consecutiveFailures = 0;
+    setStage("generating");
     for (let attempt = 0; attempt < 90; attempt += 1) {
       if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 4000));
       if (pollRun !== pollRunRef.current) return;
@@ -126,6 +206,7 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
         if (pollRun !== pollRunRef.current) return;
         consecutiveFailures = 0;
         if (job.state === "succeeded") {
+          setStage("saving");
           const work = job.assetId ? await getWork(accessToken, job.assetId) : null;
           if (pollRun !== pollRunRef.current) return;
           if (!work?.previewUrl) throw new Error("作品已生成，但暂时无法读取媒体文件，请稍后到作品夹查看。");
@@ -135,12 +216,19 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
           if (kind !== "chat") void myCreditBalance(accessToken).then((value) => setCreditBalance(value.configured ? value.balance : null)).catch(() => undefined);
           setStatus("创作完成");
           setResult("作品已经完成啦！");
+          setStage("done");
           setPending(false);
+          stageRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+          const seconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+          setNotice({ title: kind === "image" ? "图片已生成" : kind === "music" ? "歌曲已生成" : "视频已生成", detail: `用时 ${seconds} 秒，已保存到作品夹。想改就调整描述后再生成一次。` });
           return;
         }
         if (job.state === "failed") {
           if (window.sessionStorage.getItem(storageKey) === jobId) window.sessionStorage.removeItem(storageKey);
-          setStatus(job.error || "这次创作没有完成，可以修改描述后重试");
+          const reason = job.error || "这次创作没有完成，可以修改描述后重试";
+          setStage("idle");
+          setStatus(reason);
+          setNotice({ title: "这次没有生成成功", detail: reason });
           if (kind !== "chat") void myCreditBalance(accessToken).then((value) => setCreditBalance(value.configured ? value.balance : null)).catch(() => undefined);
           setPending(false);
           return;
@@ -149,6 +237,7 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
         if (pollRun !== pollRunRef.current) return;
         consecutiveFailures += 1;
         if (consecutiveFailures >= 3) {
+          setStage("idle");
           setStatus("暂时无法确认生成进度，请到作品夹查看结果，或稍后重新打开页面。");
           setPending(false);
           return;
@@ -156,6 +245,7 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
         setStatus("网络不稳定，正在重新查询创作进度…");
       }
     }
+    setStage("idle");
     setStatus("生成时间较长，请稍后到作品夹查看，不要重复提交。");
     setPending(false);
   }
@@ -168,19 +258,29 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
     setMediaWork(null);
     setCandidateWorks([]);
     setResult("");
-    setStatus("AI 正在认真创作中…");
+    setNotice(null);
+    setStage("submitting");
+    startedAtRef.current = Date.now();
+    setStatus(kind === "chat" ? "AI 正在认真思考…" : "AI 正在认真创作中…");
+    if (kind === "chat") setThread((current) => [...current, { role: "student", text: prompt }]);
+    stageRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     try {
       if (kind === "chat") {
-        const response = await generateText(session.accessToken, prompt);
+        const ask = prompt;
+        const response = await generateText(session.accessToken, ask);
+        setStage("saving");
         await createWork(session.accessToken, {
           projectId: `text-${session.userId}`,
           kind: "text",
-          title: `AI 对话：${prompt.slice(0, 18)}`,
-          prompt,
+          title: `AI 对话：${ask.slice(0, 18)}`,
+          prompt: ask,
           content: response.content,
         });
         setResult(response.content);
         setStatus("创作完成");
+        setStage("done");
+        setThread((current) => [...current, { role: "assistant", text: response.content }]);
+        setNotice({ title: "AI 已回复", detail: `用时 ${Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))} 秒，回复已在右侧。可以继续追问，或复制 / 下载 Word。` });
       } else {
         let lyrics = "";
         if (kind === "music") {
@@ -203,10 +303,17 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
         if (kind !== "image") window.sessionStorage.setItem(storageKey, singleResponse.jobId);
         setResult("");
         setStatus("正在生成…");
+        setStage("generating");
         const pollRun = ++pollRunRef.current;
         void watchMediaJob(session.accessToken, singleResponse.jobId, storageKey, pollRun);
       }
-    } catch (error) { setPending(false); setStatus(error instanceof Error ? error.message : "暂时无法提交创作任务"); }
+    } catch (error) {
+      setPending(false);
+      setStage("idle");
+      const message = error instanceof Error ? error.message : "暂时无法提交创作任务";
+      setStatus(message);
+      setNotice({ title: "这次没有提交成功", detail: message });
+    }
     if (kind === "chat") setPending(false);
   }
 
@@ -261,17 +368,23 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
 
   async function regenerateLyrics() {
     if (pending || kind !== "music") return;
-    setPending(true); setStatus("正在重新生成歌词…");
+    setPending(true); setStage("submitting"); setNotice(null); startedAtRef.current = Date.now(); setStatus("正在重新生成歌词…");
     try {
       const session = currentSession();
       if (!session) throw new Error("请先登录");
       const lyrics = await generateText(session.accessToken, `请为歌曲《${title || "星芽成长歌"}》重新创作一版适合儿童演唱的中文歌词，风格为${selectedPreset}，情绪为${musicMood}。只输出歌词正文，不要解释。`);
-      setPrompt(lyrics.content.trim()); setResult(lyrics.content.trim()); setStatus("歌词已更新，可以重新生成歌曲");
-    } catch (error) { setStatus(error instanceof Error ? error.message : "歌词生成失败，请稍后重试"); }
+      setPrompt(lyrics.content.trim()); setResult(lyrics.content.trim()); setStatus("歌词已更新，可以重新生成歌曲"); setStage("idle");
+      setNotice({ title: "歌词已更新", detail: "歌词已填回左侧输入框，可以检查一下再生成歌曲。" });
+    } catch (error) {
+      setStage("idle");
+      const message = error instanceof Error ? error.message : "歌词生成失败，请稍后重试";
+      setStatus(message);
+      setNotice({ title: "歌词没有生成成功", detail: message });
+    }
     finally { setPending(false); }
   }
 
-  function reset() { if (pending) return; setPrompt(""); setTitle(""); setImageHint(""); setImageEditHint(""); setResult(""); setMediaWork(null); setReferenceImageUrl(""); setReferenceName(""); setVideoDuration("5 秒"); setVideoMotion("镜头推进"); setMusicMood("快乐"); setMusicVoice("童声合唱"); setMusicSpeed("中速"); setMusicInstrumental(false); setStatus("已清空，可以开始新的创作"); }
+  function reset() { if (pending) return; setPrompt(""); setTitle(""); setImageHint(""); setImageEditHint(""); setResult(""); setMediaWork(null); setReferenceImageUrl(""); setReferenceName(""); setVideoDuration("5 秒"); setVideoMotion("镜头推进"); setMusicMood("快乐"); setMusicVoice("童声合唱"); setMusicSpeed("中速"); setMusicInstrumental(false); setStage("idle"); setNotice(null); if (kind === "chat") setThread([]); setStatus("已清空，可以开始新的创作"); }
 
   function scrollWorkspace(direction: "up" | "down") {
     window.scrollBy({ top: direction === "up" ? -Math.max(window.innerHeight * 0.78, 420) : Math.max(window.innerHeight * 0.78, 420), behavior: "smooth" });
@@ -302,6 +415,7 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
   if (signedIn === false) return <main className="catalog-shell"><header className="catalog-header"><p className="student-home__eyebrow">CREATION ISLAND</p><h1>登录后开始创作</h1><p>登录后才能使用 AI 创作工具，生成的作品也会自动保存到你的作品夹。</p><a className="teacher-primary-link" href={`/login?next=${encodeURIComponent(`/workspace/${kind}`)}`}>登录后继续</a><a className="teacher-secondary-link" href="/">返回创作大厅</a></header></main>;
   if (signedIn === null) return <main className="catalog-shell"><p className="course-upload-status">正在检查登录状态…</p></main>;
   return <main className="studio creation-surface unified-studio">
+    <GenerationToast notice={notice} onClose={() => setNotice(null)} />
     <CreationHeader title={config.name + "创作小屋"} description={config.steps.join(" → ")} active={"/workspace/" + kind} />
     <section className="studio-form" aria-label={`${config.name}任务设置`}>
       {kind === "chat" && <AgentPicker selected={selectedPreset} presets={config.presets} onSelect={setSelectedPreset} />}
@@ -314,9 +428,9 @@ export function CreativeWorkspace({ kind }: { kind: CreativeKind }) {
       {kind !== "image" && kind !== "video" && <PresetChips label={kind === "music" ? "音乐风格" : "选择一位 AI 伙伴"} presets={config.presets} selected={selectedPreset} onSelect={setSelectedPreset} />}
       {kind === "music" && <><PresetChips label="歌曲情绪" presets={["快乐", "温柔", "勇敢", "神秘", "热血"]} selected={musicMood} onSelect={setMusicMood} /><PresetChips label="演唱方式" presets={["童声合唱", "女声", "男声", "轻声演唱"]} selected={musicVoice} onSelect={setMusicVoice} /><PresetChips label="演唱速度" presets={["慢速", "中速", "快速"]} selected={musicSpeed} onSelect={setMusicSpeed} /><label className="studio-toggle"><input type="checkbox" checked={musicInstrumental} onChange={(event) => setMusicInstrumental(event.target.checked)} /> 生成纯音乐（无人声）</label></>}
       {kind === "image" && <UploadBox label="上传参考图（可选）" selected={referenceName} compact onSelect={(file) => void selectReferenceImage(file)} />}
-      <div className="studio-actions"><button type="button" disabled={pending} onClick={reset}>重置</button><button type="button" disabled={!formReady || pending} onClick={() => void submit()}><Send size={17} /> {pending ? "创作中…" : "立即生成"}</button></div>
+      <div className="studio-actions"><button type="button" disabled={pending} onClick={reset}>重置</button><button type="button" disabled={!formReady || pending} onClick={() => void submit()}><Send size={17} /> {pending ? `生成中 ${elapsed}s` : "立即生成"}</button></div>
     </section>
-    <section className="studio-stage" aria-live="polite"><div className="studio-stage__bar"><span><Icon size={21} /> {config.name} · 创作记录</span><div><small>{status}{creditBalance !== null && <> · 剩余 {creditBalance} 积分</>}</small><button type="button" className="studio-flow-button" onClick={() => setFlowOpen((open) => !open)}>{flowOpen ? "收起流程" : "查看教学流程"}</button></div></div>{flowOpen ? <div className="studio-flow-panel"><h2>本节课怎么完成？</h2><p>跟着下面的步骤做，不需要打开代码，也不用一次想完全部内容。</p>{config.steps.map((step, index) => <div className="studio-flow-step" key={step}><b>{index + 1}</b><span>{step}</span></div>)}<div className="studio-flow-tip">小提示：遇到不会的地方，可以直接把问题告诉 AI 伙伴。</div></div> : result ? <article className="studio-result"><div className="studio-result__tag"><Icon size={19} /> 本次作品 · {outputDescription}</div><h2>你的创作结果</h2><FormattedCreativeText text={result} />{kind === "image" && candidateWorks.length > 0 ? <div className="studio-candidates">{candidateWorks.map((work, index) => <button type="button" key={work.assetId} className={mediaWork?.assetId === work.assetId ? "studio-candidate selected" : "studio-candidate"} onClick={() => setMediaWork(work)}><img src={work.previewUrl} alt={`候选 ${index + 1}`} /><span>{mediaWork?.assetId === work.assetId ? "当前作品" : `候选 ${index + 1}`}</span></button>)}</div> : mediaWork && <MediaPreview work={mediaWork} source={mediaSource} />}{kind === "image" && <div className="studio-result-edit"><label className="studio-field"><span>修改背景或画面</span><input value={imageEditHint} onChange={(event) => setImageEditHint(event.target.value)} placeholder="例如：把背景改成春天的校园" maxLength={120} /></label><PresetChips label="重新生成比例" presets={["16:9", "9:16", "3:4", "4:3", "1:1"]} selected={imageRatio} onSelect={setImageRatio} /></div>}<footer>{kind === "image" && <button type="button" disabled={pending} onClick={() => void submit()}>应用修改并生成</button>}{kind === "music" && <button type="button" disabled={pending} onClick={() => void regenerateLyrics()}>重新生成歌词</button>}<button type="button" onClick={() => void copyResult()}><Copy size={17} /> 复制正文</button>{kind === "chat" && <button type="button" onClick={downloadWord}><Download size={17} /> 下载 Word</button>}{mediaWork?.lyrics && <button type="button" onClick={() => void navigator.clipboard?.writeText(mediaWork.lyrics)}><Copy size={17} /> 复制歌词</button>}<button type="button" onClick={() => navigator.clipboard?.writeText(prompt)}><Copy size={17} /> 复制提示词</button>{mediaWork?.previewUrl && <a href={mediaSource || undefined} aria-disabled={!mediaSource} download target="_blank" rel="noreferrer"><Download size={17} /> 下载作品</a>}<a href="/projects"><Star size={17} /> 查看作品夹</a></footer></article> : <div className="studio-empty"><span className="studio-empty__icon"><Icon size={44} /></span><h2>还没有创作记录</h2><p>左侧完成任务，这里会展示你的作品和创作过程。</p><ol>{config.steps.map((step, index) => <li key={step}><b>{index + 1}</b>{step}</li>)}</ol></div>}</section>
+    <section className="studio-stage" aria-live="polite" ref={stageRef}><div className="studio-stage__bar"><span><Icon size={21} /> {config.name} · 创作记录</span><div><small>{status}{creditBalance !== null && <> · 剩余 {creditBalance} 积分</>}</small><button type="button" className="studio-flow-button" onClick={() => setFlowOpen((open) => !open)}>{flowOpen ? "收起流程" : "查看教学流程"}</button></div></div>{flowOpen ? <div className="studio-flow-panel"><h2>本节课怎么完成？</h2><p>跟着下面的步骤做，不需要打开代码，也不用一次想完全部内容。</p>{config.steps.map((step, index) => <div className="studio-flow-step" key={step}><b>{index + 1}</b><span>{step}</span></div>)}<div className="studio-flow-tip">小提示：遇到不会的地方，可以直接把问题告诉 AI 伙伴。</div></div> : pending ? <GenerationProgress steps={steps} stage={stage} elapsed={elapsed} hint={stageWaitHint(kind, elapsed)} /> : kind === "chat" && thread.length > 0 ? <div className="studio-thread">{thread.map((message, index) => message.role === "student" ? <div className="studio-thread__ask" key={`ask-${index}`}><small>你</small><p>{message.text}</p></div> : <article className="studio-thread__answer" key={`answer-${index}`}><div className="studio-result__tag"><Icon size={16} /> AI 回复</div><FormattedCreativeText text={message.text} /></article>)}<footer className="studio-thread__actions"><button type="button" onClick={() => void copyResult()}><Copy size={17} /> 复制最新回复</button><button type="button" onClick={downloadWord}><Download size={17} /> 下载 Word</button><a href="/projects"><Star size={17} /> 查看作品夹</a></footer></div> : result ? <article className="studio-result"><div className="studio-result__tag"><Icon size={19} /> 本次作品 · {outputDescription}</div><h2>你的创作结果</h2><FormattedCreativeText text={result} />{kind === "image" && candidateWorks.length > 0 ? <div className="studio-candidates">{candidateWorks.map((work, index) => <button type="button" key={work.assetId} className={mediaWork?.assetId === work.assetId ? "studio-candidate selected" : "studio-candidate"} onClick={() => setMediaWork(work)}><img src={work.previewUrl} alt={`候选 ${index + 1}`} /><span>{mediaWork?.assetId === work.assetId ? "当前作品" : `候选 ${index + 1}`}</span></button>)}</div> : mediaWork && <MediaPreview work={mediaWork} source={mediaSource} />}{kind === "image" && <div className="studio-result-edit"><label className="studio-field"><span>修改背景或画面</span><input value={imageEditHint} onChange={(event) => setImageEditHint(event.target.value)} placeholder="例如：把背景改成春天的校园" maxLength={120} /></label><PresetChips label="重新生成比例" presets={["16:9", "9:16", "3:4", "4:3", "1:1"]} selected={imageRatio} onSelect={setImageRatio} /></div>}<footer>{kind === "image" && <button type="button" disabled={pending} onClick={() => void submit()}>应用修改并生成</button>}{kind === "music" && <button type="button" disabled={pending} onClick={() => void regenerateLyrics()}>重新生成歌词</button>}<button type="button" onClick={() => void copyResult()}><Copy size={17} /> 复制正文</button>{kind === "chat" && <button type="button" onClick={downloadWord}><Download size={17} /> 下载 Word</button>}{mediaWork?.lyrics && <button type="button" onClick={() => void navigator.clipboard?.writeText(mediaWork.lyrics)}><Copy size={17} /> 复制歌词</button>}<button type="button" onClick={() => navigator.clipboard?.writeText(prompt)}><Copy size={17} /> 复制提示词</button>{mediaWork?.previewUrl && <a href={mediaSource || undefined} aria-disabled={!mediaSource} download target="_blank" rel="noreferrer"><Download size={17} /> 下载作品</a>}<a href="/projects"><Star size={17} /> 查看作品夹</a></footer></article> : <div className="studio-empty"><span className="studio-empty__icon"><Icon size={44} /></span><h2>还没有创作记录</h2><p>左侧完成任务，这里会展示你的作品和创作过程。</p><ol>{config.steps.map((step, index) => <li key={step}><b>{index + 1}</b>{step}</li>)}</ol></div>}</section>
     <nav className="studio-scroll-controls" aria-label="工作台页面导航"><button type="button" aria-label="向上查看输入区" title="向上查看输入区" onClick={() => scrollWorkspace("up")}>↑</button><button type="button" aria-label="向下查看生成结果" title="向下查看生成结果" onClick={() => scrollWorkspace("down")}>↓</button></nav>
   </main>;
 }
