@@ -492,6 +492,10 @@ PAGE_DIGEST_FEATURE_PREFIX = "页面组成："
 #: 走的是主路径还是兜底路径。
 PAGE_DIGEST_FALLBACK_PREFIX = "页面文字："
 
+#: 摘要可能带的全部壳文案。:func:`_digest_body` 拼进提示词前把它们剥掉——两个前缀
+#: 都要认，只认一个的话兜底摘要会在提示词里叠成「…不要照抄）：页面文字：…」。
+PAGE_DIGEST_PREFIXES = (PAGE_DIGEST_TEXT_PREFIX, PAGE_DIGEST_FALLBACK_PREFIX)
+
 #: 兜底用的「中文串」抽取式。最短 4 个字（1 个汉字 + 3 个后续字符），把「我找到啦」
 #: 这种太碎的串挡在外面；允许串内出现中英混排（``3–6年级英语`` 里的数字与连字符由
 #: 前面的 ``\u4e00-\u9fff`` 起步保证，串内只放常见标点、字母、数字）。
@@ -746,24 +750,27 @@ def _page_cjk_runs(raw: str) -> list[str]:
 
 
 def _digest_body(page_digest: str) -> str:
-    """去掉摘要自带的 ``可见文字：`` 标签，只留正文（含「页面组成」那一段）。
+    """去掉摘要自带的壳文案（``可见文字：`` 或 ``页面文字：``），只留正文。
 
     提示词里这一行自己已经带了「页面实际内容（仅供理解，不要照抄）：」，摘要再带一个
-    ``可见文字：`` 就会叠成「…不要照抄）：可见文字：世说新语…」。
+    壳就会叠成「…不要照抄）：可见文字：世说新语…」。两个前缀都要认——兜底摘要的壳是
+    ``页面文字：``，漏掉它就会叠出「…不要照抄）：页面文字：水浒外传…」。
 
-    :func:`page_digest` 的对外产出**不改**：摘要本身需要那个标签才能被读懂，
+    :func:`page_digest` 的对外产出**不改**：摘要本身需要那个壳才能被别人读懂，
     校验器那边（``summary_violations(material=...)``）也按原样吃。
 
     Args:
-        page_digest: 调用方传进来的摘要，可能带标签、可能为空。
+        page_digest: 调用方传进来的摘要，可能带任一壳文案、可能为空。
 
     Returns:
-        去掉标签并清掉首尾空白后的正文；入参为空或只有标签时返回空串
+        去掉壳并清掉首尾空白后的正文；入参为空或只有壳时返回空串
         （空串会让 :func:`summary_prompt` 走回薄材料分支，而不是拼出一行空材料）。
     """
     value = (page_digest or "").strip()
-    if value.startswith(PAGE_DIGEST_TEXT_PREFIX):
-        value = value[len(PAGE_DIGEST_TEXT_PREFIX):].lstrip()
+    for prefix in PAGE_DIGEST_PREFIXES:
+        if value.startswith(prefix):
+            value = value[len(prefix):].lstrip()
+            break
     return value
 
 

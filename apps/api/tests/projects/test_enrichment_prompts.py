@@ -787,23 +787,44 @@ def test_the_digest_label_is_not_duplicated_inside_the_instruction() -> None:
     assert "页面组成：" in text
 
 
-def test_a_digest_that_is_only_a_label_counts_as_no_material() -> None:
-    """只有标签没有正文时不许拼出空材料行，也不许因此把材料判成充足。"""
-    text = prompts.summary_prompt(title="继续完成。", kind="webpage", prompt="", page_digest="可见文字：")
+def test_the_fallback_label_is_not_duplicated_inside_the_instruction() -> None:
+    """兜底摘要的壳是「页面文字：」，拼进提示词时同样要剥掉。
 
-    assert "页面实际内容" not in text
-    # 剥完是空串 → 仍旧走薄材料分支
-    assert "60–90 字" in text
+    只认「可见文字：」的话，走兜底的 SPA 作品会在提示词里叠成
+    「…不要照抄）：页面文字：水浒外传…」——主路径修好了、兜底路径又漏一个。
+    """
+    digest = "页面文字：水浒外传 · 吴用巧计请卢俊义 · 上图下文连环画 | 页面组成：有可点击的按钮"
+    text = prompts.summary_prompt(title="水浒外传", kind="webpage", prompt="继续完成。", page_digest=digest)
+
+    assert "不要照抄）：页面文字：" not in text
+    assert "页面实际内容（仅供理解，不要照抄）：水浒外传 · 吴用巧计请卢俊义" in text
+    assert "页面组成：" in text
+    # 兜底摘要也算材料充足
+    assert "80–120 字" in text
+
+
+def test_a_digest_that_is_only_a_label_counts_as_no_material() -> None:
+    """只有壳没有正文时不许拼出空材料行，也不许因此把材料判成充足。"""
+    for label in (prompts.PAGE_DIGEST_TEXT_PREFIX, prompts.PAGE_DIGEST_FALLBACK_PREFIX):
+        text = prompts.summary_prompt(title="继续完成。", kind="webpage", prompt="", page_digest=label)
+
+        assert "页面实际内容" not in text, label
+        # 剥完是空串 → 仍旧走薄材料分支
+        assert "60–90 字" in text, label
 
 
 def test_the_digest_body_helper_handles_every_input_shape() -> None:
-    """``_digest_body`` 的四种输入：空、纯空白、带标签、不带标签。"""
+    """``_digest_body`` 的输入形态：空、纯空白、两种壳、不带壳。"""
     assert prompts._digest_body("") == ""
     assert prompts._digest_body("   ") == ""
     assert prompts._digest_body("可见文字：") == ""
+    assert prompts._digest_body("页面文字：") == ""
     assert prompts._digest_body("可见文字：世说新语 · 名士故事") == "世说新语 · 名士故事"
+    assert prompts._digest_body("页面文字：水浒外传 · 吴用巧计请卢俊义") == "水浒外传 · 吴用巧计请卢俊义"
     assert prompts._digest_body("世说新语 · 名士故事") == "世说新语 · 名士故事"
     assert prompts._digest_body("可见文字：甲 | 页面组成：带音频") == "甲 | 页面组成：带音频"
+    # 只剥开头的壳，正文中间出现同样的字不动
+    assert prompts._digest_body("甲：可见文字：乙") == "甲：可见文字：乙"
 
 
 def test_material_thinness_treats_a_digest_as_enough_material() -> None:
