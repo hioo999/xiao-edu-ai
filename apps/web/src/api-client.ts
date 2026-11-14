@@ -103,6 +103,21 @@ export async function bootstrapAdmin(username: string, password: string, organiz
   return sessionFromLoginResponse(await response.json() as LoginResponse);
 }
 
+export class ApiStatusError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiStatusError";
+    this.status = status;
+  }
+}
+
+// 401/403 代表"登录状态已失效"，与"大厅被管理员关闭""服务连不上"是两回事，
+// 调用方必须分开处理，否则旧令牌会把用户永久锁在维护页里。
+export function isSessionExpiredError(error: unknown): boolean {
+  return error instanceof ApiStatusError && (error.status === 401 || error.status === 403);
+}
+
 export function saveSession(session: PlatformSession): void {
   window.localStorage.setItem(sessionStorageKey, JSON.stringify(session));
   window.sessionStorage.removeItem(sessionStorageKey);
@@ -775,7 +790,7 @@ export interface StudentAccess { enabled: boolean; displayName: string; maintena
 export async function getOrganizationSettings(accessToken: string): Promise<OrganizationSettings> { const response = await fetch(apiUrl("/settings"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取系统设置"); return await response.json() as OrganizationSettings; }
 export async function saveOrganizationSettings(accessToken: string, settings: OrganizationSettings): Promise<OrganizationSettings> { const response = await fetch(apiUrl("/settings"), { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(settings) }); if (!response.ok) throw new Error("保存系统设置失败"); return await response.json() as OrganizationSettings; }
 export async function revokeOrganizationSessions(accessToken: string): Promise<number> { const response = await fetch(apiUrl("/settings/security/revoke-sessions"), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("强制下线失败"); return (await response.json() as { revoked: number }).revoked; }
-export async function getStudentAccess(accessToken: string): Promise<StudentAccess> { const response = await fetch(apiUrl("/settings/student-access"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取学生端状态"); return await response.json() as StudentAccess; }
+export async function getStudentAccess(accessToken: string): Promise<StudentAccess> { const response = await fetch(apiUrl("/settings/student-access"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new ApiStatusError(response.status, "无法读取学生端状态"); return await response.json() as StudentAccess; }
 
 export function destinationForRole(role: PlatformRole): string {
   if (role === "platform_admin" || role === "organization_admin") return "/admin";

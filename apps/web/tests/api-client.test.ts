@@ -1,7 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { apiUrl, createMediaJob, protectedMediaPath, sessionFromLoginResponse, textGenerationFromResponse, uploadCourseMaterial } from "../src/api-client.ts";
+import { ApiStatusError, apiUrl, createMediaJob, getStudentAccess, isSessionExpiredError, protectedMediaPath, sessionFromLoginResponse, textGenerationFromResponse, uploadCourseMaterial } from "../src/api-client.ts";
+
+test("expired token errors are distinguished from server faults and network failures", () => {
+  assert.equal(isSessionExpiredError(new ApiStatusError(401, "authentication required")), true);
+  assert.equal(isSessionExpiredError(new ApiStatusError(403, "forbidden")), true);
+  assert.equal(isSessionExpiredError(new ApiStatusError(500, "internal error")), false);
+  assert.equal(isSessionExpiredError(new Error("Failed to fetch")), false);
+  assert.equal(isSessionExpiredError(null), false);
+});
+
+test("student access probe surfaces the real status so a stale token never looks like maintenance", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ detail: "authentication required" }), { status: 401, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    await assert.rejects(() => getStudentAccess("stale-token"), (error: unknown) => isSessionExpiredError(error));
+  } finally {
+    globalThis.fetch = original;
+  }
+});
 
 test("api client builds versioned API URLs without exposing provider keys", () => {
   assert.equal(apiUrl("/auth/login"), "http://127.0.0.1:8000/auth/login");
