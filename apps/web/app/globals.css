@@ -763,14 +763,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .kids-home .kids-topbar { width:min(1120px, calc(100% - 48px)); margin:0 auto; }
 @media (max-width:560px){ .kids-home .kids-topbar { width:calc(100% - 32px) } }
 
-/* 深色页面（我的作品、我的课程、灵感卡）上的同一导航 */
-.kids-topbar--dark .kids-brand { color:#eef3ff; }
-.kids-topbar--dark nav a { color:#c3d0e8; }
-.kids-topbar--dark nav a:hover { color:#fff; background:#ffffff1a; }
-.kids-topbar--dark nav a[aria-current="page"] { color:#fff; background:#6c65ef; }
-.kids-topbar--dark nav a:focus-visible,
-.kids-topbar--dark .kids-brand:focus-visible { outline-color:#c7d2fe; }
-
 /* 有导航时把标题上方的留白收回来，避免出现一截空档 */
 .student-home--topbar .student-home__content { padding-top:24px; }
 .catalog-shell--topbar { padding-top:22px; }
