@@ -751,3 +751,32 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .student-maintenance__actions button { display:inline-block; margin:0; padding:12px 20px; border:0; border-radius:15px; color:#fff; font:inherit; font-weight:900; background:#6c65ef; box-shadow:0 6px 0 #554bc9; cursor:pointer }
 .student-maintenance__actions button.is-ghost { color:#6c65ef; background:#fff; box-shadow:inset 0 0 0 2px #cfcaf9 }
 .auth-card__notice { margin:0 0 16px; padding:10px 14px; border-radius:12px; color:#8a5a00; font-size:13px; font-weight:700; background:#fff5da; border:1px solid #ffe0a3 }
+
+/* 学生端顶部导航：首页、灵感卡、我的作品、我的课程共用一条，随处可切换。 */
+.kids-topbar { display:flex; align-items:center; justify-content:space-between; gap:18px; width:100%; padding:16px 0; }
+.kids-topbar nav { display:flex; align-items:center; gap:6px; font-weight:700; }
+.kids-topbar nav a { padding:7px 12px; border-radius:12px; color:#24385e; transition:background .18s ease, color .18s ease; }
+.kids-topbar nav a:hover { color:#ff6b84; background:#ffffffb0; }
+.kids-topbar nav a[aria-current="page"] { color:#4b41d6; background:#e7e5ff; }
+.kids-topbar nav a:focus-visible,
+.kids-topbar .kids-brand:focus-visible { outline:3px solid #263c6d; outline-offset:3px; }
+.kids-home .kids-topbar { width:min(1120px, calc(100% - 48px)); margin:0 auto; }
+@media (max-width:560px){ .kids-home .kids-topbar { width:calc(100% - 32px) } }
+
+/* 深色页面（我的作品、我的课程、灵感卡）上的同一导航 */
+.kids-topbar--dark .kids-brand { color:#eef3ff; }
+.kids-topbar--dark nav a { color:#c3d0e8; }
+.kids-topbar--dark nav a:hover { color:#fff; background:#ffffff1a; }
+.kids-topbar--dark nav a[aria-current="page"] { color:#fff; background:#6c65ef; }
+.kids-topbar--dark nav a:focus-visible,
+.kids-topbar--dark .kids-brand:focus-visible { outline-color:#c7d2fe; }
+
+/* 有导航时把标题上方的留白收回来，避免出现一截空档 */
+.student-home--topbar .student-home__content { padding-top:24px; }
+.catalog-shell--topbar { padding-top:22px; }
+
+@media (max-width:720px){
+  .kids-topbar { flex-wrap:wrap; justify-content:center; gap:10px; padding:12px 0; }
+  .kids-topbar nav { order:3; width:100%; justify-content:center; gap:2px; font-size:14px; }
+  .kids-topbar nav a { padding:6px 9px; }
+}
