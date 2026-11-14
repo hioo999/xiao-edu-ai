@@ -179,7 +179,7 @@ export default function HtmlWorkspacePage() {
     setProjectId(id);
     window.localStorage.setItem(`html-project:${session.organizationId}:${session.userId}`, id);
     setHtml(demoHtml); setVersions([]); setVersionId(""); setCurrentVersionId(""); setPrompt("");
-    setMessages([{ role: "assistant", text: "新网页准备好了，说说这次想做什么吧！之前的作品都保留在历史网页里。" }]);
+    setMessages([{ role: "assistant", text: "新网页准备好了，说说这次想做什么吧！" }]);
   }
 
   async function previewVersion(id: string) {
