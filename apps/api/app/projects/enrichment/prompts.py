@@ -97,6 +97,23 @@ SUMMARY_NO_FABRICATION_RULE = (
     "提纲里没有的具体例子一律不写。"
 )
 
+#: 「出处约束」，所有 kind 共用（2026-11 线上实测：40 件网页作品的简介在编）。
+#:
+#: 课件那条（:data:`SUMMARY_NO_FABRICATION_RULE`）只在有提纲时有意义，而网页作品
+#: 从来不传提纲，模型手里只有一行「做一个海底世界网页」，简介却写出「可以拖动画面
+#: 观察不同角落」「光线会随下潜深度逐渐变暗」。要拦的不是「写了细节」——第 4 件作品
+#: 里「按钮、咒语卡片、光晕」原话都有，写出来是对的——而是「细节没有出处」。
+#:
+#: 所以这条的语义是「有出处才写」而不是「一律不写」，并把可编造项逐类点名：只写
+#: 「不要编造」时模型照编不误，点名到「渐变 / 光晕 / 音效」这一级才会收敛。
+SUMMARY_PROVENANCE_RULE = (
+    "简介里的每一个具体元素都必须有出处：只有在「作品标题 / 创作者需求 / 内容提纲」"
+    "三处里找得到的才写，找不到出处的一律不写。以下各类逐项对照——"
+    "按钮、输入框、菜单这类控件；动画、渐变、光晕、粒子这类视觉效果；"
+    "拖动、滑动、点击之后会有什么反应；音效、配乐；"
+    "关卡、闯关、答对答错、积分这类玩法；章节名、页码、小标题；具体颜色、数量、时长。"
+)
+
 #: 提纲进提示词时的压缩规则。三档上限合起来把提示词稳定控制在 400 字内：
 #: 6 页 × （20 字标题 + 2 × 30 字要点）已经超了，所以整串还要再兜一次底。
 OUTLINE_TITLE_CHARS = 20
@@ -107,10 +124,55 @@ OUTLINE_MAX_CHARS = 400
 
 #: 简介字数目标区间（写进提示词）与校验区间（判文案）。
 SUMMARY_TARGET_RANGE = (80, 120)
+
+#: 材料过薄时的目标区间（写进提示词）。
+#:
+#: 线上 40 件网页作品的原话是「继续完成。」「第一版」甚至空串，此时 80–120 字的篇幅
+#: 本身就是「必须编」的邀请：模型只有一行材料，要凑满 100 字只能补交互、补视觉效果。
+#: 篇幅缩短后，缺口从「编细节」变成「少写两句」。
+SUMMARY_THIN_TARGET_RANGE = (60, 90)
+
+#: 判定「材料过薄」的字数门槛：标题 + 需求原话合计不足这么多字。
+SUMMARY_THIN_MATERIAL_CHARS = 20
+
+#: 材料过薄时追加的写法要求。刻意不去改动上面的结构行（默认结构是它自己的语义），
+#: 而是紧跟着说明「材料里没有的部分直接不写」——两者合起来读是「结构留着，缺口留白」。
+SUMMARY_THIN_STRUCTURE_HINT = (
+    "材料不足时的写法（以上面的结构为参考，材料里没有的部分直接不写）："
+    "只写这件作品是什么题材、属于哪一类东西（网页、绘画、课件这类大类）和一个整体印象；"
+    "原话里没有的玩法、效果、按钮一律不写，宁可写短，不要补细节。"
+)
+
 #: 校验下限刻意低于目标区间：兜底模板句本身只有三十来字，若下限写成 40，
 #: 模板句会被自己的校验器判为不合格，进入「越兜底越不合格」的死循环。
 SUMMARY_MIN_CHARS = 24
 SUMMARY_MAX_CHARS = 160
+
+#: 「疑似编造」词表：简介里出现这些词，而标题与需求原话里都找不到它的任何一种
+#: 出处写法时，判为疑似编造，交回上层重写一轮（不直接判死成模板句）。
+#:
+#: 校验器能看到的材料只有标题与需求原话（提纲不进校验器，service 的调用签名如此），
+#: 所以判据必须和提示词那条出处约束**完全一致**：材料里有就放过，没有才算编。
+#:
+#: 值是「算作出处的写法」：允许同义转述，否则一句「会发光的咒语卡片」被写成
+#: 「带光晕的卡片」就会误判——线上抽样里，这一句恰好是合法的（原话有光）。
+#:
+#: 刻意不收的词，以及为什么：
+#:
+#: * ``点击`` —— 已在 :data:`FORBIDDEN_SUMMARY_PHRASES` 里硬禁，不必重复；
+#: * ``拖动`` / ``滑动`` —— 既有语料里正是「合法细节」的样板句（拖动星球、拖动行星），
+#:   进词表会把现有合格文案判死，误杀率远高于收益；
+#: * ``答对`` / ``答错`` —— 原话写「答题」时这两个词是必然的隐含结果，判不准。
+SUMMARY_INVENTION_SOURCES: dict[str, tuple[str, ...]] = {
+    # 「逐渐变暗」这类写法里天然含「渐变」两个字，所以渐变那一档的出处要收到「变化」这一级，
+    # 否则原话写「颜色会变化」就会被误判。
+    "渐变": ("渐变", "过渡", "变化", "变暗", "变亮", "变色", "变深", "变浅"),
+    "光晕": ("光晕", "发光", "发亮", "光芒", "光效", "闪光"),
+    "粒子": ("粒子", "碎屑", "星光", "雪花", "星星"),
+    "音效": ("音效", "声音", "音乐", "配乐", "响声"),
+    "配乐": ("配乐", "音乐", "声音", "音效", "背景乐"),
+    "逐关": ("逐关", "闯关", "关卡", "过关", "每一关", "下一关"),
+}
 
 #: 简介里一律不许出现的英文词/缩写。必须按单词边界匹配，否则 ``detail`` 里的
 #: ``ai`` 会被误判成「AI」。
@@ -215,30 +277,77 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
 
     给模型的是「写什么、写成什么样、不能写什么」，不要求它复述作品内容——
     它看不到作品本体，复述只会编。
+
+    三段材料（标题 / 需求原话 / 内容提纲）都会被拼进指令，其中提纲只对课件这类能
+    抽大纲的作品存在。材料过薄（见 :func:`_material_is_thin`）时字数要求降到
+    :data:`SUMMARY_THIN_TARGET_RANGE` 并追加 :data:`SUMMARY_THIN_STRUCTURE_HINT`。
+
+    「出处约束」（:data:`SUMMARY_PROVENANCE_RULE`）对所有 kind 无条件生效：简介里
+    每个具体元素都要能在材料里找到出处，找不到就不写。
+
+    Args:
+        title: 作品标题，多半已经被 :mod:`title_normalizer` 洗过。
+        kind: 作品类型，决定品类词与结构要求（课件有独立结构）。
+        prompt: 创作者当时的创作需求原句，常常只有三五个字甚至为空。
+        grade_min: 年级下限，只影响「读者是谁」这句。
+        grade_max: 年级上限。
+        outline: 课件大纲，形如 ``{"slides": [...]}``；网页作品恒为 ``None``。
+
+    Returns:
+        一段中文指令，按行分隔，最后一行固定是读者定位。
     """
-    low, high = SUMMARY_TARGET_RANGE
     kind_key = (kind or "").strip()
+    outline_text = _outline_text(outline)
+    thin_material = _material_is_thin(title=title, prompt=prompt, outline_text=outline_text)
+    low, high = SUMMARY_THIN_TARGET_RANGE if thin_material else SUMMARY_TARGET_RANGE
     lines = [
-        f"你要为一件{kind_noun(kind)}作品写一段给家长看的介绍。",
+        # 品类词已经自带「作品」后缀（网页作品 / 课件 / AI 绘画），这里不能再补一个，
+        # 否则会拼出「一件网页作品作品写一段介绍」。
+        f"你要为一件{kind_noun(kind)}写一段给家长看的介绍。",
         f"作品标题：{_clip(title.strip(), 40) or '未命名作品'}",
     ]
     if prompt.strip():
         lines.append(f"创作者当时的需求（仅供理解，不要照抄原句）：{_clip(prompt.strip(), 120)}")
-    outline_text = _outline_text(outline)
     if outline_text:
         lines.append(f"作品内容提纲（仅供理解，不要照抄）：{outline_text}")
     lines.extend(
         [
             f"要求：{low}–{high} 字，2–3 句话。",
             SUMMARY_STRUCTURE_BY_KIND.get(kind_key, SUMMARY_STRUCTURE_DEFAULT),
+        ]
+    )
+    if thin_material:
+        lines.append(SUMMARY_THIN_STRUCTURE_HINT)
+    lines.extend(
+        [
             "语气像老师写给家长的介绍，平实、具体，不要夸张。",
             "禁止出现：AI、人工智能、大模型、智能；禁止套话（本作品、该作品、旨在、充分体现）；",
             "禁止 emoji；禁止照抄上面的需求原句；禁止出现真实姓名与班级；禁止「点击/请/快去」这类号召；禁止第一人称「我」。",
             SUMMARY_NO_FABRICATION_RULE.replace("{noun}", kind_noun(kind)),
+            SUMMARY_PROVENANCE_RULE,
             f"读者是{grade_band(grade_min, grade_max)}学生的家长。",
         ]
     )
     return "\n".join(lines)
+
+
+def _material_is_thin(*, title: str, prompt: str, outline_text: str) -> bool:
+    """材料是否薄到无法支撑 :data:`SUMMARY_TARGET_RANGE` 的篇幅。
+
+    判定只看标题与需求原话的字数，**有提纲就直接算材料充足**：提纲是「页标题 + 要点」，
+    信息密度远高于字数，课件这条链路刚在线上验过是对的，不在这里动它。
+
+    Args:
+        title: 作品标题。
+        prompt: 创作需求原句，可为空或空串。
+        outline_text: :func:`_outline_text` 的结果，无提纲时为空串。
+
+    Returns:
+        材料过薄返回 ``True``，此时提示词换用更短的字数区间并追加写法要求。
+    """
+    if outline_text:
+        return False
+    return len((title or "").strip()) + len((prompt or "").strip()) < SUMMARY_THIN_MATERIAL_CHARS
 
 
 def _outline_text(outline: dict[str, object] | None) -> str:
@@ -543,6 +652,8 @@ def summary_violations(text: str, *, prompt: str = "", title: str = "") -> list[
             problems.append(f"含禁用表述「{excerpt}」")
     if _EMOJI_PATTERN.search(value):
         problems.append("含 emoji")
+    for word in _unsourced_invention_words(value, prompt=prompt, title=title):
+        problems.append(f"疑似编造「{word}」（标题与需求原话里都没有提到）")
     if _copies_prompt(value, prompt):
         problems.append("照抄了需求原句")
     if title.strip() and _is_only_title(value, title):
@@ -550,6 +661,28 @@ def summary_violations(text: str, *, prompt: str = "", title: str = "") -> list[
     if value.count("。") > 4:
         problems.append("句子过多")
     return problems
+
+
+def _unsourced_invention_words(value: str, *, prompt: str, title: str) -> list[str]:
+    """简介里出现、但标题与需求原话里找不到出处写法的词。
+
+    词表与判据见 :data:`SUMMARY_INVENTION_SOURCES`。这是提示词那条出处约束的程序化
+    兜底：提示词是软的，模型偶尔照编不误，而编出来的视觉效果词是可枚举的。
+
+    Args:
+        value: 模型给出的简介正文。
+        prompt: 创作者当时的需求原句。
+        title: 作品标题。
+
+    Returns:
+        找不到出处的词，按词表顺序；空列表表示没有发现疑似编造。
+    """
+    material = (title or "") + (prompt or "")
+    return [
+        word
+        for word, sources in SUMMARY_INVENTION_SOURCES.items()
+        if word in value and not any(source in material for source in sources)
+    ]
 
 
 def _copies_prompt(value: str, prompt: str) -> bool:

@@ -198,6 +198,191 @@ def test_outline_text_is_empty_for_missing_or_malformed_outlines() -> None:
     assert prompts._outline_text({"slides": [{"bullets": ["没有标题的一页"]}]}) == "没有标题的一页"
 
 
+# ---------------------------------------------------------------------------
+# 出处约束：简介里的每个具体元素都必须能在材料里找到
+# ---------------------------------------------------------------------------
+
+
+def test_webpage_summary_prompt_requires_a_source_for_every_detail() -> None:
+    """线上 40 件网页作品的简介在编，材料只有一行原话。
+
+    修法不能是一刀切「不许写细节」——「按下按钮弹出一张带光晕的咒语卡片」里，
+    按钮、卡片、光晕原话都有，写出来是对的；错的是「渐变效果」，原话里没有。
+    所以约束的语义是「有出处才写」，并把可编造项逐类点名。
+    """
+    text = prompts.summary_prompt(title="海底世界网页", kind="webpage", prompt="做一个海底世界网页")
+
+    # 出处约束本身（对所有 kind 生效，网页没有提纲也必须带上）
+    assert "有出处" in text
+    assert "找不到出处的一律不写" in text
+    assert "作品标题 / 创作者需求 / 内容提纲" in text
+    # 逐类点名：漏掉任何一类，模型就会往那一类里编
+    for word in (
+        "按钮", "输入框", "菜单",  # 控件
+        "动画", "渐变", "光晕", "粒子",  # 视觉效果
+        "拖动", "滑动",  # 操作与反应
+        "音效", "配乐",  # 声音
+        "关卡", "闯关", "答对", "答错", "积分",  # 玩法
+        "章节名", "页码", "小标题",  # 结构
+        "具体颜色", "数量", "时长",  # 参数
+    ):
+        assert word in text, word
+
+
+@pytest.mark.parametrize("kind", ["image", "video", "music", "text", "webpage"])
+def test_every_kind_carries_the_provenance_rule(kind: str) -> None:
+    """出处约束不是课件专属：它的整条意义就在于覆盖「从来不传提纲」的那几个 kind。"""
+    text = prompts.summary_prompt(title="小狐狸", kind=kind, prompt="画一只在雪地里的小狐狸")
+
+    assert prompts.SUMMARY_PROVENANCE_RULE in text
+
+
+@pytest.mark.parametrize(
+    ("title", "prompt"),
+    [("会移动的积木城堡", "继续完成。"), ("作品 87", ""), ("未命名网页作品", ""), ("第一版", "第一版")],
+)
+def test_thin_material_drops_the_target_length(title: str, prompt: str) -> None:
+    """材料极薄时不能还要求 80–120 字——篇幅本身就是「必须编」的邀请。
+
+    线上原话是「继续完成。」「第一版」甚至空串，凑满 100 字只能补交互与视觉效果。
+    """
+    text = prompts.summary_prompt(title=title, kind="webpage", prompt=prompt)
+
+    low, high = prompts.SUMMARY_THIN_TARGET_RANGE
+    assert (low, high) == (60, 90)
+    assert f"{low}–{high} 字" in text
+    assert "80–120 字" not in text
+    # 明确写出「宁可写短，不要补细节」
+    assert "不要补细节" in text
+    assert "只写这件作品是什么题材" in text
+
+
+def test_rich_material_keeps_the_original_length_target() -> None:
+    """材料充足时一个字都不降级——降级只针对「继续完成。」这种空壳原话。"""
+    text = prompts.summary_prompt(
+        title="海底世界网页",
+        kind="webpage",
+        prompt="做一个海底世界网页，要有鱼群、珊瑚和海草，往下滚动时画面越来越暗",
+    )
+
+    assert "80–120 字" in text
+    assert "60–90 字" not in text
+    assert "不要补细节" not in text
+    # 结构行照旧
+    assert "结构：做了什么 / 能玩什么或看到什么 / 一个亮点。" in text
+
+
+def test_document_prompt_keeps_the_courseware_structure_and_gains_the_provenance_rule() -> None:
+    """课件那条刚在线上验过是对的：结构不动，只多一条对全体生效的出处约束。"""
+    outline = {
+        "kind": "pptx",
+        "slides": [
+            {"title": "第一课时 · 认识植物的根", "bullets": ["根能固定植物", "根能吸收水分和无机盐"]},
+            {"title": "第二课时 · 叶子为什么是绿的", "bullets": ["叶绿体里含有叶绿素", "叶绿素能吸收光能"]},
+        ],
+    }
+    text = prompts.summary_prompt(title="神奇的植物世界", kind="document", prompt="给三年级学生讲讲植物的根和叶", outline=outline)
+
+    assert "这份课件分成哪几个部分" in text and "一个特点" in text
+    assert prompts.SUMMARY_PROVENANCE_RULE in text
+    assert "找不到出处的一律不写" in text
+    # 课件结构里不许出现「能玩」——它没有能玩的东西，问了就要编
+    assert "能玩" not in text
+    # 课件材料充足，字数区间不动
+    assert "80–120 字" in text
+
+
+def test_image_structure_is_untouched_by_the_provenance_rule() -> None:
+    """其它 kind 的结构原文保留，出处约束只是额外的一行。"""
+    text = prompts.summary_prompt(title="小狐狸", kind="image", prompt="画一只在雪地里的小狐狸")
+
+    assert "结构：做了什么 / 能玩什么或看到什么 / 一个亮点。" in text
+    assert "这份课件分成哪几个部分" not in text
+
+
+def test_material_thinness_threshold_is_shared_with_the_helper() -> None:
+    """门槛是「标题 + 原话不足 20 字，且没有提纲」。"""
+    assert prompts.SUMMARY_THIN_MATERIAL_CHARS == 20
+    assert prompts._material_is_thin(title="继续完成。", prompt="", outline_text="") is True
+    assert prompts._material_is_thin(title="海底世界网页", prompt="做一个海底世界网页，有鱼群和珊瑚", outline_text="") is False
+    # 有提纲就算材料充足：提纲是「页标题 + 要点」，信息密度远高于字数
+    assert prompts._material_is_thin(title="课件", prompt="", outline_text="课堂小结") is False
+
+
+# ---------------------------------------------------------------------------
+# 疑似编造的程序化兜底
+# ---------------------------------------------------------------------------
+
+
+def test_summaries_claiming_an_unsourced_visual_effect_are_flagged() -> None:
+    """提示词是软的：编出来的视觉效果词可枚举，就用词表兜一层。"""
+    invented = "打开页面能看到鱼群缓缓移动，画面里飘着细小的粒子，光线会随着下潜深度逐渐变暗，操作时还有轻柔的音效。"
+
+    problems = prompts.summary_violations(invented, prompt="做一个海底世界网页", title="海底世界网页")
+
+    assert any("粒子" in problem for problem in problems), problems
+    assert any("音效" in problem for problem in problems), problems
+    assert any("疑似编造" in problem for problem in problems), problems
+
+
+def test_a_transition_word_the_material_never_mentions_is_flagged() -> None:
+    """「渐 变效果」正是抽样里那条纯加的细节：原话只说会发光，没说怎么出现。"""
+    prompt = "做一个魔法书首页，点击按钮后出现会发光的咒语卡片。"
+    invented = "页面打开后是一本魔法书，按下书上的按钮会弹出一张咒语卡片，卡片出现的过程还有渐变效果，很有仪式感。"
+
+    problems = prompts.summary_violations(invented, prompt=prompt, title="魔法书首页")
+
+    assert any("渐变" in problem for problem in problems), problems
+
+
+def test_a_word_that_the_material_mentions_is_not_flagged() -> None:
+    """出自原话的细节必须放过——否则就成了「一刀切不许写细节」。
+
+    「光晕」要能由原话里的「发光」推出：这条正是上一轮抽样里被判为合法的写法。
+    """
+    prompt = "做一个带渐变效果的魔法书卡片，按下按钮出现会发光的咒语卡片。"
+    summary = "页面打开后是一本魔法书，按下按钮会出现一张咒语卡片，卡片出现时用了柔和的渐变，还带一层光晕。"
+
+    assert prompts.summary_violations(summary, prompt=prompt, title="魔法书首页") == []
+
+
+def test_a_word_that_appears_in_the_title_is_not_flagged() -> None:
+    """标题也是出处。"""
+    summary = "这是一件3年级同学创作的网页作品，主题是「渐变实验台」，页面里能看到颜色一层层过渡的样子。"
+
+    assert prompts.summary_violations(summary, title="渐变实验台") == []
+
+
+def test_a_transition_word_sourced_by_dimming_is_not_flagged() -> None:
+    """「逐渐变暗」里天然含「渐变」两个字——原话提到变暗就必须放过，否则误杀合法句。"""
+    summary = "打开页面能看到鱼群缓缓移动，光线随着下潜深度逐渐变暗，画面层次很清楚，像真的海底一样。"
+
+    assert prompts.summary_violations(summary, prompt="做一个海底世界网页，光线随深度变暗", title="海底世界网页") == []
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        # 拖动 / 光环 刻意不在词表里：它们是既有语料里的「合法细节」样板句
+        "孩子们做了一个可以拖动星球的小网页，点一下星球能看到它的名字和一圈光环。最亮眼的是右上角那颗会自己慢慢转的太阳。",
+        "这是一份5年级课堂使用的学习资料，可以逐页浏览要点，每页后面都留了思考题。",
+        "这是一件3年级同学创作的网页作品，主题是「太阳系」，点开就能玩，页面上还留了几处能点的小机关。",
+    ],
+)
+def test_the_invention_gate_does_not_kill_legitimate_summaries(summary: str) -> None:
+    """误杀测试：现有合格文案（含兜底模板句）必须一条都不能被这道闸门打死。"""
+    assert prompts.summary_violations(summary) == []
+
+
+@pytest.mark.parametrize("kind", ["webpage", "document", "image", "video", "music", "text"])
+@pytest.mark.parametrize("keyword", ["太阳系", ""])
+def test_the_invention_gate_does_not_kill_any_template_sentence(kind: str, keyword: str) -> None:
+    """兜底句本身必须过得了新闸门，否则会陷入「越兜底越不合格」的死循环。"""
+    text = prompts.template_summary(kind=kind, grade=3, keyword=keyword)
+
+    assert prompts.summary_violations(text) == [], text
+
+
 
 @pytest.mark.parametrize(
     "bad",
