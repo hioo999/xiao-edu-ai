@@ -60,4 +60,19 @@
 - 标题规则集中在 `apps/api/app/projects/title_normalizer.py`（纯函数零依赖），10 条规则与幂等约束见 `2026-11-14.md`。`title_source` 取值 `legacy/filename_clean/fallback/ai/manual`。
 - AI 标题借 summary job 一轮顺带生成，只认 `title_source=="fallback"`。**简介已齐时不会再入队 summary job ⇒ AI 标题不触发**，需容器内直接调 `service._maybe_generate_title(asset)`；**切勿用 force 重排 summary job**，降级路径会用模板句覆盖已有 AI 简介。
 - 两个致命坑：① **`enrichment` 是独立镜像标签**，改后端必须 `docker compose build api enrichment` 两个都建，只建 api 会让 enrichment 跑旧代码；② Python 3.11 禁止 f-string 表达式内反斜杠，`ast.parse(feature_version=(3,11))` 拦不住，必须用真实 3.11 镜像 `compileall` 验。
+- 封面提示词三条硬规则（三轮返工换来）：**简介一律不进封面提示词**（版式描述会让模型整页画满假汉字）；标题只能当「题材提示」不能裸写 `主题：`；构图限单场景并禁掉书本内页/卡片墙/九宫格/对话气泡，webpage/document 另禁浏览器外框。图片请求必须对 doubao 传 `watermark: False`，否则右下角带「AI生成」。
+- **`cover_prompt` 有缓存**：`_process_cover` 优先复用库里存的旧串，改提示词不生效。重出封面必须先 `apply_enrichment(cover_prompt="")` 再 `enqueue(..., "cover", force=True)`。
+- 后端基线已到 **1057 passed**（458 / 843 / 905 / 913 / 925 / 959 / 1042 都是历史值）。
 - 快照：`/data/platform.db.pre-enrich-20261113.bak`、`/data/platform.db.pre-title-20261114-0411.bak`。
+
+## 课件链路与简介防编造（2026-11-14 上线）
+- 课件链路五步已真实跑通（上传→抽内嵌图当封面 `doc_embed`→抽目录→匿名下载→展厅预览）。`work-document-preview.tsx` 不是死代码，`gallery/[id]` 在用。
+- 简介防编造两处（`6d0ff59` 课件 / `ff37050` 全 kind）：`_outline_text` 带上每页要点；`SUMMARY_STRUCTURE_BY_KIND["document"]` 换「分成哪几个部分 / 什么场景用 / 一个特点」；`SUMMARY_PROVENANCE_RULE` 要求「每个具体元素有出处才写」；`_material_is_thin` 在无提纲且标题+原话<20 字时把篇幅降到 60–90。
+- **webpage 现在有材料了**（`e25166f`~`e3b0c9f` 一串提交）：`prompts.page_digest(html)` 把正文压成 ≤400 字「可见文字：… | 页面组成：…」，经 `service._page_digest_for(asset)` 传进 `summary_prompt(page_digest=...)`，同时作为 `summary_violations(material=...)` 的出处。三条硬约束：① 只取前 2MB，**不足 20 字且可见文字为空时改取尾部 2MB**（单文件 SPA 正文常在文件末尾：水浒外传 6.3MB 首个中文串在 @6,343,750）；② 兜底抽串要过 `PAGE_CJK_RUN_DENYLIST`（44 个代码词），否则简介会写成「业务脚本一上来就要先用它，解完即丢弃」；③ emoji 与 `‹›▣▲■□◆●○＋－★☆♪♫` 必须剥掉，**箭头保留**（校验器 `_EMOJI_PATTERN` 已移除 `2190-21FF`），否则模型照抄 → 判「含 emoji」→ 降级模板句。
+- 线上 40 件网页作品：**38 件 AI 简介 + 2 件人工**（一年级数学、广西英语，正文只在 data.js/app.js 里，`content` 存的是 666B/722B 壳页，已 `summary_locked=1`）。重排后字数 69–120，零件降级。
+- 线上 40 件网页作品：31 件有 `content` 正文、8 件原来没有但**页面一直托管在 `apps/web/public/imported/`**（`preview_url` 指向 `/imported/…`，点开能玩），9 件空壳未公开。**`content` 为空不等于作品打不开**——有 `preview_url` 时渲染走 iframe src，`content` 只是兜底；我曾据此误判并白搭了一套 `/pbl/` 托管，已撤除。
+- 已把这 8 件的入口 HTML 回填进 `content`。但 **SPA 类（一年级数学、广西英语）正文全在 data.js/app.js**，`page_digest` 只见 14 个字符，要写好简介需让 digest 连本地 script 一起读。
+- nginx 配置备份不能放 `sites-enabled/`（会被加载，报 `duplicate listen options`），放 `/etc/nginx/backups/`。
+- **服务器连 PyPI 会间歇失败**（`No matching distribution found`），构建失败后 `up -d` 会用旧镜像重建容器且显示 healthy。必须 `grep` 容器内新常量确认；应急用 `docker cp` 单文件 + `docker restart`，但镜像会与容器不一致，下次构建前用三方 sha256 核对。
+- **`docker cp` 补丁必须整目录补，且要验 service 层**：2026-11-14 只补了 `prompts.py` 没补 `service.py`，`_page_digest_for` 不存在 → 摘要压根没进提示词 → 29 件在无材料条件下重写，全是「页面呈现了与…相关的内容」这类空话。判断依据不能只看 prompts 有新常量，要 `hasattr(EnrichmentService, "_page_digest_for")` 一起验；补 `enrichment/` 整目录 + 清 `__pycache__` + 重启才对。
+- **`docker compose build` 在这台机器上会卡死**（pip 层不命中缓存 + PyPI 不可达，14 分钟无输出）。`infra/docker/api.Dockerfile` 缺国内 pip 源是根因，待补。
