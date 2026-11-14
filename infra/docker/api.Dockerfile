@@ -1,7 +1,9 @@
 FROM python:3.11-slim
 WORKDIR /app
 COPY apps/api/pyproject.toml ./apps/api/pyproject.toml
-RUN pip install --no-cache-dir \
+# 走腾讯云内网 pip 源：本机实测 49ms，pypi.org 直接超时（12s）。换源前一次构建要 1h20m。
+ARG PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple
+RUN pip install --no-cache-dir --index-url "$PIP_INDEX_URL" \
     "argon2-cffi>=23,<26" \
     "cryptography>=43,<46" \
     "fastapi>=0.115,<1" \
