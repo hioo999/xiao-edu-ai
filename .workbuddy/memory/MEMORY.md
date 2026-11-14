@@ -68,11 +68,13 @@
 ## 课件链路与简介防编造（2026-11-14 上线）
 - 课件链路五步已真实跑通（上传→抽内嵌图当封面 `doc_embed`→抽目录→匿名下载→展厅预览）。`work-document-preview.tsx` 不是死代码，`gallery/[id]` 在用。
 - 简介防编造两处（`6d0ff59` 课件 / `ff37050` 全 kind）：`_outline_text` 带上每页要点；`SUMMARY_STRUCTURE_BY_KIND["document"]` 换「分成哪几个部分 / 什么场景用 / 一个特点」；`SUMMARY_PROVENANCE_RULE` 要求「每个具体元素有出处才写」；`_material_is_thin` 在无提纲且标题+原话<20 字时把篇幅降到 60–90。
-- **webpage 现在有材料了**（`e25166f`~`e3b0c9f` 一串提交）：`prompts.page_digest(html)` 把正文压成 ≤400 字「可见文字：… | 页面组成：…」，经 `service._page_digest_for(asset)` 传进 `summary_prompt(page_digest=...)`，同时作为 `summary_violations(material=...)` 的出处。三条硬约束：① 只取前 2MB，**不足 20 字且可见文字为空时改取尾部 2MB**（单文件 SPA 正文常在文件末尾：水浒外传 6.3MB 首个中文串在 @6,343,750）；② 兜底抽串要过 `PAGE_CJK_RUN_DENYLIST`（44 个代码词），否则简介会写成「业务脚本一上来就要先用它，解完即丢弃」；③ emoji 与 `‹›▣▲■□◆●○＋－★☆♪♫` 必须剥掉，**箭头保留**（校验器 `_EMOJI_PATTERN` 已移除 `2190-21FF`），否则模型照抄 → 判「含 emoji」→ 降级模板句。
+- **webpage 现在有材料了**（`e25166f`~`e3b0c9f` 一串提交）：`prompts.page_digest(html)` 把正文压成 ≤400 字「可见文字：… | 页面组成：…」，经 `service._page_digest_for(asset)` 传进 `summary_prompt(page_digest=...)`，同时作为 `summary_violations(material=...)` 的出处。三条硬约束：① 只取前 2MB，**不足 20 字且可见文字为空时改取尾部 2MB**（单文件 SPA 正文常在文件末尾：水浒外传 6.3MB 首个中文串在 @6,343,750）；② 兜底抽串要过 `PAGE_CJK_RUN_DENYLIST`（42 个代码词），否则简介会写成「业务脚本一上来就要先用它，解完即丢弃」；③ emoji 与 `‹›▣▲■□◆●○＋－★☆♪♫` 必须剥掉，**箭头保留**（校验器 `_EMOJI_PATTERN` 已移除 `2190-21FF`），否则模型照抄 → 判「含 emoji」→ 降级模板句。
 - 线上 40 件网页作品：**38 件 AI 简介 + 2 件人工**（一年级数学、广西英语，正文只在 data.js/app.js 里，`content` 存的是 666B/722B 壳页，已 `summary_locked=1`）。重排后字数 69–120，零件降级。
 - 线上 40 件网页作品：31 件有 `content` 正文、8 件原来没有但**页面一直托管在 `apps/web/public/imported/`**（`preview_url` 指向 `/imported/…`，点开能玩），9 件空壳未公开。**`content` 为空不等于作品打不开**——有 `preview_url` 时渲染走 iframe src，`content` 只是兜底；我曾据此误判并白搭了一套 `/pbl/` 托管，已撤除。
 - 已把这 8 件的入口 HTML 回填进 `content`。但 **SPA 类（一年级数学、广西英语）正文全在 data.js/app.js**，`page_digest` 只见 14 个字符，要写好简介需让 digest 连本地 script 一起读。
 - nginx 配置备份不能放 `sites-enabled/`（会被加载，报 `duplicate listen options`），放 `/etc/nginx/backups/`。
 - **服务器连 PyPI 会间歇失败**（`No matching distribution found`），构建失败后 `up -d` 会用旧镜像重建容器且显示 healthy。必须 `grep` 容器内新常量确认；应急用 `docker cp` 单文件 + `docker restart`，但镜像会与容器不一致，下次构建前用三方 sha256 核对。
 - **`docker cp` 补丁必须整目录补，且要验 service 层**：2026-11-14 只补了 `prompts.py` 没补 `service.py`，`_page_digest_for` 不存在 → 摘要压根没进提示词 → 29 件在无材料条件下重写，全是「页面呈现了与…相关的内容」这类空话。判断依据不能只看 prompts 有新常量，要 `hasattr(EnrichmentService, "_page_digest_for")` 一起验；补 `enrichment/` 整目录 + 清 `__pycache__` + 重启才对。
-- **`docker compose build` 在这台机器上会卡死**（pip 层不命中缓存 + PyPI 不可达，14 分钟无输出）。`infra/docker/api.Dockerfile` 缺国内 pip 源是根因，待补。
+- **`docker compose build` 是「极慢」不是「卡死」**（pip 层不命中缓存 + PyPI 慢，实测约 1h20m 才建完，期间 SSH 输出可能被 reset）。判断完成与否只看 `docker images --format "{{.CreatedSince}}"` 的镜像时间，别看 SSH 有没有输出。`infra/docker/api.Dockerfile` 缺国内 pip 源是根因，待补。
+- **禁止在生产容器里跑 `build_worker()` / 全量 catalog / 读大 `content` 的 ad-hoc 脚本**：catalog 会把 58MB 级正文全载进内存，实测把 `api` 的 uvicorn OOM 掉（`dmesg` 有 `Out of memory: Killed process ... (uvicorn)`），站点约 1 分钟不可用，靠 restart policy 自愈。验证一律走外部 `curl`、`mode=ro` 单行查询、或本地单测。
+- **比对容器与宿主机源码时先 `LC_ALL=C sort`**：两边 `sort` locale 不同，直接 diff `sha256sum` 输出会冒出 50 多条假差异，内容其实全等。2026-11-14 复核结果：121 个 py 文件 0 差异，两个容器都一样。
