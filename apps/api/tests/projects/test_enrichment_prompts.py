@@ -1069,6 +1069,29 @@ def test_the_invention_gate_does_not_kill_legitimate_summaries(summary: str) -> 
     assert prompts.summary_violations(summary) == []
 
 
+def test_a_canvas_claim_without_a_canvas_probe_is_flagged() -> None:
+    """画布是能程序化判定的：摘要里没有「画面用画布绘制」就说明页面根本没画布。
+
+    2026-11 重排前抽检 6 件，有 2 件（班级宠物养成积分系统、极地救援）在摘要完全没提
+    画布的情况下自己写了「用画布绘制」——这是没出处的具体描述，靠词表兜住。
+    """
+    summary = "这是一份用画布绘制的班级宠物养成积分系统，孩子领养宠物后，靠课堂表现攒积分让它进化。"
+
+    problems = prompts.summary_violations(summary, prompt="继续完成。", title="班级宠物养成积分系统")
+
+    assert any("画布" in problem for problem in problems), problems
+
+
+def test_a_canvas_claim_backed_by_the_digest_is_not_flagged() -> None:
+    """页面真有画布时摘要里会带「画面用画布绘制」，这条必须放过，否则会误杀合法句。"""
+    digest = "可见文字：班级宠物养成 · 成长排行榜 | 页面组成：画面用画布绘制、有可点击的按钮"
+    summary = "这是一份用画布绘制的班级宠物养成积分系统，孩子领养宠物后，靠课堂表现攒积分让它进化。"
+
+    assert prompts.summary_violations(
+        summary, prompt="继续完成。", title="班级宠物", material=digest
+    ) == []
+
+
 @pytest.mark.parametrize("kind", ["webpage", "document", "image", "video", "music", "text"])
 @pytest.mark.parametrize("keyword", ["太阳系", ""])
 def test_the_invention_gate_does_not_kill_any_template_sentence(kind: str, keyword: str) -> None:
