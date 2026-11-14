@@ -504,6 +504,27 @@ def test_summary_prompt_without_a_digest_is_byte_identical_to_before() -> None:
     assert "不要补细节" in text
 
 
+def test_the_provenance_rule_is_told_that_the_page_digest_is_also_a_source() -> None:
+    """出处约束只列了「标题 / 需求 / 提纲」三处，正文摘要是第四处。
+
+    不补这一句，模型会照着「只有在三处里找得到的才写」把刚喂进去的正文当成不能用，
+    于是继续写「页面围绕某主题展开」——这一轮的改动就白做了。
+    常量本身一个字不改（上一轮刚在线上验过），只在有正文时追加一句。
+    """
+    digest = prompts.page_digest(REAL_WEBPAGE_HTML)
+    with_digest = prompts.summary_prompt(title="世说新语", kind="webpage", prompt="继续完成。", page_digest=digest)
+    without_digest = prompts.summary_prompt(title="世说新语", kind="webpage", prompt="继续完成。")
+
+    assert prompts.SUMMARY_PAGE_DIGEST_PROVENANCE_HINT in with_digest
+    assert "「页面实际内容」同样是出处" in with_digest
+    assert prompts.SUMMARY_PAGE_DIGEST_PROVENANCE_HINT not in without_digest
+    # 原先那条约束在这两种情况下都必须在
+    assert prompts.SUMMARY_PROVENANCE_RULE in with_digest
+    assert prompts.SUMMARY_PROVENANCE_RULE in without_digest
+    # 读者定位仍然是最后一行
+    assert with_digest.splitlines()[-1] == "读者是小学 3 到 6 年级学生的家长。"
+
+
 def test_material_thinness_treats_a_digest_as_enough_material() -> None:
     """薄材料判定放宽：有正文摘要就不算薄。"""
     assert prompts._material_is_thin(title="继续完成。", prompt="", outline_text="", page_digest="") is True

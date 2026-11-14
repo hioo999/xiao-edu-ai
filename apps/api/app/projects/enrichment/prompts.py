@@ -115,6 +115,19 @@ SUMMARY_PROVENANCE_RULE = (
     "关卡、闯关、答对答错、积分这类玩法；章节名、页码、小标题；具体颜色、数量、时长。"
 )
 
+#: 有正文摘要时的补充出处说明。刻意写成独立常量、**不改**
+#: :data:`SUMMARY_PROVENANCE_RULE`：那一句是所有 kind 共用的既有约束，上一轮刚在
+#: 线上验过，动它等于重开一轮回归。
+#:
+#: 少了这一句，:data:`SUMMARY_PROVENANCE_RULE` 里的「只有在作品标题 / 创作者需求 /
+#: 内容提纲三处里找得到的才写」会把刚喂进去的正文摘要判成「没有出处」，模型于是
+#: 继续写「页面围绕某主题展开」。
+SUMMARY_PAGE_DIGEST_PROVENANCE_HINT = (
+    "「页面实际内容」同样是出处：它里面写到的板块、条目、按钮、声音、分数都可以照实写；"
+    "它里面没有的仍然一律不写。"
+)
+
+
 #: 提纲进提示词时的压缩规则。三档上限合起来把提示词稳定控制在 400 字内：
 #: 6 页 × （20 字标题 + 2 × 30 字要点）已经超了，所以整串还要再兜一次底。
 OUTLINE_TITLE_CHARS = 20
@@ -334,9 +347,14 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
             "禁止 emoji；禁止照抄上面的需求原句；禁止出现真实姓名与班级；禁止「点击/请/快去」这类号召；禁止第一人称「我」。",
             SUMMARY_NO_FABRICATION_RULE.replace("{noun}", kind_noun(kind)),
             SUMMARY_PROVENANCE_RULE,
-            f"读者是{grade_band(grade_min, grade_max)}学生的家长。",
         ]
     )
+    if digest:
+        # 上面那条出处约束的清单里只有「标题 / 需求 / 提纲」三处，正文摘要是新加的
+        # 第四处。不显式补一句，模型会照着「只有在三处里找得到的才写」把刚喂给它的
+        # 正文当成不能用，那这一整轮改动就白做了。
+        lines.append(SUMMARY_PAGE_DIGEST_PROVENANCE_HINT)
+    lines.append(f"读者是{grade_band(grade_min, grade_max)}学生的家长。")
     return "\n".join(lines)
 
 
