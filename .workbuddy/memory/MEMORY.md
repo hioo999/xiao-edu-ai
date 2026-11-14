@@ -75,6 +75,6 @@
 - nginx 配置备份不能放 `sites-enabled/`（会被加载，报 `duplicate listen options`），放 `/etc/nginx/backups/`。
 - **服务器连 PyPI 会间歇失败**（`No matching distribution found`），构建失败后 `up -d` 会用旧镜像重建容器且显示 healthy。必须 `grep` 容器内新常量确认；应急用 `docker cp` 单文件 + `docker restart`，但镜像会与容器不一致，下次构建前用三方 sha256 核对。
 - **`docker cp` 补丁必须整目录补，且要验 service 层**：2026-11-14 只补了 `prompts.py` 没补 `service.py`，`_page_digest_for` 不存在 → 摘要压根没进提示词 → 29 件在无材料条件下重写，全是「页面呈现了与…相关的内容」这类空话。判断依据不能只看 prompts 有新常量，要 `hasattr(EnrichmentService, "_page_digest_for")` 一起验；补 `enrichment/` 整目录 + 清 `__pycache__` + 重启才对。
-- **`docker compose build` 是「极慢」不是「卡死」**（pip 层不命中缓存 + PyPI 慢，实测约 1h20m 才建完，期间 SSH 输出可能被 reset）。判断完成与否只看 `docker images --format "{{.CreatedSince}}"` 的镜像时间，别看 SSH 有没有输出。`infra/docker/api.Dockerfile` 缺国内 pip 源是根因，待补。
+- **`docker compose build` 曾「极慢」**（pip 层不命中缓存 + pypi.org 12s 超时，实测 1h20m）。**已修 `180f755`**：`infra/docker/api.Dockerfile` 改用腾讯云内网源 `https://mirrors.cloud.tencent.com/pypi/simple`（实测 49ms），完整构建 **18s**。判断构建完成与否只看 `docker images --format "{{.CreatedSince}}"`，别看 SSH 有没有输出（输出阶段可能被 reset 而构建其实已完成）。
 - **禁止在生产容器里跑 `build_worker()` / 全量 catalog / 读大 `content` 的 ad-hoc 脚本**：catalog 会把 58MB 级正文全载进内存，实测把 `api` 的 uvicorn OOM 掉（`dmesg` 有 `Out of memory: Killed process ... (uvicorn)`），站点约 1 分钟不可用，靠 restart policy 自愈。验证一律走外部 `curl`、`mode=ro` 单行查询、或本地单测。
 - **比对容器与宿主机源码时先 `LC_ALL=C sort`**：两边 `sort` locale 不同，直接 diff `sha256sum` 输出会冒出 50 多条假差异，内容其实全等。2026-11-14 复核结果：121 个 py 文件 0 差异，两个容器都一样。
