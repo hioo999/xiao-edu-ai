@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Download, Gamepad2 } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronRight, Download, Gamepad2, X } from "lucide-react";
 import { currentSession, generateHtml, getHtmlProject, polishPrompt } from "../../../src/api-client";
 import "./html-workspace.css";
 import { CreationHeader } from "../../components/creation-header";
@@ -22,6 +22,15 @@ const webExamples = [
 ];
 const EXAMPLES_PER_PAGE = 2;
 const EXAMPLE_PAGE_COUNT = Math.ceil(webExamples.length / EXAMPLES_PER_PAGE);
+
+// 生成过程的真实阶段：后端是一次阻塞调用，所以只展示确实发生的步骤，不伪造细粒度进度。
+const GENERATION_STEPS = [
+  { key: "received", label: "收到你的想法" },
+  { key: "writing", label: "AI 正在生成网页" },
+  { key: "saving", label: "保存为新版本" },
+  { key: "done", label: "完成，可以预览" },
+] as const;
+type GenerationStage = "idle" | "writing" | "saving" | "done";
 
 export default function HtmlWorkspacePage() {
   const [prompt, setPrompt] = useState("");
@@ -49,6 +58,10 @@ export default function HtmlWorkspacePage() {
   const [versionBusy, setVersionBusy] = useState(false);
   const [examplePage, setExamplePage] = useState(0);
   const chatMessagesRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
+  const [stage, setStage] = useState<GenerationStage>("idle");
+  const [elapsed, setElapsed] = useState(0);
+  const [notice, setNotice] = useState<{ title: string; detail: string } | null>(null);
 
   function showProject(project: HtmlWorkspaceProject) {
     setHtml(project.currentVersion.html);
@@ -110,8 +123,25 @@ export default function HtmlWorkspacePage() {
 
   useEffect(() => {
     const node = chatMessagesRef.current;
-    if (node) node.scrollTop = node.scrollHeight;
-  }, [messages, generating]);
+    // 只在用户本来就贴着底部时才自动滚动，翻看历史对话时不会被强行拉下来。
+    if (node && stickToBottomRef.current) node.scrollTop = node.scrollHeight;
+  }, [messages, generating, stage]);
+
+  // 生成计时：让等待有真实反馈，而不是一个静止的「正在生成…」。
+  useEffect(() => {
+    if (!generating) return;
+    const started = Date.now();
+    setElapsed(0);
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => window.clearInterval(timer);
+  }, [generating]);
+
+  // 生成完成提示自动收起。
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 9000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   async function submitPrompt() {
     const value = prompt.trim();
@@ -123,23 +153,33 @@ export default function HtmlWorkspacePage() {
     }
     setLoginRequired(false);
     setGenerating(true);
+    setStage("writing");
+    setNotice(null);
+    const startedAt = Date.now();
+    stickToBottomRef.current = true;
     setMessages((current) => [...current, { role: "student", text: value }]);
     setPrompt("");
     try {
       const selectedProject = projectId || `web-${session.userId}`;
       const generated = await generateHtml(session.accessToken, selectedProject, value);
+      setStage("saving");
       showProject(generated);
       setProjects((current) => [{ projectId: selectedProject, title: generated.currentVersion.title }, ...current.filter((project) => project.projectId !== selectedProject)]);
       window.localStorage.setItem(`html-project:${session.organizationId}:${session.userId}`, selectedProject);
       const saved = await getHtmlProject(session.accessToken, selectedProject).catch(() => null);
       if (saved) showProject(saved as HtmlWorkspaceProject);
       const versionNumber = saved?.versions?.length ?? versions.length + 1;
+      setStage("done");
+      const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
       const isGame = /游戏|闯关|收集|得分|计时|角色|点击挑战/.test(value);
-      setMessages((current) => [...current, { role: "assistant", text: `第 ${versionNumber} 版已生成。${isGame ? "这是一个小游戏版本，已加入目标、操作、规则和反馈。" : "这是一个网页版本，已整理主题、版块和互动按钮。"} 你可以先看预览，再到“源码”查看代码；继续提出修改时会生成下一版。` }]);
+      setMessages((current) => [...current, { role: "assistant", text: `第 ${versionNumber} 版已生成（用时 ${seconds} 秒）。${isGame ? "这是一个小游戏版本，已加入目标、操作、规则和反馈。" : "这是一个网页版本，已整理主题、版块和互动按钮。"} 你可以先看预览，再到“源码”查看代码；继续提出修改时会生成下一版。` }]);
       setActiveTab("preview");
+      setNotice({ title: `第 ${versionNumber} 版网页已生成`, detail: `用时 ${seconds} 秒，已切到预览。想调整就直接说，比如「颜色亮一点」。` });
     } catch (error) {
       const message = error instanceof Error ? error.message : "网页创作服务暂时不可用，请稍后再试。";
+      setStage("idle");
       setMessages((current) => [...current, { role: "assistant", text: message }]);
+      setNotice({ title: "这次没有生成成功", detail: message });
     } finally { setGenerating(false); }
   }
 
@@ -214,17 +254,30 @@ export default function HtmlWorkspacePage() {
 
   return (
     <main className="workspace-shell html-workspace creation-surface">
+      {notice && <div className="html-toast" role="status" aria-live="polite"><span className="html-toast__icon" aria-hidden="true"><Check size={15} /></span><div><strong>{notice.title}</strong><small>{notice.detail}</small></div><button type="button" className="html-toast__close" aria-label="关闭提示" onClick={() => setNotice(null)}><X size={14} /></button></div>}
       <dialog ref={previewDialogRef} className="html-preview-dialog" aria-label="网页全屏预览"><div><strong>我的网页 · 试玩预览</strong><button type="button" onClick={() => previewDialogRef.current?.close()}>关闭预览</button></div><iframe title="网页全屏预览" sandbox="allow-scripts" srcDoc={html} /></dialog>
       <CreationHeader title="网页创作工作台" description="写下想法 → 生成网页 → 预览和改进" active="/workspace/html"><a href="/play"><Gamepad2 size={16} /> 先试玩小游戏</a><button type="button" onClick={openPreview}>打开网页预览</button><button type="button" onClick={() => download("my-webpage.html", html, "text/html")}><Download size={15} /> 下载 HTML</button><button type="button" onClick={() => download("teaching-steps.txt", tutorial.join("\n"), "text/plain")}><BookOpen size={15} /> 下载指导</button></CreationHeader>
       <section className="workspace-grid">
         <aside className="chat-panel">
           <div className="html-project-bar html-project-bar--compact"><span className="html-project-bar__current" title="当前网页">{projects.find((project) => project.projectId === projectId)?.title || "当前网页"}</span><button type="button" disabled={generating} onClick={newProject}>＋ 新建网页</button></div>
           <div className="panel-heading"><strong>✦ 和网页创作伙伴对话</strong><span>不需要写代码</span></div>
-          <div className="chat-messages" ref={chatMessagesRef}>
+          <div className="chat-messages" ref={chatMessagesRef} onScroll={(event) => { const node = event.currentTarget; stickToBottomRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; }}>
             {messages.map((message, index) => <div className={`chat-bubble chat-bubble--${message.role}`} key={`${message.role}-${index}`}>{message.text}</div>)}
+            {generating && <div className="chat-progress" role="status" aria-live="polite">
+              <div className="chat-progress__head"><span className="chat-progress__spinner" aria-hidden="true" /><strong>{GENERATION_STEPS[stage === "saving" ? 2 : 1].label}…</strong><em>{elapsed}s</em></div>
+              <ol className="chat-progress__steps">
+                {GENERATION_STEPS.map((step, index) => {
+                  const activeIndex = stage === "saving" ? 2 : stage === "done" ? 3 : 1;
+                  const state = index < activeIndex ? "is-done" : index === activeIndex ? "is-active" : "is-pending";
+                  return <li key={step.key} className={state}>{index < activeIndex ? <Check size={12} aria-hidden="true" /> : <span className="chat-progress__dot" aria-hidden="true" />}{step.label}</li>;
+                })}
+              </ol>
+              <div className="chat-progress__track" aria-hidden="true"><span /></div>
+              <small>已用 {elapsed} 秒，正在等模型返回。可以先去右侧预览区等待。</small>
+            </div>}
           </div>
           {loginRequired && <div className="html-workspace__notice" role="alert">先用老师分配的平台学生账号登录，就能生成和保存网页。<a href="/login?next=%2Fworkspace%2Fhtml">去登录 →</a></div>}
-          <div className="prompt-box"><label htmlFor="html-idea">描述你想做的网页</label><textarea id="html-idea" value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submitPrompt(); } }} placeholder="例如：把标题改成海底探险，颜色更明亮" /><div className="html-workspace__composer-actions"><button type="button" disabled={polishing || generating} onClick={() => void polish()}>{polishing ? "润色中…" : "✨ 帮我润色"}</button><button type="button" disabled={generating || versionBusy || (Boolean(versionId) && versionId !== currentVersionId) || !prompt.trim()} onClick={() => void submitPrompt()}>{generating ? "正在生成…" : "发送并生成"}</button></div>{versionId && versionId !== currentVersionId && <small>正在查看历史版本，先恢复此版本，再继续修改。</small>}</div>
+          <div className="prompt-box"><label htmlFor="html-idea">描述你想做的网页</label><textarea id="html-idea" value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submitPrompt(); } }} placeholder="例如：把标题改成海底探险，颜色更明亮" /><div className="html-workspace__composer-actions"><button type="button" disabled={polishing || generating} onClick={() => void polish()}>{polishing ? "润色中…" : "✨ 帮我润色"}</button><button type="button" disabled={generating || versionBusy || (Boolean(versionId) && versionId !== currentVersionId) || !prompt.trim()} onClick={() => void submitPrompt()}>{generating ? `生成中 ${elapsed}s` : "发送并生成"}</button></div>{versionId && versionId !== currentVersionId && <small>正在查看历史版本，先恢复此版本，再继续修改。</small>}</div>
           <div className="web-example-pager" aria-label="网页创作示例">
             <p>没想法？试试这些灵感</p>
             <div className="web-example-page">
@@ -238,6 +291,7 @@ export default function HtmlWorkspacePage() {
           </div>
         </aside>
         <section className="preview-panel" ref={previewRef}>
+          {generating && <div className="html-preview-progress" aria-hidden="true"><span /><em>{stage === "saving" ? "正在保存新版本" : "AI 正在生成新网页"} · {elapsed}s</em></div>}
           {versions.length > 0 && <div className="html-project-bar"><label>历史版本<select aria-label="选择历史版本" disabled={generating || versionBusy} value={versionId} onChange={(event) => void previewVersion(event.target.value)}>{versions.map((version, index) => <option key={version.versionId} value={version.versionId}>第 {index + 1} 版 · {version.title}</option>)}</select></label><button type="button" disabled={versionBusy || generating || versionId === currentVersionId} onClick={() => void restoreVersion()}>恢复此版本</button></div>}
           <div className="workspace-tabs"><button className={activeTab === "code" ? "is-active" : ""} onClick={() => setActiveTab("code")}>源码</button><button className={activeTab === "preview" ? "is-active" : ""} onClick={() => setActiveTab("preview")}>预览</button><button className={activeTab === "tutorial" ? "is-active" : ""} onClick={() => setActiveTab("tutorial")}>提示</button></div>
           {activeTab === "preview" ? <iframe title="网页预览" sandbox="allow-scripts" srcDoc={html} className="html-preview" /> : activeTab === "code" ? <textarea aria-label="网页源码" className="html-code-editor" value={html} onChange={(event) => setHtml(event.target.value)} spellCheck={false} /> : <div className="tutorial-panel"><h2>这一步你学会了什么？</h2><button type="button" className="tutorial-copy" onClick={() => void copyTutorial()}>复制全部指导步骤</button>{tutorial.map((step, index) => <div className="tutorial-step" key={step}><span>{index + 1}</span><p>{step}</p></div>)}<p className="tutorial-tip">小提示：你可以继续用自然语言要求修改，不需要打开代码。</p></div>}
