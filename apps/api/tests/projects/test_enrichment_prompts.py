@@ -513,6 +513,53 @@ def test_page_digest_keeps_arrows_that_carry_meaning() -> None:
     assert "←" in text and "→" in text and "↑" in text and "↓" in text
 
 
+@pytest.mark.parametrize("glyph", ["\u2665", "\u2660", "\u2663", "\u2605", "\u2606", "\u2713", "\u2728", "\u25a0", "\u25cf"])
+def test_page_digest_strips_bmp_symbols_too(glyph: str) -> None:
+    """BMP 里的符号（♥ ♠ ♣ ★ ☆ ✓ ✨ ■ ●）同样要剥，它们不在 emoji 平面里。"""
+    text = prompts.page_digest(f"<html><body><p>海底探险的小页面，能看到鱼群和珊瑚，还有水面上的光{glyph}。</p></body></html>")
+
+    assert glyph not in text, text
+    assert "鱼群和珊瑚" in text
+
+
+@pytest.mark.parametrize("punctuation", ["，", "。", "、", "：", "；", "！", "？", "（", "）", "《", "》", "「", "」", "·", "—", "·"])
+def test_page_digest_never_strips_chinese_punctuation(punctuation: str) -> None:
+    """CJK 标点与全角括号一个都不能剥——剥掉整句话就读不通了。
+
+    ``_PAGE_NOISE_CHARS`` 刻意按实测字符列、不按区间剥，就是为了不碰
+    ``\\u3000-\\u303F`` / ``\\uFF00-\\uFFEF``。
+    """
+    text = prompts.page_digest(f"<html><body><p>世说新语{punctuation}收录三十则名士故事{punctuation}每则配白话解说。</p></body></html>")
+
+    assert punctuation in text, text
+
+
+def test_page_digest_has_no_symbols_left_but_keeps_chinese() -> None:
+    """区间断言：剥完只剩汉字 / 箭头 / 常见标点 / 拉丁字母数字，没有任何符号块字符。
+
+    注意不能写成 ``not any(ord(c) > 0x2500 ...)``：汉字本身就在 U+4E00 以上
+    （「世」= U+4E16），那个写法对任何中文摘要都恒假。这里按**区间**判。
+    """
+    text = prompts.page_digest(REAL_WEBPAGE_HTML + "\U0001fa90\u2764\ufe0f\u25a3\u2039\u203a")
+
+    def is_symbol(character: str) -> bool:
+        code = ord(character)
+        return (
+            0x1F000 <= code <= 0x1FAFF  # emoji 平面
+            or 0x1F1E6 <= code <= 0x1F1FF  # 区域指示符
+            or 0x2600 <= code <= 0x27BF  # 杂项符号 + Dingbats（♥ ★ ✓ ✨）
+            or 0x2B00 <= code <= 0x2BFF
+            or 0x2500 <= code <= 0x25FF  # 几何图形（▣ ■ ● ○）
+            or 0x2039 <= code <= 0x203A  # ‹ ›
+            or code in {0xFE0F, 0x200D}
+        )
+
+    leftovers = [character for character in text if is_symbol(character)]
+    assert leftovers == [], leftovers
+    # 汉字一个都没被误伤
+    assert "世说新语" in text
+
+
 @pytest.mark.parametrize(
     "html",
     ["<div>\U0001f389\U0001f389\U0001f389</div>", "<div> \u2764\ufe0f \u2764\ufe0f </div>", "<p>\U0001f680</p>"],
@@ -606,6 +653,42 @@ def test_the_provenance_rule_is_told_that_the_page_digest_is_also_a_source() -> 
     assert prompts.SUMMARY_PROVENANCE_RULE in without_digest
     # 读者定位仍然是最后一行
     assert with_digest.splitlines()[-1] == "读者是小学 3 到 6 年级学生的家长。"
+
+
+def test_the_digest_label_is_not_duplicated_inside_the_instruction() -> None:
+    """摘要自带「可见文字：」，提示词那行自带「页面实际内容（…）：」，不能叠在一起。
+
+    产出格式（``page_digest`` 的返回值）一个字不改——校验器那边还在按原样吃——
+    只在拼接处剥掉标签。
+    """
+    digest = prompts.page_digest(REAL_WEBPAGE_HTML)
+    assert digest.startswith(prompts.PAGE_DIGEST_TEXT_PREFIX)  # 对外格式不变
+
+    text = prompts.summary_prompt(title="世说新语", kind="webpage", prompt="继续完成。", page_digest=digest)
+
+    assert "不要照抄）：可见文字：" not in text
+    assert "页面实际内容（仅供理解，不要照抄）：世说新语" in text
+    # 「页面组成」那一段还在（只剥开头的标签，不截断后半段）
+    assert "页面组成：" in text
+
+
+def test_a_digest_that_is_only_a_label_counts_as_no_material() -> None:
+    """只有标签没有正文时不许拼出空材料行，也不许因此把材料判成充足。"""
+    text = prompts.summary_prompt(title="继续完成。", kind="webpage", prompt="", page_digest="可见文字：")
+
+    assert "页面实际内容" not in text
+    # 剥完是空串 → 仍旧走薄材料分支
+    assert "60–90 字" in text
+
+
+def test_the_digest_body_helper_handles_every_input_shape() -> None:
+    """``_digest_body`` 的四种输入：空、纯空白、带标签、不带标签。"""
+    assert prompts._digest_body("") == ""
+    assert prompts._digest_body("   ") == ""
+    assert prompts._digest_body("可见文字：") == ""
+    assert prompts._digest_body("可见文字：世说新语 · 名士故事") == "世说新语 · 名士故事"
+    assert prompts._digest_body("世说新语 · 名士故事") == "世说新语 · 名士故事"
+    assert prompts._digest_body("可见文字：甲 | 页面组成：带音频") == "甲 | 页面组成：带音频"
 
 
 def test_material_thinness_treats_a_digest_as_enough_material() -> None:

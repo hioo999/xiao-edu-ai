@@ -315,7 +315,7 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
     """
     kind_key = (kind or "").strip()
     outline_text = _outline_text(outline)
-    digest = (page_digest or "").strip()
+    digest = _digest_body(page_digest)
     thin_material = _material_is_thin(title=title, prompt=prompt, outline_text=outline_text, page_digest=digest)
     low, high = SUMMARY_THIN_TARGET_RANGE if thin_material else SUMMARY_TARGET_RANGE
     lines = [
@@ -329,6 +329,11 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
     if digest:
         # 位置刻意夹在「需求原话」和「内容提纲」之间：先看孩子想做什么，再看页面实际
         # 做了什么，最后才是课件的提纲结构，三段材料由需求到实物逐级收窄。
+        #
+        # 拼进去的是剥掉标签的正文（:func:`_digest_body`）：摘要自带「可见文字：」，
+        # 直接拼会得到「页面实际内容（仅供理解，不要照抄）：可见文字：世说新语…」，
+        # 两个标签叠在一起。``page_digest()`` 的对外产出格式一个字不动——校验器那边
+        # （``summary_violations(material=...)``）还在按原样吃。
         lines.append(f"页面实际内容（仅供理解，不要照抄）：{_clip(digest, PAGE_DIGEST_MAX_CHARS)}")
     if outline_text:
         lines.append(f"作品内容提纲（仅供理解，不要照抄）：{outline_text}")
@@ -662,6 +667,28 @@ def _clip_digest_text(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     return text[: limit - 1].rstrip() + "…"
+
+
+def _digest_body(page_digest: str) -> str:
+    """去掉摘要自带的 ``可见文字：`` 标签，只留正文（含「页面组成」那一段）。
+
+    提示词里这一行自己已经带了「页面实际内容（仅供理解，不要照抄）：」，摘要再带一个
+    ``可见文字：`` 就会叠成「…不要照抄）：可见文字：世说新语…」。
+
+    :func:`page_digest` 的对外产出**不改**：摘要本身需要那个标签才能被读懂，
+    校验器那边（``summary_violations(material=...)``）也按原样吃。
+
+    Args:
+        page_digest: 调用方传进来的摘要，可能带标签、可能为空。
+
+    Returns:
+        去掉标签并清掉首尾空白后的正文；入参为空或只有标签时返回空串
+        （空串会让 :func:`summary_prompt` 走回薄材料分支，而不是拼出一行空材料）。
+    """
+    value = (page_digest or "").strip()
+    if value.startswith(PAGE_DIGEST_TEXT_PREFIX):
+        value = value[len(PAGE_DIGEST_TEXT_PREFIX):].lstrip()
+    return value
 
 
 def base_noun(kind: str) -> str:
