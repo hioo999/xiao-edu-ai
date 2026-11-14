@@ -768,7 +768,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .catalog-shell--topbar { padding-top:22px; }
 
 @media (max-width:720px){
-  .kids-topbar { flex-wrap:wrap; justify-content:center; gap:10px; padding:12px 0; }
-  .kids-topbar nav { order:3; width:100%; justify-content:center; gap:2px; font-size:14px; }
-  .kids-topbar nav a { padding:6px 9px; }
+  /* 窄屏：品牌和账号按钮同一行，导航独占第二行，别撑成三层。 */
+  .kids-topbar { flex-wrap:wrap; justify-content:space-between; gap:8px; padding:10px 0 4px; }
+  .kids-brand { font-size:17px; gap:8px; }
+  .kids-brand span { width:31px; height:31px; border-radius:11px; }
+  .kids-topbar .kids-login { padding:7px 10px; font-size:12px; }
+  .kids-topbar nav { order:3; width:100%; justify-content:flex-start; gap:0; font-size:14px; }
+  .kids-topbar nav a { padding:6px 8px; }
 }
