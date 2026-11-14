@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 import re
 import time
 
@@ -449,6 +450,98 @@ def test_page_digest_survives_an_unclosed_script_tag() -> None:
     assert "leaked" not in text
 
 
+# ---------------------------------------------------------------------------
+# 兜底：可见文字不够时读尾部窗口里的中文串
+# ---------------------------------------------------------------------------
+
+
+def test_page_digest_falls_back_to_a_tail_window_for_spa_bundles() -> None:
+    """《水浒外传》的真实形态：正文在 6.3MB 文件的最后，只取前 2MB 永远取不到。
+
+    构造等价样本：2MB+ 的 ``<script>`` 填充（头部窗口里这个 script 还没闭合，
+    可见文字因此为空）+ 尾部 30 个中文串。
+    """
+    filler = "<script>" + "var a=1;" * 300_000 + "</script>"
+    tail = "".join(f"<p>第{index}回讲的是好汉们的旧事，细细说来。</p>" for index in range(30))
+    html = "<html><body>" + filler + tail + "</body></html>"
+    # 关键前提：正文整段落在头部 2MB 窗口之外，主路径永远看不到它
+    assert len(filler) > prompts.PAGE_DIGEST_INPUT_MAX_CHARS
+    assert html.index("<p>第0回") > prompts.PAGE_DIGEST_INPUT_MAX_CHARS
+
+    text = prompts.page_digest(html)
+
+    assert text.startswith(prompts.PAGE_DIGEST_FALLBACK_PREFIX)
+    assert "好汉们的旧事" in text
+    assert len(text) <= prompts.PAGE_DIGEST_MAX_CHARS
+    # 兜底只读中文串，不许把脚本源码带出来
+    assert "var a=1" not in text and "<p>" not in text
+
+
+def test_page_digest_keeps_only_one_of_two_adjacent_duplicate_runs() -> None:
+    """相邻重复只留一个：实测样本里「水浒外传」连着出现两次，全留等于白占预算。"""
+    html = (
+        "<html><body><div id=\"root\"></div><script>"
+        'var t=["世说新语","世说新语","名士故事集锦","魏晋人物三十则","每则配白话解说"];'
+        "</script></body></html>"
+    )
+
+    text = prompts.page_digest(html)
+
+    assert text.startswith(prompts.PAGE_DIGEST_FALLBACK_PREFIX)
+    assert text.count("世说新语") == 1, text
+    assert "名士故事集锦" in text
+    # 不是全局去重：后面的串顺序照旧
+    assert text.index("名士故事集锦") < text.index("魏晋人物三十则")
+
+
+def test_page_digest_fallback_yields_nothing_for_a_page_without_chinese() -> None:
+    """纯英文 / 纯符号页没有中文串可抽，兜底也必须返回空串走薄材料分支。"""
+    html = "<html><body><div id=\"root\"></div><script>var a=\"hello world\";load();</script></body></html>"
+
+    assert prompts.page_digest(html) == ""
+    assert prompts.page_digest("<html><body><div id=\"root\"></div><script>var a=\"!!!\";</script></body></html>") == ""
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "web---xiao/web-世说新语-xiao/index.html",
+        "3d/3D 太阳系/3d-solar-system.html",
+        "asset-0cd8dace0305/玉兔登月记/index.html",
+        "web---xiao/web-古诗文旅行-xiao/index.html",
+    ],
+)
+def test_pages_with_visible_text_never_take_the_fallback_path(name: str) -> None:
+    """回归锁：有肉眼可见文字的页面必须走主路径，输出前缀是「可见文字：」。
+
+    兜底一旦误触发，这四件作品的摘要会从「世说新语 · 名士故事长卷 …」变成脚本里的
+    变量名与提示语——线上已经验过的主路径成果会整体回退。
+    """
+    path = Path("apps/web/public/imported") / name
+    if not path.is_file():
+        pytest.skip(f"示例页面不在仓库里：{name}")
+
+    text = prompts.page_digest(path.read_text(encoding="utf-8", errors="replace"))
+
+    assert text.startswith(prompts.PAGE_DIGEST_TEXT_PREFIX), text[:40]
+    assert prompts.PAGE_DIGEST_FALLBACK_PREFIX not in text
+    assert len(text) <= prompts.PAGE_DIGEST_MAX_CHARS
+
+
+def test_the_solar_system_page_digest_is_byte_for_byte_what_it_was() -> None:
+    """主路径逐字节锁死：加兜底之前与之后，同一份 HTML 的产出必须一字不差。"""
+    path = Path("apps/web/public/imported/3d/3D 太阳系/3d-solar-system.html")
+    if not path.is_file():
+        pytest.skip("示例页面不在仓库里")
+
+    text = prompts.page_digest(path.read_text(encoding="utf-8", errors="replace"))
+
+    assert text == (
+        "可见文字：3D 太阳系模型 - 小学科学课演示 操作说明 左键拖动 旋转视角 滚轮 拉近 / 拉远 "
+        "右键拖动 平移画面 | 页面组成：画面用画布绘制、有可点击的按钮"
+    )
+
+
 def test_page_digest_unescapes_entities_after_stripping_tags() -> None:
     """``&amp;`` 要还原成 ``&``；``&lt;div&gt;`` 是可见的字面文字，不能被当成标签删掉。"""
     html = "<html><body><p>甲&amp;乙&amp;丙，丁&lt;div&gt;戊，一共四组以上的可见文字。</p></body></html>"
@@ -505,12 +598,34 @@ def test_page_digest_strips_emoji_and_decorative_glyphs() -> None:
 def test_page_digest_keeps_arrows_that_carry_meaning() -> None:
     """``← → ↑ ↓`` 在操作说明里有语义，不能跟 emoji 一起剥掉。
 
-    刻意与 ``_EMOJI_PATTERN`` 分开就是为了这件事：那条校验器要连箭头一起拦，
-    摘要这条只剥 emoji 与装饰字形。
+    配合校验器那边「箭头不算 emoji」的改动：摘要留下箭头，就不再有任何一环把它打回
+    模板句。
     """
     text = prompts.page_digest("<html><body><p>用方向键 ← → ↑ ↓ 控制小车，空格键加速。</p></body></html>")
 
     assert "←" in text and "→" in text and "↑" in text and "↓" in text
+
+
+def test_the_emoji_checker_still_catches_real_emoji() -> None:
+    """箭头被移出 emoji 区间后，真 emoji 一个都不能漏。
+
+    背景：``_EMOJI_PATTERN`` 原先含 ``\\U00002190-\\U000021ff``，把「点这里 → 出现结果」
+    判成「含 emoji」，一路把合格简介打回模板句。箭头不是 emoji，孩子这么写很正常。
+    """
+    template = "页面把海底世界做成可以点的场景，点一下海里的动物会发出声音{}，操作很顺手。"
+
+    # 箭头不再算 emoji：这条简介必须零违规
+    assert prompts.summary_violations(template.format(" → 出现一群小鱼")) == []
+
+    # 真 emoji 仍然要拦住，一个都不能少
+    for emoji in ("\U0001f600", "\U0001f389", "\u2764\ufe0f", "\U0001fa90"):
+        problems = prompts.summary_violations(template.format(emoji))
+        assert any("emoji" in problem for problem in problems), (emoji, problems)
+
+
+def test_the_emoji_checker_does_not_flag_arrows_in_titles() -> None:
+    """标题校验同用这个区间：标题里出现「A→B」也不能被判 emoji。"""
+    assert not any("emoji" in problem for problem in prompts.title_violations("石头→剪刀→布"))
 
 
 @pytest.mark.parametrize("glyph", ["\u2665", "\u2660", "\u2663", "\u2605", "\u2606", "\u2713", "\u2728", "\u25a0", "\u25cf"])

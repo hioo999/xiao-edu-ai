@@ -234,8 +234,13 @@ FORBIDDEN_SUMMARY_PATTERNS = (
 _QUOTED_SPAN_PATTERN = re.compile(r"「[^」]*」|“[^”]*”|『[^』]*』")
 
 #: emoji / 特殊图形符号的粗略区间。
+#:
+#: 刻意**不含** ``\U00002190-\U000021ff``（箭头 ← → ↑ ↓）：箭头不是 emoji，孩子写
+#: 「点这里 → 出现结果」完全正常，把它判成「含 emoji」会把合格简介打回模板句。
+#: 正文摘要那条链路尤其需要这一点——页面里的箭头是「左键拖动 → 旋转视角」这类真语义，
+#: 摘要保留它、校验器就不该拦它。
 _EMOJI_PATTERN = re.compile(
-    "[" "\U0001f300-\U0001faff" "\U00002600-\U000027bf" "\U0001f1e6-\U0001f1ff" "\U00002190-\U000021ff" "\U00002b00-\U00002bff" "\ufe0f" "\u2049" "\u203c" "]+"
+    "[" "\U0001f300-\U0001faff" "\U00002600-\U000027bf" "\U0001f1e6-\U0001f1ff" "\U00002b00-\U00002bff" "\ufe0f" "\u2049" "\u203c" "]+"
 )
 
 
@@ -482,6 +487,16 @@ PAGE_DIGEST_INPUT_MAX_CHARS = 2 * 1024 * 1024
 PAGE_DIGEST_TEXT_PREFIX = "可见文字："
 PAGE_DIGEST_FEATURE_PREFIX = "页面组成："
 
+#: 兜底摘要（可见文字不够、改读脚本里的中文字面量）的壳。刻意与
+#: :data:`PAGE_DIGEST_TEXT_PREFIX` 区分：前缀不同，后台看日志就能一眼分辨这件作品
+#: 走的是主路径还是兜底路径。
+PAGE_DIGEST_FALLBACK_PREFIX = "页面文字："
+
+#: 兜底用的「中文串」抽取式。最短 4 个字（1 个汉字 + 3 个后续字符），把「我找到啦」
+#: 这种太碎的串挡在外面；允许串内出现中英混排（``3–6年级英语`` 里的数字与连字符由
+#: 前面的 ``\u4e00-\u9fff`` 起步保证，串内只放常见标点、字母、数字）。
+_PAGE_CJK_RUN_PATTERN = re.compile(r"[\u4e00-\u9fff][\u4e00-\u9fff，。、！？：；·A-Za-z0-9]{3,}")
+
 #: 整段丢弃的标签。``<svg>`` 里全是路径数据，``<noscript>`` 是给无脚本环境的兜底，
 #: 对「页面写了什么」没有信息量；``<script>`` / ``<style>`` 更是纯噪音。
 _PAGE_BLOCK_TAGS = ("script", "style", "svg", "noscript")
@@ -510,8 +525,10 @@ _PAGE_WHITESPACE_PATTERN = re.compile(r"\s+")
 
 #: 摘要里要剥掉的 emoji。
 #:
-#: 刻意**不**复用简介校验用的 ``_EMOJI_PATTERN``：那条要连箭头一起拦，而摘要这条
-#: 绝不能剥 ``← → ↑ ↓``——「左键拖动 旋转视角」这类操作说明里箭头是有语义的。
+#: 与简介校验用的 ``_EMOJI_PATTERN`` 刻意分开维护：两条的取舍不同——摘要要留
+#: ``← → ↑ ↓``（「左键拖动 → 旋转视角」这类操作说明里箭头有语义），校验器那边
+#: 也已经把箭头移出 emoji 区间；但摘要额外要剥 ``\u2500-\u25FF`` 这类几何图形与
+#: ``‹ ›``。合用一个常量，日后改一边必然误伤另一边。
 #:
 #: 为什么必须剥（线上实测，2026-11）：真实导入的页面标题里全是 emoji
 #: （``3D 太阳系模型 🪐``、``玉兔登月记 🌕 📝 🔢 📕 🚀 ❤️❤️❤️``）。摘要带着 emoji
@@ -567,39 +584,47 @@ def page_digest(html: str) -> str:
     4. 剥掉 emoji 与装饰字形（``🪐`` / ``❤️`` / ``‹›▣``），**再**压连续空白——
        顺序反过来会在剥掉的位置留下 ``甲  乙`` 双空格；
     5. 取前 :data:`PAGE_DIGEST_TEXT_CHARS` 字，截断处补 ``…``；
-    6. 检测到交互能力时追加一句「页面组成：…」。
+    6. 检测到交互能力时追加一句「页面组成：…」；
+    7. **只有上一步产出空串时**才走兜底：取尾部 2MB 提中文串（见
+       :func:`_page_cjk_runs`），产出 ``页面文字：…``。
 
     产出形如::
 
         可见文字：越王勾践卧薪尝胆…… | 页面组成：画面用画布绘制、有可点击的按钮
+        页面文字：人教版小学一年级上册数学 · 闯关地图 · 认识图形 | 页面组成：有计分
+
+    为什么需要第 7 步（2026-11 线上实测）：单页 SPA 把正文全塞在 ``<script>`` 里，
+    可见文字只剩 ``<title>`` 那一行。6.3MB 的《水浒外传》更极端——131 个中文串里
+    有 129 个落在文件末尾（首个 @6,343,750），只取前 2MB 永远取不到。对这类页面
+    「读正文」只能退一步读脚本里的中文字面量：质量不如可见文字，但比「模型手里只有
+    一行『继续完成。』」强得多。
 
     Args:
         html: 网页作品的正文（HTML 源码）。可以为空、可以是纯空白、可以是
             只有一层空 ``<div>`` 的空壳页面。
 
     Returns:
-        400 字以内的单行材料；输入为空、只有空白，或剥完不足
+        400 字以内的单行材料；输入为空、只有空白，或剥完（含兜底）不足
         :data:`PAGE_DIGEST_MIN_VISIBLE_CHARS` 字时返回空串（上层据此走薄材料分支，
         而不是拿到一句「可见文字：」）。
     """
-    raw = html or ""
-    if not raw.strip():
+    source = html or ""
+    if not source.strip():
         return ""
     # 先截断再动正则：58MB 的正文跑四遍 re.sub 会让单件作品卡住 worker。
-    if len(raw) > PAGE_DIGEST_INPUT_MAX_CHARS:
-        raw = raw[:PAGE_DIGEST_INPUT_MAX_CHARS]
-    visible = _page_visible_text(raw)
-    if len(visible) < PAGE_DIGEST_MIN_VISIBLE_CHARS:
+    head = source if len(source) <= PAGE_DIGEST_INPUT_MAX_CHARS else source[:PAGE_DIGEST_INPUT_MAX_CHARS]
+    visible = _page_visible_text(head)
+    features = _page_features(head)
+    if len(visible) >= PAGE_DIGEST_MIN_VISIBLE_CHARS:
+        # 主路径：与加兜底之前逐字节相同。35 件存量网页与全部课件都走这里。
+        return _compose_digest(PAGE_DIGEST_TEXT_PREFIX, visible, features)
+    # 兜底：可见文字不够，改读尾部 2MB 里的中文串。
+    # 取尾部而不是把头部窗口加大：《水浒外传》的正文在文件最后，加大头部永远取不到。
+    tail = source[-PAGE_DIGEST_INPUT_MAX_CHARS:] if len(source) > PAGE_DIGEST_INPUT_MAX_CHARS else source
+    fallback_text = " · ".join(_page_cjk_runs(tail))
+    if len(fallback_text) < PAGE_DIGEST_MIN_VISIBLE_CHARS:
         return ""
-    features = _page_features(raw)
-    suffix = (PAGE_DIGEST_FEATURE_PREFIX + "、".join(features)) if features else ""
-    separator = " | " if suffix else ""
-    # 可见文字的预算 = 总上限 - 两段外壳文案 - 分隔符：保证整体不超 400 字。
-    budget = PAGE_DIGEST_MAX_CHARS - len(PAGE_DIGEST_TEXT_PREFIX) - len(separator) - len(suffix)
-    body = _clip_digest_text(visible, min(PAGE_DIGEST_TEXT_CHARS, max(0, budget)))
-    if not body:
-        return ""
-    return PAGE_DIGEST_TEXT_PREFIX + body + separator + suffix
+    return _compose_digest(PAGE_DIGEST_FALLBACK_PREFIX, fallback_text, features)
 
 
 def _page_visible_text(raw: str) -> str:
@@ -667,6 +692,57 @@ def _clip_digest_text(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     return text[: limit - 1].rstrip() + "…"
+
+
+def _compose_digest(prefix: str, text: str, features: list[str]) -> str:
+    """把正文与「页面组成」拼成最终的单行材料，并守住 :data:`PAGE_DIGEST_MAX_CHARS`。
+
+    主路径与兜底路径共用这一段拼装逻辑，两边的字数预算算法不会漂移：预算 = 总上限
+    - 壳文案 - 分隔符 - 特征后缀，正文再按 :data:`PAGE_DIGEST_TEXT_CHARS` 二次收口。
+
+    Args:
+        prefix: 壳文案，``可见文字：`` 或 ``页面文字：``。
+        text: 已经清洗过的正文。
+        features: :func:`_page_features` 的结果，可为空列表。
+
+    Returns:
+        400 字以内的单行材料；正文为空时返回空串。
+    """
+    suffix = (PAGE_DIGEST_FEATURE_PREFIX + "、".join(features)) if features else ""
+    separator = " | " if suffix else ""
+    budget = PAGE_DIGEST_MAX_CHARS - len(prefix) - len(separator) - len(suffix)
+    body = _clip_digest_text(text, min(PAGE_DIGEST_TEXT_CHARS, max(0, budget)))
+    if not body:
+        return ""
+    return prefix + body + separator + suffix
+
+
+def _page_cjk_runs(raw: str) -> list[str]:
+    """从（多半是打包脚本的）源码里捞中文字面量，作为可见文字不够时的兜底材料。
+
+    线上形态：单页 SPA 把正文全塞在 ``<script>`` 里，可见文字只剩 ``<title>``。
+    退一步读脚本里的中文串，虽然混着变量名与提示语，但「人教版小学一年级上册数学 /
+    闯关地图 / 认识图形」这样的信息量已经足够支撑一段简介。
+
+    **相邻**重复只保留一个：实测样本里「水浒外传」「吴用请贤」「话说卢员外」都连着
+    出现两次，全留着等于白占 300 字预算。刻意不做全局去重——那会打乱原文的顺序语义
+    （「第一关 … 第二关」这类结构信息全靠顺序）。
+
+    Args:
+        raw: 已经做过长度守卫的源码（调用方传尾部窗口）。
+
+    Returns:
+        按出现顺序排列的中文串；一个都没有时为空列表。
+    """
+    runs: list[str] = []
+    for matched in _PAGE_CJK_RUN_PATTERN.finditer(raw):
+        value = matched.group(0).strip()
+        if not value:
+            continue
+        if runs and runs[-1] == value:
+            continue
+        runs.append(value)
+    return runs
 
 
 def _digest_body(page_digest: str) -> str:
