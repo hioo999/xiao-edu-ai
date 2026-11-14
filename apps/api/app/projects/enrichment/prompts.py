@@ -233,6 +233,15 @@ FORBIDDEN_SUMMARY_PATTERNS = (
 #: 只认成对的中文引号；落单的引号不挖（宁可多判，不可漏判）。
 _QUOTED_SPAN_PATTERN = re.compile(r"「[^」]*」|“[^”]*”|『[^』]*』")
 
+#: Markdown 标记。前端把 summary 当**纯文本**渲染，模型一旦写成
+#: ``**水浒外传**把故事做成连环画``，家长手机上看到的就是两个星号（2026-11 实测，
+#: 水浒外传那件就这么出了）。
+#:
+#: 只拦成对强调与行首结构符号：单个 ``*``（「点这里 * 一下」）与正文里的 ``-``
+#: 一律放过——那不是 Markdown，拦了就是误伤。
+MARKDOWN_EMPHASIS_MARKERS = ("**", "__")
+MARKDOWN_LINE_PREFIXES = ("#", "- ", "* ", "> ")
+
 #: emoji / 特殊图形符号的粗略区间。
 #:
 #: 刻意**不含** ``\U00002190-\U000021ff``（箭头 ← → ↑ ↓）：箭头不是 emoji，孩子写
@@ -355,6 +364,9 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
             "语气像老师写给家长的介绍，平实、具体，不要夸张。",
             "禁止出现：AI、人工智能、大模型、智能；禁止套话（本作品、该作品、旨在、充分体现）；",
             "禁止 emoji；禁止照抄上面的需求原句；禁止出现真实姓名与班级；禁止「点击/请/快去」这类号召；禁止第一人称「我」。",
+            # 前端把 summary 当纯文本渲染。只在校验器里拦，等于每次都要多花一轮模型调用
+            # 去改；提示词里点名禁止，正常一次就写得出来（线上实测出过一次 **加粗**）。
+            "禁止使用 Markdown：不要 **加粗**、不要 # 标题、不要 - 或 * 列表、不要 > 引用。",
             SUMMARY_NO_FABRICATION_RULE.replace("{noun}", kind_noun(kind)),
             SUMMARY_PROVENANCE_RULE,
         ]
@@ -500,6 +512,26 @@ PAGE_DIGEST_PREFIXES = (PAGE_DIGEST_TEXT_PREFIX, PAGE_DIGEST_FALLBACK_PREFIX)
 #: 这种太碎的串挡在外面；允许串内出现中英混排（``3–6年级英语`` 里的数字与连字符由
 #: 前面的 ``\u4e00-\u9fff`` 起步保证，串内只放常见标点、字母、数字）。
 _PAGE_CJK_RUN_PATTERN = re.compile(r"[\u4e00-\u9fff][\u4e00-\u9fff，。、！？：；·A-Za-z0-9]{3,}")
+
+#: 兜底抽串的代码词黑名单。**只在 page_digest 的尾部兜底路径生效**，可见文字主路径
+#: 一个字都不受影响（主路径本来就只剩渲染出来的文字，不可能混进代码）。
+#:
+#: 依据是 2026-11 实测（木兰诗 25.7MB 离线单文件）：尾部窗口里混着构建脚本的注释，
+#: 摘要因此抽出「离线引导：base64」「必须跑在业务脚本之前」「解完就丢，别留着占两份
+#: 内存」，模型把这些当正文，简介写成了一段讲代码的话——比「诚实但空洞」更糟。
+#:
+#: 「数据」「文件」「教材」也在列：它们命中的是「章节数据」「只需改写本文件」
+#: 「教材数据」这类代码/组织说明，不是作品内容。
+#:
+#: 刻意只做朴素子串匹配、不做白名单豁免：多一层例外就多一处说不清的行为，而这批词
+#: 误杀的都是真·代码腔文案，宁可少留两串。
+PAGE_CJK_RUN_DENYLIST: tuple[str, ...] = (
+    "脚本", "内存", "base64", "下标", "渲染", "跨源", "垫片", "直调", "未知页面",
+    "数组", "函数", "变量", "回调", "参数", "组件", "路由", "接口", "缓存", "编译",
+    "源码", "代码", "配置", "正则", "哈希", "兼容", "编码", "逻辑", "实现", "模块",
+    "页文案", "文案数据", "数据", "文件", "部署", "教材",
+    "服务端", "内层", "改动", "定义", "一致", "落在", "若无",
+)
 
 #: 整段丢弃的标签。``<svg>`` 里全是路径数据，``<noscript>`` 是给无脚本环境的兜底，
 #: 对「页面写了什么」没有信息量；``<script>`` / ``<style>`` 更是纯噪音。
@@ -728,20 +760,26 @@ def _page_cjk_runs(raw: str) -> list[str]:
     退一步读脚本里的中文串，虽然混着变量名与提示语，但「人教版小学一年级上册数学 /
     闯关地图 / 认识图形」这样的信息量已经足够支撑一段简介。
 
-    **相邻**重复只保留一个：实测样本里「水浒外传」「吴用请贤」「话说卢员外」都连着
-    出现两次，全留着等于白占 300 字预算。刻意不做全局去重——那会打乱原文的顺序语义
-    （「第一关 … 第二关」这类结构信息全靠顺序）。
+    两道过滤，都在返回之前：
+
+    1. **代码词**：命中 :data:`PAGE_CJK_RUN_DENYLIST` 任一子串的串整个丢掉——构建脚本
+       的注释一旦进提示词，模型会把「解完就丢，别留着占两份内存」当正文写进简介；
+    2. **相邻**重复只保留一个：实测样本里「水浒外传」「吴用请贤」「木兰当户织」都连着
+       出现两次，全留着等于白占 300 字预算。刻意不做全局去重——那会打乱原文的顺序
+       语义（「第一关 … 第二关」这类结构信息全靠顺序）。
 
     Args:
         raw: 已经做过长度守卫的源码（调用方传尾部窗口）。
 
     Returns:
-        按出现顺序排列的中文串；一个都没有时为空列表。
+        按出现顺序排列的中文串；过滤后一串不剩时为空列表。
     """
     runs: list[str] = []
     for matched in _PAGE_CJK_RUN_PATTERN.finditer(raw):
         value = matched.group(0).strip()
         if not value:
+            continue
+        if any(token in value for token in PAGE_CJK_RUN_DENYLIST):
             continue
         if runs and runs[-1] == value:
             continue
@@ -1025,6 +1063,8 @@ def summary_violations(text: str, *, prompt: str = "", title: str = "", material
             problems.append(f"含禁用表述「{excerpt}」")
     if _EMOJI_PATTERN.search(value):
         problems.append("含 emoji")
+    if _has_markdown_markers(value):
+        problems.append("含 Markdown 标记")
     for word in _unsourced_invention_words(value, prompt=prompt, title=title, material=material):
         problems.append(f"疑似编造「{word}」（标题、需求原话和正文里都没有提到）")
     if _copies_prompt(value, prompt):
@@ -1034,6 +1074,23 @@ def summary_violations(text: str, *, prompt: str = "", title: str = "", material
     if value.count("。") > 4:
         problems.append("句子过多")
     return problems
+
+
+def _has_markdown_markers(value: str) -> bool:
+    """简介里是否出现了 Markdown 标记（前端按纯文本渲染，星号会原样显示给家长）。
+
+    判据见 :data:`MARKDOWN_EMPHASIS_MARKERS` / :data:`MARKDOWN_LINE_PREFIXES`：
+    只认成对的强调符与行首结构符，单个 ``*``、正文里的 ``-`` 一律放过。
+
+    Args:
+        value: 简介正文（已 strip）。
+
+    Returns:
+        命中任一标记返回 ``True``。
+    """
+    if any(marker in value for marker in MARKDOWN_EMPHASIS_MARKERS):
+        return True
+    return value.lstrip().startswith(MARKDOWN_LINE_PREFIXES)
 
 
 def _unsourced_invention_words(value: str, *, prompt: str, title: str, material: str = "") -> list[str]:

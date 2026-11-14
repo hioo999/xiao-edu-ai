@@ -502,6 +502,93 @@ def test_page_digest_fallback_yields_nothing_for_a_page_without_chinese() -> Non
     assert prompts.page_digest("<html><body><div id=\"root\"></div><script>var a=\"!!!\";</script></body></html>") == ""
 
 
+# ---------------------------------------------------------------------------
+# 兜底的代码词黑名单
+# ---------------------------------------------------------------------------
+
+
+def test_fallback_drops_build_script_comments_that_are_not_page_content() -> None:
+    """木兰诗实测：尾部窗口混着构建脚本注释，模型会把它们当正文讲一通代码。
+
+    原始摘要（未过滤）：「离线引导：base64 · 必须跑在业务脚本之前，业务脚本一上来
+    就要 · 解完就丢，别留着占两份内存 · 章节数据 · 停机叹息 · 木兰当户织 …」。
+    """
+    script = (
+        "<script>var s=["
+        '"离线引导：base64",'
+        '"必须跑在业务脚本之前，业务脚本一上来就要先用它",'
+        '"解完就丢，别留着占两份内存",'
+        '"章节数据",'
+        '"停机叹息",'
+        '"木兰当户织",'
+        '"唧唧复唧唧，木兰当户织。",'
+        '"夜深机杼声止，唯余叹息。军帖如雪，卷卷皆是父名。"'
+        "];</script>"
+    )
+    html = "<html><body><div id=\"root\"></div>" + script + "</body></html>"
+
+    text = prompts.page_digest(html)
+
+    assert text.startswith(prompts.PAGE_DIGEST_FALLBACK_PREFIX)
+    for banned in ("脚本", "内存", "base64", "数据"):
+        assert banned not in text, (banned, text)
+    # 真·作品内容一个字都不能丢
+    assert "停机叹息" in text
+    assert "木兰当户织" in text
+
+
+def test_the_denylist_only_applies_to_the_fallback_path() -> None:
+    """黑名单只在兜底生效：可见文字里有「数据」「文件」是正常内容，不许剥。"""
+    html = (
+        "<html><body><h1>教材数据观察</h1>"
+        "<p>这份页面把教材数据和文件整理在一起，每一章都能看到统计表格和历史记录。</p>"
+        "</body></html>"
+    )
+
+    text = prompts.page_digest(html)
+
+    assert text.startswith(prompts.PAGE_DIGEST_TEXT_PREFIX)
+    assert "教材数据" in text and "文件" in text
+
+
+def test_denylist_filter_runs_before_the_adjacent_dedupe() -> None:
+    """先丢代码词、再去相邻重复：被丢掉的串不能「隔着」一个被丢的串凑成相邻。"""
+    script = (
+        "<script>var s=["
+        '"世说新语",'
+        '"构建配置",'  # 命中黑名单，丢掉
+        '"世说新语",'  # 过滤后与上一条相邻 → 只留一个
+        '"名士故事集锦",'
+        '"魏晋人物三十则",'
+        '"每则配白话解说"'
+        "];</script>"
+    )
+    html = "<html><body><div id=\"root\"></div>" + script + "</body></html>"
+
+    text = prompts.page_digest(html)
+
+    assert text.count("世说新语") == 1, text
+    assert "构建配置" not in text
+    assert "名士故事集锦" in text
+
+
+def test_fallback_returns_empty_when_every_run_is_filtered_out() -> None:
+    """整页只有代码词 → 过滤后不足 20 字，仍走薄材料分支。"""
+    script = '<script>var s=["构建配置","编译参数","缓存接口","回调函数"];</script>'
+    html = "<html><body><div id=\"root\"></div>" + script + "</body></html>"
+
+    assert prompts.page_digest(html) == ""
+
+
+def test_the_denylist_is_plain_substring_matching() -> None:
+    """朴素子串匹配，没有白名单豁免：串里出现任一代码词就整串丢掉。"""
+    assert "脚本" in prompts.PAGE_CJK_RUN_DENYLIST
+    assert "数据" in prompts.PAGE_CJK_RUN_DENYLIST
+    runs = prompts._page_cjk_runs('var s=["这是一段普通的正文内容","业务脚本一上来就要先用它"];')
+
+    assert runs == ["这是一段普通的正文内容"]
+
+
 @pytest.mark.parametrize(
     "name",
     [
@@ -825,6 +912,51 @@ def test_the_digest_body_helper_handles_every_input_shape() -> None:
     assert prompts._digest_body("可见文字：甲 | 页面组成：带音频") == "甲 | 页面组成：带音频"
     # 只剥开头的壳，正文中间出现同样的字不动
     assert prompts._digest_body("甲：可见文字：乙") == "甲：可见文字：乙"
+
+
+def test_markdown_markers_in_a_summary_are_flagged() -> None:
+    """前端按纯文本渲染 summary：写成 ``**水浒外传**`` 家长手机上就看见两个星号。
+
+    线上实测出过一次（水浒外传那件以 ``**水浒外传**把《水浒传》里…`` 开头）。
+    """
+    bold = "**水浒外传**把《水浒传》里吴用请卢俊义的故事做成了上图下文的连环画，孩子可以一页页翻着看。"
+    underscore = "__水浒外传__把《水浒传》里吴用请卢俊义的故事做成了上图下文的连环画，孩子可以翻着看。"
+
+    for text in (bold, underscore):
+        problems = prompts.summary_violations(text)
+        assert any("Markdown" in problem for problem in problems), (text, problems)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "# 水浒外传\n把《水浒传》里吴用请卢俊义的故事做成了上图下文的连环画，孩子可以一页页翻着看。",
+        "- 水浒外传把故事做成了连环画，配着文字讲卢员外和府里大象的趣事，孩子可以一页页翻。",
+        "* 水浒外传把故事做成了连环画，配着文字讲卢员外和府里大象的趣事，孩子可以一页页翻。",
+        "> 水浒外传把故事做成了连环画，配着文字讲卢员外和府里大象的趣事，孩子可以一页页翻。",
+    ],
+)
+def test_markdown_line_prefixes_are_flagged(text: str) -> None:
+    problems = prompts.summary_violations(text)
+
+    assert any("Markdown" in problem for problem in problems), problems
+
+
+def test_a_single_asterisk_is_not_markdown() -> None:
+    """单个 ``*`` 是正常字符，判成 Markdown 就是误伤。"""
+    for text in (
+        "页面里有一个小画板，点这里 * 一下就会换一张图，孩子可以自己挑喜欢的动物涂颜色。",
+        "这件网页作品把故事分成七个小节，每节之间用 - 号隔开，读起来一段接一段很清楚。",
+    ):
+        assert not any("Markdown" in problem for problem in prompts.summary_violations(text)), text
+
+
+def test_the_prompt_bans_markdown_so_the_model_does_not_need_a_rewrite() -> None:
+    """校验器能拦，但每次都要多花一轮模型调用；提示词里先点名禁止。"""
+    text = prompts.summary_prompt(title="水浒外传", kind="webpage", prompt="继续完成。")
+
+    assert "禁止使用 Markdown" in text
+    assert "**加粗**" in text
 
 
 def test_material_thinness_treats_a_digest_as_enough_material() -> None:
