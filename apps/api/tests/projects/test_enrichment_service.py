@@ -559,6 +559,90 @@ def test_no_text_model_raises_unavailable(catalog, jobs) -> None:
 
 
 # ---------------------------------------------------------------------------
+# 网页正文：asset.content 压成摘要进提示词
+# ---------------------------------------------------------------------------
+
+#: 线上网页作品的真实形态：一堆 CSS / JS，正文只有一两句，带画布和按钮。
+SUBMARINE_HTML = """<html><head><style>body{margin:0}</style><script>var n=0; requestAnimationFrame(loop);</script></head>
+<body><h1>海底世界</h1><p>点一下海里的动物会发出不同的声音，画面上有鱼群和珊瑚。</p>
+<canvas id="c"></canvas><button onclick="dive()">下潜</button></body></html>"""
+
+#: 顺着正文写的简介：里面「音效」的出处是正文那句「不同的声音」。
+SUBMARINE_SUMMARY = "页面把海底世界做成了可以点的场景，点一下海里的动物会发出不同的声音，画面里有鱼群和珊瑚，操作时还带着轻柔的音效。"
+
+
+def test_webpage_content_is_compressed_into_the_summary_instruction(catalog, jobs) -> None:
+    """网页作品从来不传提纲，正文必须自己进提示词，否则模型只有一行「继续完成。」。"""
+    asset = seed(catalog, kind="webpage", title="海底世界网页", prompt="继续完成。", content=SUBMARINE_HTML)
+    gateway = FakeTextGateway(SUBMARINE_SUMMARY)
+    service = _service(catalog, jobs, text_gateway=gateway)
+
+    service.enqueue(asset, "summary")
+    service.process(jobs.claim_next())
+
+    instruction = gateway.instructions[0]
+    assert "页面实际内容（仅供理解，不要照抄）：" in instruction
+    assert "点一下海里的动物会发出不同的声音" in instruction
+    # CSS / JS 一个字都不许进提示词
+    assert "margin:0" not in instruction
+    assert "requestAnimationFrame" not in instruction
+    # 「页面组成」只在真检测到时才有
+    assert "画面用画布绘制" in instruction
+    assert "有可点击的按钮" in instruction
+    # 有正文就是材料充足，不再降到薄材料的 60–90 字
+    assert "80–120 字" in instruction
+    assert "60–90 字" not in instruction
+    # 摘要本身算出处：正文写着「不同的声音」，简介写「音效」不该被判编造而降级成模板句
+    updated = catalog.get(asset.asset_id, "org-001")
+    assert updated.summary == SUBMARINE_SUMMARY
+    assert updated.summary_source == "ai"
+
+
+def test_webpage_without_content_falls_back_to_the_thin_material_branch(catalog, jobs) -> None:
+    """线上 17 件正文为空的网页作品：行为必须与改动前完全一致。"""
+    asset = seed(catalog, kind="webpage", title="继续完成。", prompt="", content="")
+    gateway = FakeTextGateway(SUBMARINE_SUMMARY)
+    service = _service(catalog, jobs, text_gateway=gateway)
+
+    service.enqueue(asset, "summary")
+    service.process(jobs.claim_next())
+
+    instruction = gateway.instructions[0]
+    assert "页面实际内容" not in instruction
+    assert "60–90 字" in instruction
+
+
+@pytest.mark.parametrize("kind", ["document", "image", "video", "music", "text"])
+def test_other_kinds_never_get_a_page_digest(catalog, jobs, kind: str) -> None:
+    """课件已有提纲，其余 kind 没有 HTML 正文：一律传空串，提示词保持原样。"""
+    asset = seed(catalog, kind=kind, title="海底世界", prompt="做一个海底世界", content=SUBMARINE_HTML)
+    gateway = FakeTextGateway(SUBMARINE_SUMMARY)
+    service = _service(catalog, jobs, text_gateway=gateway)
+
+    service.enqueue(asset, "summary")
+    service.process(jobs.claim_next())
+
+    assert "页面实际内容" not in gateway.instructions[0]
+
+
+def test_huge_webpage_content_is_capped_before_it_reaches_the_prompt(catalog, jobs) -> None:
+    """线上最大 58MB：长度守卫必须在压正文之前生效，且尾部内容不进提示词。"""
+    big = "<p>" + "甲" * (prompts.PAGE_DIGEST_INPUT_MAX_CHARS + 1024) + "</p><p>尾部标记文字不该进材料</p>"
+    asset = seed(catalog, kind="webpage", title="海底世界网页", prompt="继续完成。", content=big)
+    gateway = FakeTextGateway(SUBMARINE_SUMMARY)
+    service = _service(catalog, jobs, text_gateway=gateway)
+
+    service.enqueue(asset, "summary")
+    service.process(jobs.claim_next())
+
+    instruction = gateway.instructions[0]
+    assert "页面实际内容" in instruction
+    assert "尾部标记文字" not in instruction
+    # 提示词总长度仍然可控（摘要上限 400 字 + 固定要求）
+    assert len(instruction) < 2000
+
+
+# ---------------------------------------------------------------------------
 # AI 标题：把兜底命名救回来
 # ---------------------------------------------------------------------------
 

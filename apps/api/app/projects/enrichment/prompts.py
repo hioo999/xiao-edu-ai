@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from html import unescape
 import re
 
 from apps.api.app.projects.title_normalizer import looks_like_creation_prompt, looks_like_filename
@@ -272,14 +273,15 @@ def cover_prompt(*, title: str, summary: str = "", kind: str = "", grade_min: in
     return "；".join(parts)
 
 
-def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: int = 3, grade_max: int = 6, outline: dict[str, object] | None = None) -> str:
+def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: int = 3, grade_max: int = 6, outline: dict[str, object] | None = None, page_digest: str = "") -> str:
     """拼出简介生成的系统指令。
 
     给模型的是「写什么、写成什么样、不能写什么」，不要求它复述作品内容——
     它看不到作品本体，复述只会编。
 
-    三段材料（标题 / 需求原话 / 内容提纲）都会被拼进指令，其中提纲只对课件这类能
-    抽大纲的作品存在。材料过薄（见 :func:`_material_is_thin`）时字数要求降到
+    四段材料（标题 / 需求原话 / 网页正文摘要 / 内容提纲）都会被拼进指令，其中提纲
+    只对课件这类能抽大纲的作品存在，正文摘要只对网页作品存在（见
+    :func:`page_digest`）。材料过薄（见 :func:`_material_is_thin`）时字数要求降到
     :data:`SUMMARY_THIN_TARGET_RANGE` 并追加 :data:`SUMMARY_THIN_STRUCTURE_HINT`。
 
     「出处约束」（:data:`SUMMARY_PROVENANCE_RULE`）对所有 kind 无条件生效：简介里
@@ -292,13 +294,16 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
         grade_min: 年级下限，只影响「读者是谁」这句。
         grade_max: 年级上限。
         outline: 课件大纲，形如 ``{"slides": [...]}``；网页作品恒为 ``None``。
+        page_digest: 网页正文摘要（:func:`page_digest` 的产物），非网页或正文为空时
+            传空串。非空即视为材料充足，不降级到薄材料分支。
 
     Returns:
         一段中文指令，按行分隔，最后一行固定是读者定位。
     """
     kind_key = (kind or "").strip()
     outline_text = _outline_text(outline)
-    thin_material = _material_is_thin(title=title, prompt=prompt, outline_text=outline_text)
+    digest = (page_digest or "").strip()
+    thin_material = _material_is_thin(title=title, prompt=prompt, outline_text=outline_text, page_digest=digest)
     low, high = SUMMARY_THIN_TARGET_RANGE if thin_material else SUMMARY_TARGET_RANGE
     lines = [
         # 品类词已经自带「作品」后缀（网页作品 / 课件 / AI 绘画），这里不能再补一个，
@@ -308,6 +313,10 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
     ]
     if prompt.strip():
         lines.append(f"创作者当时的需求（仅供理解，不要照抄原句）：{_clip(prompt.strip(), 120)}")
+    if digest:
+        # 位置刻意夹在「需求原话」和「内容提纲」之间：先看孩子想做什么，再看页面实际
+        # 做了什么，最后才是课件的提纲结构，三段材料由需求到实物逐级收窄。
+        lines.append(f"页面实际内容（仅供理解，不要照抄）：{_clip(digest, PAGE_DIGEST_MAX_CHARS)}")
     if outline_text:
         lines.append(f"作品内容提纲（仅供理解，不要照抄）：{outline_text}")
     lines.extend(
@@ -331,21 +340,27 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
     return "\n".join(lines)
 
 
-def _material_is_thin(*, title: str, prompt: str, outline_text: str) -> bool:
+def _material_is_thin(*, title: str, prompt: str, outline_text: str, page_digest: str = "") -> bool:
     """材料是否薄到无法支撑 :data:`SUMMARY_TARGET_RANGE` 的篇幅。
 
-    判定只看标题与需求原话的字数，**有提纲就直接算材料充足**：提纲是「页标题 + 要点」，
-    信息密度远高于字数，课件这条链路刚在线上验过是对的，不在这里动它。
+    判定只看标题与需求原话的字数，**有提纲或有网页正文摘要就直接算材料充足**：
+    提纲是「页标题 + 要点」、正文摘要是「可见文字 + 页面组成」，两者的信息密度都
+    远高于字数，课件与网页这两条链路刚在线上验过是对的，不在这里动它们。
 
     Args:
         title: 作品标题。
         prompt: 创作需求原句，可为空或空串。
         outline_text: :func:`_outline_text` 的结果，无提纲时为空串。
+        page_digest: :func:`page_digest` 的结果，没有正文时为空串。
 
     Returns:
         材料过薄返回 ``True``，此时提示词换用更短的字数区间并追加写法要求。
     """
     if outline_text:
+        return False
+    # 有正文摘要就是有真材料：线上 23 件网页作品有 14KB～58MB 的真实 HTML，
+    # 把它按薄材料降到 60–90 字，等于逼模型在真材料面前少说话。
+    if (page_digest or "").strip():
         return False
     return len((title or "").strip()) + len((prompt or "").strip()) < SUMMARY_THIN_MATERIAL_CHARS
 
@@ -408,6 +423,190 @@ def _slide_outline_part(slide: dict[str, object]) -> str:
     if not bullets:
         return title
     return title + "：" + "；".join(bullets)
+
+
+# ---------------------------------------------------------------------------
+# 网页正文摘要：把 HTML 压成一段模型看得懂的材料
+# ---------------------------------------------------------------------------
+#
+# 背景（2026-11 线上实测）：网页作品从来不传 outline——``service._outline_for`` 开头
+# 就是 ``if asset.kind != "document"``——所以模型手里只有一行「继续完成。」。40 件网页
+# 作品里有 23 件的 ``creative_assets.content`` 是 14KB～58MB 的真实 HTML，却从来没进过
+# 提示词，简介只能写「页面围绕《世说新语》的内容展开」这种诚实但空洞的句子。
+#
+# 有了正文摘要，模型才能写出「收录了三十则魏晋人物故事，按主题分组」这种有出处、
+# 有信息量的话；摘要里那一句「页面组成」是**检测到才写**的，检测不到就不出现，
+# 免得反过来给模型提供编造素材。
+
+#: 可见文字取多少字。300 字足够覆盖标题、导语和主要段落，又不至于把提示词挤爆。
+PAGE_DIGEST_TEXT_CHARS = 300
+
+#: 摘要整体上限（含「可见文字：」前缀与「页面组成：」后缀），给提示词留余量。
+PAGE_DIGEST_MAX_CHARS = 400
+
+#: 剥完标签后不足这么多字就判定「没有正文」返回空串，让上层走薄材料分支。
+#: 线上大量网页作品只有一行 `<div id="root"></div>`，对它们返回「可见文字：」
+#: 反而会给模型一个「有材料」的假信号。
+PAGE_DIGEST_MIN_VISIBLE_CHARS = 20
+
+#: 输入上限。线上最大的网页作品正文有 58MB，对 58MB 字符串连着跑四遍正则会把
+#: worker 卡住几十秒；超过这个长度只取前 2MB——摘要只取前 300 字可见文字，
+#: 2MB 的 HTML 早就覆盖到正文开头了。
+PAGE_DIGEST_INPUT_MAX_CHARS = 2 * 1024 * 1024
+
+#: 摘要两段的外壳文案。
+PAGE_DIGEST_TEXT_PREFIX = "可见文字："
+PAGE_DIGEST_FEATURE_PREFIX = "页面组成："
+
+#: 整段丢弃的标签。``<svg>`` 里全是路径数据，``<noscript>`` 是给无脚本环境的兜底，
+#: 对「页面写了什么」没有信息量；``<script>`` / ``<style>`` 更是纯噪音。
+_PAGE_BLOCK_TAGS = ("script", "style", "svg", "noscript")
+
+#: 成对标签整段删除：``<script ...> ... </script>``。
+_PAGE_BLOCK_PATTERNS = tuple(
+    re.compile(r"<" + tag + r"\b[^>]*>.*?</" + tag + r"\s*>", re.DOTALL | re.IGNORECASE)
+    for tag in _PAGE_BLOCK_TAGS
+)
+
+#: 未闭合的块级标签（只有开标签、没有闭标签）。按浏览器语义，开标签之后的内容都算
+#: 它的正文，整段丢掉；自闭合写法（``<svg />``）只删标签本身。
+_PAGE_UNCLOSED_BLOCK_PATTERN = re.compile(
+    r"<(?:" + "|".join(_PAGE_BLOCK_TAGS) + r")\b[^>]*>",
+    re.IGNORECASE,
+)
+
+#: HTML 注释：里面常有被注释掉的旧代码与 todo，同样不该进材料。
+_PAGE_COMMENT_PATTERN = re.compile(r"<!--.*?-->", re.DOTALL)
+
+#: 剩下的任意标签。替换成空格而不是空串，避免 ``<p>甲</p><p>乙</p>`` 粘成「甲乙」。
+_PAGE_TAG_PATTERN = re.compile(r"<[^>]*>")
+
+#: 连续空白（含换行、制表、``&nbsp;`` 反转义出来的不换行空格）。
+_PAGE_WHITESPACE_PATTERN = re.compile(r"\s+")
+
+#: 「页面确实有的交互能力」探测表：``(写进摘要的说法, 命中的任一特征串)``。
+#:
+#: 只在命中时才写，绝不能改成「默认写一句」：简介的每一个具体元素都要有出处，
+#: 摘要本身就是出处，凭空给一句「有可点击的按钮」等于亲手给模型递编造素材。
+PAGE_FEATURE_PROBES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("画面用画布绘制", ("<canvas", "requestanimationframe")),
+    ("有可点击的按钮", ("<button", "onclick", "addeventlistener")),
+    ("带音频", ("<audio", "new audio(")),
+    ("有计分", ("score", "积分", "得分")),
+    ("分关卡", ("level", "关卡")),
+)
+
+
+def page_digest(html: str) -> str:
+    """把网页正文压成一段可以塞进提示词的材料。
+
+    形参名刻意叫 ``html``（与调用方的说法一致），所以本模块用
+    ``from html import unescape`` 引入反转义函数，避免遮蔽标准库名字。
+
+    压缩顺序（每一步都必要，少一步就会漏噪音）：
+
+    1. 长度守卫：超过 :data:`PAGE_DIGEST_INPUT_MAX_CHARS` 只取前 2MB；
+    2. 删注释、整段删 ``<script>`` / ``<style>`` / ``<svg>`` / ``<noscript>``
+       （含未闭合的情形）；
+    3. 剥掉全部标签，反转义实体（``&amp;`` → ``&``），连续空白压成单空格；
+    4. 取前 :data:`PAGE_DIGEST_TEXT_CHARS` 字，截断处补 ``…``；
+    5. 检测到交互能力时追加一句「页面组成：…」。
+
+    产出形如::
+
+        可见文字：越王勾践卧薪尝胆…… | 页面组成：画面用画布绘制、有可点击的按钮
+
+    Args:
+        html: 网页作品的正文（HTML 源码）。可以为空、可以是纯空白、可以是
+            只有一层空 ``<div>`` 的空壳页面。
+
+    Returns:
+        400 字以内的单行材料；输入为空、只有空白，或剥完不足
+        :data:`PAGE_DIGEST_MIN_VISIBLE_CHARS` 字时返回空串（上层据此走薄材料分支，
+        而不是拿到一句「可见文字：」）。
+    """
+    raw = html or ""
+    if not raw.strip():
+        return ""
+    # 先截断再动正则：58MB 的正文跑四遍 re.sub 会让单件作品卡住 worker。
+    if len(raw) > PAGE_DIGEST_INPUT_MAX_CHARS:
+        raw = raw[:PAGE_DIGEST_INPUT_MAX_CHARS]
+    visible = _page_visible_text(raw)
+    if len(visible) < PAGE_DIGEST_MIN_VISIBLE_CHARS:
+        return ""
+    features = _page_features(raw)
+    suffix = (PAGE_DIGEST_FEATURE_PREFIX + "、".join(features)) if features else ""
+    separator = " | " if suffix else ""
+    # 可见文字的预算 = 总上限 - 两段外壳文案 - 分隔符：保证整体不超 400 字。
+    budget = PAGE_DIGEST_MAX_CHARS - len(PAGE_DIGEST_TEXT_PREFIX) - len(separator) - len(suffix)
+    body = _clip_digest_text(visible, min(PAGE_DIGEST_TEXT_CHARS, max(0, budget)))
+    if not body:
+        return ""
+    return PAGE_DIGEST_TEXT_PREFIX + body + separator + suffix
+
+
+def _page_visible_text(raw: str) -> str:
+    """把 HTML 压成纯可见文字：去块级标签、剥标签、反转义、压空白。
+
+    Args:
+        raw: 已经做过长度守卫的 HTML 源码。
+
+    Returns:
+        单行可见文字，可能为空串。
+    """
+    text = _PAGE_COMMENT_PATTERN.sub(" ", raw)
+    for pattern in _PAGE_BLOCK_PATTERNS:
+        text = pattern.sub(" ", text)
+    text = _strip_unclosed_block_tag(text)
+    text = _PAGE_TAG_PATTERN.sub(" ", text)
+    # 反转义必须放在剥标签**之后**：``&lt;div&gt;`` 在浏览器里是一段可见的
+    # 字面文字，先反转义就会被当成标签连内容一起删掉。
+    text = unescape(text)
+    return _PAGE_WHITESPACE_PATTERN.sub(" ", text).strip()
+
+
+def _strip_unclosed_block_tag(text: str) -> str:
+    """删掉只剩下开标签的块级标签（``<script>`` 没有对应的 ``</script>``）。
+
+    按浏览器语义，未闭合的开标签之后的内容都算它的正文；自闭合写法
+    （``<svg />``）没有正文，只删标签本身并继续往后找。
+
+    Args:
+        text: 已经删完成对块级标签的 HTML。
+
+    Returns:
+        处理后的 HTML。
+    """
+    while True:
+        matched = _PAGE_UNCLOSED_BLOCK_PATTERN.search(text)
+        if matched is None:
+            return text
+        if matched.group(0).rstrip().endswith("/>"):
+            text = text[: matched.start()] + " " + text[matched.end():]
+            continue
+        return text[: matched.start()] + " "
+
+
+def _page_features(raw: str) -> list[str]:
+    """探测页面**确实存在**的交互能力，返回写进摘要的短句列表。
+
+    Args:
+        raw: 已经做过长度守卫的 HTML 源码（未剥标签，特征串多在标签与事件属性里）。
+
+    Returns:
+        ``PAGE_FEATURE_PROBES`` 里命中项的短句，按表顺序；一项都没命中时为空列表。
+    """
+    lowered = raw.lower()
+    return [label for label, probes in PAGE_FEATURE_PROBES if any(probe in lowered for probe in probes)]
+
+
+def _clip_digest_text(text: str, limit: int) -> str:
+    """截断可见文字，截断时补 ``…``（省略号算在 ``limit`` 之内）。"""
+    if limit <= 0:
+        return ""
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rstrip() + "…"
 
 
 def base_noun(kind: str) -> str:
@@ -618,8 +817,17 @@ def summary_length(text: str) -> int:
     return len(_CJK_PATTERN.findall(value)) + len(_LATIN_WORD_PATTERN.findall(value))
 
 
-def summary_violations(text: str, *, prompt: str = "", title: str = "") -> list[str]:
-    """返回违规原因列表；空列表表示合格。"""
+def summary_violations(text: str, *, prompt: str = "", title: str = "", material: str = "") -> list[str]:
+    """返回违规原因列表；空列表表示合格。
+
+    Args:
+        text: 模型给出的简介正文。
+        prompt: 创作者当时的需求原句。
+        title: 作品标题。
+        material: 额外的出处材料，目前是网页正文摘要（:func:`page_digest` 的产物）。
+            默认空串，此时判据与「只看标题 + 需求原话」完全相同。传进来是因为摘要
+            本身**就是**出处：正文里写着「积分」的页面上，简介写「有计分」不算编造。
+    """
     value = (text or "").strip()
     problems: list[str] = []
     if not value:
@@ -652,8 +860,8 @@ def summary_violations(text: str, *, prompt: str = "", title: str = "") -> list[
             problems.append(f"含禁用表述「{excerpt}」")
     if _EMOJI_PATTERN.search(value):
         problems.append("含 emoji")
-    for word in _unsourced_invention_words(value, prompt=prompt, title=title):
-        problems.append(f"疑似编造「{word}」（标题与需求原话里都没有提到）")
+    for word in _unsourced_invention_words(value, prompt=prompt, title=title, material=material):
+        problems.append(f"疑似编造「{word}」（标题、需求原话和正文里都没有提到）")
     if _copies_prompt(value, prompt):
         problems.append("照抄了需求原句")
     if title.strip() and _is_only_title(value, title):
@@ -663,8 +871,8 @@ def summary_violations(text: str, *, prompt: str = "", title: str = "") -> list[
     return problems
 
 
-def _unsourced_invention_words(value: str, *, prompt: str, title: str) -> list[str]:
-    """简介里出现、但标题与需求原话里找不到出处写法的词。
+def _unsourced_invention_words(value: str, *, prompt: str, title: str, material: str = "") -> list[str]:
+    """简介里出现、但材料里找不到出处写法的词。
 
     词表与判据见 :data:`SUMMARY_INVENTION_SOURCES`。这是提示词那条出处约束的程序化
     兜底：提示词是软的，模型偶尔照编不误，而编出来的视觉效果词是可枚举的。
@@ -673,15 +881,16 @@ def _unsourced_invention_words(value: str, *, prompt: str, title: str) -> list[s
         value: 模型给出的简介正文。
         prompt: 创作者当时的需求原句。
         title: 作品标题。
+        material: 额外的出处材料（网页正文摘要）。默认空串，判据与旧行为完全一致。
 
     Returns:
         找不到出处的词，按词表顺序；空列表表示没有发现疑似编造。
     """
-    material = (title or "") + (prompt or "")
+    material_text = (title or "") + (prompt or "") + (material or "")
     return [
         word
         for word, sources in SUMMARY_INVENTION_SOURCES.items()
-        if word in value and not any(source in material for source in sources)
+        if word in value and not any(source in material_text for source in sources)
     ]
 
 

@@ -310,6 +310,222 @@ def test_material_thinness_threshold_is_shared_with_the_helper() -> None:
 
 
 # ---------------------------------------------------------------------------
+# 网页正文摘要：把 HTML 压成材料
+# ---------------------------------------------------------------------------
+
+#: 线上网页作品的真实形态：一大段 CSS + 一大段 JS，正文只有两三行。
+REAL_WEBPAGE_HTML = """<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<style>
+body { margin: 0; font-family: "PingFang SC", sans-serif; }
+.story-card::after { content: ""; display: block; clear: both; }
+</style>
+<script>
+var counter = 0;
+function tick() { counter += 1; requestAnimationFrame(tick); }
+document.addEventListener("click", function () { counter = 0; });
+</script>
+</head>
+<body>
+<h1>世说新语</h1>
+<p>收录三十则魏晋人物故事，按主题分组，每则配白话解说。</p>
+<p>页面分成德行、言语、政事三个板块，每一则都能翻到下一页。</p>
+</body></html>
+"""
+
+
+def test_page_digest_drops_scripts_and_styles_but_keeps_the_visible_text() -> None:
+    """网页正文的 CSS / JS 绝不能进材料：它们是纯噪音，还会教模型写代码腔。"""
+    text = prompts.page_digest(REAL_WEBPAGE_HTML)
+
+    # 可见中文必须留下
+    assert "世说新语" in text
+    assert "收录三十则魏晋人物故事" in text
+    assert text.startswith("可见文字：")
+    # CSS 规则、JS 变量与事件绑定一个都不许漏出来
+    assert "margin" not in text
+    assert "font-family" not in text
+    assert "display: block" not in text
+    assert "var counter" not in text
+    assert "requestAnimationFrame" not in text
+    assert "addEventListener" not in text
+    # 标签本身也不能当文字留下
+    assert "<p>" not in text and "<h1>" not in text
+    # 整段摘要不许超 400 字
+    assert len(text) <= prompts.PAGE_DIGEST_MAX_CHARS
+
+
+def test_page_digest_truncates_long_text_with_an_ellipsis() -> None:
+    """正文很长时只取前 300 字，截断处补「…」，省略号算在 300 之内。"""
+    html = "<html><body><p>" + "魏晋人物故事" * 200 + "</p></body></html>"
+
+    text = prompts.page_digest(html)
+    body = text[len(prompts.PAGE_DIGEST_TEXT_PREFIX):]
+
+    assert body.endswith("…")
+    assert len(body) == prompts.PAGE_DIGEST_TEXT_CHARS
+    assert len(text) <= prompts.PAGE_DIGEST_MAX_CHARS
+
+
+@pytest.mark.parametrize(
+    "html",
+    ["", "   ", "\n\t  \n", "<div></div>", "<div><span>  </span></div>", "<html><body></body></html>"],
+)
+def test_page_digest_returns_empty_for_pages_without_visible_text(html: str) -> None:
+    """空壳页面必须返回空串，让上层走薄材料分支；返回「可见文字：」是个假信号。"""
+    assert prompts.page_digest(html) == ""
+
+
+def test_page_digest_returns_empty_when_visible_text_is_too_short() -> None:
+    """剥完不足 20 字按「没有正文」处理：一行「首页」撑不起一段简介。"""
+    assert prompts.PAGE_DIGEST_MIN_VISIBLE_CHARS == 20
+    assert prompts.page_digest("<div>首页</div>") == ""
+    assert prompts.page_digest("<div>" + "字" * prompts.PAGE_DIGEST_MIN_VISIBLE_CHARS + "</div>") != ""
+
+
+def test_page_digest_describes_only_the_interactions_the_page_really_has() -> None:
+    """「页面组成」是检测到才写的；没有就说没有，绝不能默认给一句。"""
+    rich = "<html><body><p>海底探险，可以点按钮下潜，背景里有海浪的声音。</p><canvas id=\"c\"></canvas><button>下潜</button><audio src=\"a.mp3\"></audio></body></html>"
+    rich_text = prompts.page_digest(rich)
+
+    assert "画布" in rich_text
+    assert "按钮" in rich_text
+    assert "音频" in rich_text
+    assert prompts.PAGE_DIGEST_FEATURE_PREFIX in rich_text
+    assert rich_text.startswith("可见文字：")
+
+    plain = "<html><body><h1>世说新语</h1><p>收录三十则魏晋人物故事，按主题分组，每则配白话解说。</p></body></html>"
+    plain_text = prompts.page_digest(plain)
+
+    assert "画布" not in plain_text
+    assert "按钮" not in plain_text
+    assert "音频" not in plain_text
+    # 一项都没命中时不留空的「页面组成：」
+    assert prompts.PAGE_DIGEST_FEATURE_PREFIX not in plain_text
+
+
+@pytest.mark.parametrize(
+    ("snippet", "label"),
+    [
+        ("<canvas id=\"c\"></canvas>", "画面用画布绘制"),
+        ("<script>requestAnimationFrame(loop)</script>", "画面用画布绘制"),
+        ("<button>下一则</button>", "有可点击的按钮"),
+        ("<div onclick=\"next()\">下一则</div>", "有可点击的按钮"),
+        ("<audio src=\"a.mp3\"></audio>", "带音频"),
+        ("<p>答对一题得十分，右上角显示积分。</p>", "有计分"),
+        ("<p>一共三个关卡，过关后才能继续。</p>", "分关卡"),
+    ],
+)
+def test_page_digest_feature_probes_match_the_real_markup(snippet: str, label: str) -> None:
+    """每条探测串都要有对应断言：改掉任何一个特征串都要有测试挂掉。"""
+    html = "<html><body><p>海底探险的小页面，能看到鱼群和珊瑚，还有水面上的光。</p>" + snippet + "</body></html>"
+
+    assert label in prompts.page_digest(html)
+
+
+def test_page_digest_only_reads_the_first_two_megabytes_of_a_huge_page() -> None:
+    """线上最大 58MB：对全文连跑四遍正则会卡住 worker，所以先截断。"""
+    assert prompts.PAGE_DIGEST_INPUT_MAX_CHARS == 2 * 1024 * 1024
+    head = "<html><body><p>开头是真实的正文内容，可以点按钮往下看。</p><p>" + "甲" * prompts.PAGE_DIGEST_INPUT_MAX_CHARS
+    html = head + "</p><p>尾部标记文字不该进材料</p></body></html>"
+    assert len(html) > prompts.PAGE_DIGEST_INPUT_MAX_CHARS
+
+    text = prompts.page_digest(html)
+
+    assert text.startswith("可见文字：开头是真实的正文内容")
+    assert "尾部标记文字" not in text
+    assert len(text) <= prompts.PAGE_DIGEST_MAX_CHARS
+
+
+def test_page_digest_survives_an_unclosed_script_tag() -> None:
+    """被截断的 HTML 只剩一个「<script>」时，后面的 JS 按浏览器语义都算脚本正文。"""
+    html = "<html><body><h1>世说新语</h1><p>收录三十则魏晋人物故事，按主题分组，每则配白话解说。</p><script>var leaked = 1;"
+
+    text = prompts.page_digest(html)
+
+    assert "世说新语" in text
+    assert "leaked" not in text
+
+
+def test_page_digest_unescapes_entities_after_stripping_tags() -> None:
+    """``&amp;`` 要还原成 ``&``；``&lt;div&gt;`` 是可见的字面文字，不能被当成标签删掉。"""
+    html = "<html><body><p>甲&amp;乙&amp;丙，丁&lt;div&gt;戊，一共四组以上的可见文字。</p></body></html>"
+
+    text = prompts.page_digest(html)
+
+    assert "甲&乙&丙" in text
+    assert "&lt;" not in text and "&amp;" not in text
+    assert "<div>" in text
+
+
+# ---------------------------------------------------------------------------
+# 正文摘要进提示词
+# ---------------------------------------------------------------------------
+
+
+def test_summary_prompt_carries_the_page_digest_and_keeps_the_full_length_target() -> None:
+    """有正文就是材料充足：不许再降到 60–90 字。"""
+    digest = prompts.page_digest(REAL_WEBPAGE_HTML)
+    text = prompts.summary_prompt(title="世说新语", kind="webpage", prompt="继续完成。", page_digest=digest)
+
+    assert "页面实际内容（仅供理解，不要照抄）：" in text
+    assert "收录三十则魏晋人物故事" in text
+    # 材料充足 → 走 80–120，且不带薄材料的写法要求
+    assert "80–120 字" in text
+    assert "60–90 字" not in text
+    assert "不要补细节" not in text
+
+
+def test_page_digest_line_sits_between_the_prompt_and_the_outline() -> None:
+    """材料顺序：标题 → 需求原话 → 页面实际内容 → 内容提纲。"""
+    text = prompts.summary_prompt(
+        title="火山",
+        kind="document",
+        prompt="讲讲火山",
+        outline={"slides": [{"title": "为什么会喷发"}]},
+        page_digest="可见文字：收录三十则魏晋人物故事",
+    )
+    lines = text.splitlines()
+    index_prompt = next(i for i, line in enumerate(lines) if line.startswith("创作者当时的需求"))
+    index_digest = next(i for i, line in enumerate(lines) if line.startswith("页面实际内容"))
+    index_outline = next(i for i, line in enumerate(lines) if line.startswith("作品内容提纲"))
+
+    assert index_prompt < index_digest < index_outline
+
+
+def test_summary_prompt_without_a_digest_is_byte_identical_to_before() -> None:
+    """空串必须与改动前完全一致——包括「继续完成。」仍走 60–90 字。"""
+    text = prompts.summary_prompt(title="会移动的积木城堡", kind="webpage", prompt="继续完成。")
+
+    assert "页面实际内容" not in text
+    assert "60–90 字" in text
+    assert "80–120 字" not in text
+    assert "不要补细节" in text
+
+
+def test_material_thinness_treats_a_digest_as_enough_material() -> None:
+    """薄材料判定放宽：有正文摘要就不算薄。"""
+    assert prompts._material_is_thin(title="继续完成。", prompt="", outline_text="", page_digest="") is True
+    assert prompts._material_is_thin(title="继续完成。", prompt="", outline_text="", page_digest="可见文字：收录三十则魏晋人物故事") is False
+
+
+def test_the_digest_counts_as_a_source_for_details_it_really_mentions() -> None:
+    """摘要本身是出处：页面里写着「声音」，简介写「音效」就不该被判编造。
+
+    没有这条，新加的正文材料会被自己的校验器打死：模型照着正文写了真话，却被判
+    「疑似编造」，一路降级成模板句——比不加正文还糟。
+    """
+    digest = "可见文字：点一下海里的动物会发出不同的声音，画面上有鱼群和珊瑚。"
+    summary = "页面把海底世界做成了可以点的场景，点一下海里的动物会发出不同的声音，画面里还有鱼群和珊瑚，操作时带着轻柔的音效。"
+    prompt = "继续完成。"
+
+    assert any("音效" in problem for problem in prompts.summary_violations(summary, prompt=prompt, title="海底世界网页"))
+    # 有了正文摘要，同一个词就有出处了
+    assert prompts.summary_violations(summary, prompt=prompt, title="海底世界网页", material=digest) == []
+
+
+# ---------------------------------------------------------------------------
 # 疑似编造的程序化兜底
 # ---------------------------------------------------------------------------
 

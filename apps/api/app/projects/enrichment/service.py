@@ -391,9 +391,13 @@ class EnrichmentService:
         if self._model_gateway is None or not self._has_text_model(asset.organization_id):
             raise EnrichmentUnavailable("没有可用的文字生成模型")
         outline = self._outline_for(asset)
+        # 网页作品没有提纲，但正文就在 asset.content 里（线上 23 件有 14KB～58MB 的
+        # 真实 HTML，之前从没进过提示词）。压成摘要塞进去，模型才有真东西可写。
+        page_digest = self._page_digest_for(asset)
         instruction = prompts.summary_prompt(
             title=asset.title, kind=asset.kind, prompt=asset.prompt,
             grade_min=asset.grade_min, grade_max=asset.grade_max, outline=outline,
+            page_digest=page_digest,
         )
         text = ""
         last_problems: list[str] = []
@@ -405,7 +409,8 @@ class EnrichmentService:
                 _LOGGER.info("简介生成失败 asset=%s：%s", asset.asset_id, exc)
                 text = ""
                 break
-            last_problems = prompts.summary_violations(text, prompt=asset.prompt, title=asset.title)
+            # 正文摘要也是出处：页面里写着「积分」，简介写「有计分」不算编造。
+            last_problems = prompts.summary_violations(text, prompt=asset.prompt, title=asset.title, material=page_digest)
             if not last_problems:
                 break
         if text and not last_problems:
@@ -478,6 +483,29 @@ class EnrichmentService:
             return None
         extension = artifact.filename.rsplit(".", 1)[-1].lower() if "." in artifact.filename else ""
         return extract_outline(content, extension)
+
+    def _page_digest_for(self, asset: CreativeAsset) -> str:
+        """网页作品的正文摘要；其它 kind 或空正文一律返回空串。
+
+        只有 ``webpage`` 需要它：课件已经有提纲（由 :meth:`_outline_for` 提供），
+        绘画 / 视频 / 音乐 / 故事不存 HTML 正文。
+
+        正文可能非常大（线上最大 58MB），长度守卫放在
+        :func:`prompts.page_digest` 内部的第一步（超过 2MB 只取前 2MB 再跑正则），
+        这里不重复实现，避免两处阈值漂移。
+
+        Args:
+            asset: 正在处理的作品。
+
+        Returns:
+            400 字以内的单行材料，或空串。
+        """
+        if asset.kind != "webpage":
+            return ""
+        content = asset.content or ""
+        if not content.strip():
+            return ""
+        return prompts.page_digest(content)
 
     # ------------------------------------------------------------------
     # 失败与审计
