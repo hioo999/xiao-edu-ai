@@ -83,9 +83,120 @@ def test_summary_prompt_states_structure_and_bans() -> None:
     text = prompts.summary_prompt(title="火山", kind="document", prompt="讲讲火山", grade_min=3, grade_max=6, outline={"slides": [{"title": "为什么会喷发"}]})
 
     assert "80–120 字" in text
-    assert "做了什么" in text and "能玩什么或看到什么" in text and "一个亮点" in text
+    # 课件改用「分成哪几个部分 / 什么场景用 / 一个特点」的结构，
+    # 因为静态课件没有「能玩什么」这回事（详见下面两条防回归测试）。
+    assert "这份课件分成哪几个部分" in text and "一个特点" in text
     assert "AI" in text and "禁止" in text
     assert "为什么会喷发" in text
+
+
+def test_webpage_summary_prompt_keeps_the_original_structure() -> None:
+    """网页类的结构一个字都不能变——它本体就有可玩可看的东西，改了反而写不具体。"""
+    text = prompts.summary_prompt(title="太阳系小网站", kind="webpage", grade_min=3, grade_max=6)
+
+    assert "结构：做了什么 / 能玩什么或看到什么 / 一个亮点。" in text
+    assert "这份课件分成哪几个部分" not in text
+
+
+@pytest.mark.parametrize("kind", ["image", "video", "music", "text"])
+def test_other_kinds_keep_the_original_structure(kind: str) -> None:
+    """image / video / music / text 一律沿用原文，不跟着课件一起改。"""
+    text = prompts.summary_prompt(title="小狐狸", kind=kind)
+
+    assert "结构：做了什么 / 能玩什么或看到什么 / 一个亮点。" in text
+
+
+def test_static_document_outline_stops_the_model_from_inventing_interactions() -> None:
+    """线上真实 Bug 的守卫：四页静态 PPT 被写成「可以拖拽叶片、配对结构」。
+
+    修法有三条，缺一条就会复发：
+
+    1. 每页要点必须进提示词——只给标题时模型没有任何真内容可写，只能编；
+    2. 课件换成不需要「玩法」的结构，否则模型为了凑结构硬造交互；
+    3. 一条点名的硬约束，把按钮 / 闯关 / 章节名 / 具体例子四类逐一说死。
+    """
+    outline = {
+        "kind": "pptx",
+        "slides": [
+            {"title": "神奇的植物世界", "bullets": []},
+            {"title": "第一课时 · 认识植物的根", "bullets": ["根能固定植物", "根能吸收水分和无机盐"]},
+            {"title": "第二课时 · 叶子为什么是绿的", "bullets": ["叶绿体里含有叶绿素", "叶绿素能吸收光能"]},
+            {"title": "课堂小结", "bullets": ["植物各部分的形态和功能相适应"]},
+        ],
+    }
+    text = prompts.summary_prompt(title="神奇的植物世界", kind="document", grade_min=3, grade_max=4, outline=outline)
+
+    # 1. 结构里不许再出现「能玩」——静态课件没有能玩的东西，问它就要编
+    assert "能玩" not in text
+    # 2. 要点真的喂进去了（旧实现只喂标题，模型因此编出拖拽叶片）
+    assert "根能吸收水分和无机盐" in text
+    assert "叶绿素能吸收光能" in text
+    # 3. 硬约束四类必须点名
+    assert "不要描述课件里没有的" in text
+    assert "按钮" in text and "动画" in text and "互动" in text
+    assert "闯关" in text and "答题反馈" in text
+    assert "小标题" in text and "章节名" in text
+    assert "具体例子" in text
+
+
+def test_docx_single_page_outline_gets_its_paragraphs_into_the_prompt() -> None:
+    """docx 只有 1 页、正文段落就是 bullets，同样只取前 2 条。"""
+    outline = {
+        "kind": "docx",
+        "slides": [{"index": 1, "title": "植物也会动", "bullets": ["含羞草被碰到会合拢叶片", "向日葵的花盘会朝向太阳", "第三段不该进提示词"]}],
+    }
+    text = prompts.summary_prompt(title="植物观察讲义", kind="document", outline=outline)
+
+    assert "植物也会动：含羞草被碰到会合拢叶片；向日葵的花盘会朝向太阳" in text
+    assert "第三段不该进提示词" not in text
+
+
+def test_outline_text_keeps_titles_only_slides_for_compatibility() -> None:
+    """只有标题没有要点的页（现有 pptx 的形态）照旧只输出标题。"""
+    text = prompts._outline_text({"slides": [{"title": "封面"}, {"title": "课堂小结", "bullets": []}]})
+
+    assert text == "封面 / 课堂小结"
+
+
+def test_outline_text_joins_title_and_bullets_and_caps_at_two_per_slide() -> None:
+    """每页最多取 2 条要点：再多会把提示词挤爆，且后面的要点往往是细枝末节。"""
+    text = prompts._outline_text({"slides": [{"title": "为什么会喷发", "bullets": ["岩浆压力变大", "喷出口是火山口", "第三条要点", "第四条要点"]}]})
+
+    assert text == "为什么会喷发：岩浆压力变大；喷出口是火山口"
+    assert "第三条要点" not in text
+
+
+def test_outline_text_truncates_each_bullet_to_thirty_chars() -> None:
+    long_bullet = "植物" * 40
+    text = prompts._outline_text({"slides": [{"title": "标题", "bullets": [long_bullet]}]})
+
+    assert text == "标题：" + "植物" * 15
+    # 单条要点截断到 30 字（另有「标题：」前缀）
+    assert len(text) == len("标题：") + prompts.OUTLINE_BULLET_CHARS
+
+
+def test_outline_text_truncates_the_whole_string_to_four_hundred_chars() -> None:
+    """整串上限 400 字：满配 6 页 ×（标题 + 2 条要点）会超，必须兜底截断。"""
+    slides = [
+        {"title": "第" + str(index) + "页标题" + "长" * 16, "bullets": ["要点" + "长" * 28, "又一条" + "长" * 26]}
+        for index in range(6)
+    ]
+    text = prompts._outline_text({"slides": slides})
+
+    assert len(text) <= prompts.OUTLINE_MAX_CHARS
+    assert text.endswith("…")
+    # 截断点不能留下悬挂的分隔符
+    assert not text[:-1].endswith(" /") and not text[:-1].endswith("；")
+    # 相对靠前的页必须还在，说明不是整串被砍光
+    assert text.startswith("第0页标题")
+
+
+def test_outline_text_is_empty_for_missing_or_malformed_outlines() -> None:
+    assert prompts._outline_text(None) == ""
+    assert prompts._outline_text({}) == ""
+    assert prompts._outline_text({"slides": "not-a-list"}) == ""
+    assert prompts._outline_text({"slides": [{"bullets": ["没有标题的一页"]}]}) == "没有标题的一页"
+
 
 
 @pytest.mark.parametrize(

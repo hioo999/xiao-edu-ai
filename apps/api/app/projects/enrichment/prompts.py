@@ -76,6 +76,35 @@ COVER_SCENE_RULES = "用一个人物场景或一组静物表现题材，不要�
 COVER_NO_UI_RULES = "不要画浏览器窗口、网址栏、菜单、按钮、输入框等任何界面元素"
 
 
+#: 简介的结构要求。默认按「能玩什么」写——网页 / 视频这类作品本体就有可玩可看的东西。
+SUMMARY_STRUCTURE_DEFAULT = "结构：做了什么 / 能玩什么或看到什么 / 一个亮点。"
+
+#: 课件类的结构要求（按 kind 覆盖默认值）。
+#:
+#: 线上实测背景：静态 PPT / Word 讲义根本没有「能玩」这回事，逼模型按默认结构写，
+#: 它只能编出「可以在互动页面里拖拽叶片」「逐关答题，答对后进入下一关」这类不存在的
+#: 交互。课件换成「分成哪几个部分 / 什么场景用 / 一个特点」，每一个都能从提纲里答出来，
+#: 模型不必也不该往「玩法」上凑。
+SUMMARY_STRUCTURE_BY_KIND: dict[str, str] = {
+    "document": "结构：这份课件分成哪几个部分 / 适合在什么场景用（课前预习、课堂讲解或课后复习） / 一个特点。",
+}
+
+#: 防编造硬约束。简介是写给家长的，编出课件里不存在的按钮、闯关、章节名，老师拿它
+#: 当正式课件用时就是当场打脸。四类必须逐个点名——只说「不要编造」模型照编不误。
+SUMMARY_NO_FABRICATION_RULE = (
+    "只写提纲和标题里确实出现的内容：不要描述{noun}里没有的按钮、动画、互动；"
+    "不要编造闯关、过关、答题反馈这类玩法；不要编造小标题、页码或章节名；"
+    "提纲里没有的具体例子一律不写。"
+)
+
+#: 提纲进提示词时的压缩规则。三档上限合起来把提示词稳定控制在 400 字内：
+#: 6 页 × （20 字标题 + 2 × 30 字要点）已经超了，所以整串还要再兜一次底。
+OUTLINE_TITLE_CHARS = 20
+OUTLINE_BULLET_CHARS = 30
+OUTLINE_BULLETS_PER_SLIDE = 2
+OUTLINE_MAX_SLIDES = 6
+OUTLINE_MAX_CHARS = 400
+
 #: 简介字数目标区间（写进提示词）与校验区间（判文案）。
 SUMMARY_TARGET_RANGE = (80, 120)
 #: 校验下限刻意低于目标区间：兜底模板句本身只有三十来字，若下限写成 40，
@@ -188,6 +217,7 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
     它看不到作品本体，复述只会编。
     """
     low, high = SUMMARY_TARGET_RANGE
+    kind_key = (kind or "").strip()
     lines = [
         f"你要为一件{kind_noun(kind)}作品写一段给家长看的介绍。",
         f"作品标题：{_clip(title.strip(), 40) or '未命名作品'}",
@@ -200,10 +230,11 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
     lines.extend(
         [
             f"要求：{low}–{high} 字，2–3 句话。",
-            "结构：做了什么 / 能玩什么或看到什么 / 一个亮点。",
+            SUMMARY_STRUCTURE_BY_KIND.get(kind_key, SUMMARY_STRUCTURE_DEFAULT),
             "语气像老师写给家长的介绍，平实、具体，不要夸张。",
             "禁止出现：AI、人工智能、大模型、智能；禁止套话（本作品、该作品、旨在、充分体现）；",
             "禁止 emoji；禁止照抄上面的需求原句；禁止出现真实姓名与班级；禁止「点击/请/快去」这类号召；禁止第一人称「我」。",
+            SUMMARY_NO_FABRICATION_RULE.replace("{noun}", kind_noun(kind)),
             f"读者是{grade_band(grade_min, grade_max)}学生的家长。",
         ]
     )
@@ -211,17 +242,63 @@ def summary_prompt(*, title: str, kind: str = "", prompt: str = "", grade_min: i
 
 
 def _outline_text(outline: dict[str, object] | None) -> str:
+    """把大纲压成一行：``标题：要点1；要点2 / 标题：要点1``。
+
+    只喂页标题信息量太少：线上四页静态课件的提纲就是四行标题，模型为了凑满
+    「做了什么 / 能玩什么 / 一个亮点」的结构，直接编出「在互动页面里拖拽叶片、
+    配对结构」——课件里根本没有互动页。要点必须一起进提示词，模型才有真东西可写。
+
+    只有标题没有要点的页照旧只输出标题（纯封面页 / 旧版大纲都是这个形态）。
+    整串超过 :data:`OUTLINE_MAX_CHARS` 时截断并以「…」结尾。
+
+    Args:
+        outline: :func:`extract_outline` 的产物，形如
+            ``{"kind": "pptx", "slides": [{"title": "...", "bullets": ["..."]}]}``。
+
+    Returns:
+        单行提纲文本；没有可用内容时返回空串。
+    """
     if not outline:
         return ""
     slides = outline.get("slides") or []
-    titles: list[str] = []
-    if isinstance(slides, list):
-        for slide in slides[:6]:
-            if isinstance(slide, dict):
-                title = str(slide.get("title") or "").strip()
-                if title:
-                    titles.append(_clip(title, 20))
-    return " / ".join(titles)
+    if not isinstance(slides, list):
+        return ""
+    parts: list[str] = []
+    for slide in slides[:OUTLINE_MAX_SLIDES]:
+        if not isinstance(slide, dict):
+            continue
+        part = _slide_outline_part(slide)
+        if part:
+            parts.append(part)
+    joined = " / ".join(parts)
+    if len(joined) <= OUTLINE_MAX_CHARS:
+        return joined
+    head = joined[:OUTLINE_MAX_CHARS - 1].rstrip()
+    # 截断点可能正好落在分隔符上，先剪掉悬挂的「/」「；」，再补省略号，
+    # 避免提示词以「…第二课时 · 叶子为什么是绿的 /」这种半句话收尾。
+    for separator in (" /", "；"):
+        if head.endswith(separator):
+            head = head[: -len(separator)].rstrip()
+    return head + "…"
+
+
+def _slide_outline_part(slide: dict[str, object]) -> str:
+    """单页提纲：``标题：要点1；要点2``，每页最多取 2 条要点、每条截断到 30 字。"""
+    title = _clip(str(slide.get("title") or ""), OUTLINE_TITLE_CHARS)
+    bullets: list[str] = []
+    raw_bullets = slide.get("bullets") or []
+    if isinstance(raw_bullets, list):
+        for item in raw_bullets:
+            if len(bullets) >= OUTLINE_BULLETS_PER_SLIDE:
+                break
+            text = _clip(str(item or ""), OUTLINE_BULLET_CHARS)
+            if text:
+                bullets.append(text)
+    if not title:
+        return "；".join(bullets)
+    if not bullets:
+        return title
+    return title + "：" + "；".join(bullets)
 
 
 def base_noun(kind: str) -> str:
