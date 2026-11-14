@@ -3,6 +3,7 @@ import "./globals.css";
 import "./no-downloads.css";
 import "./creative-island.css";
 import { StudentAccessGate } from "./components/student-access-gate";
+import { SessionExpiryWatcher } from "./components/session-expiry-watcher";
 import { platformTitle } from "../src/platform-title";
 
 export const metadata = {
@@ -13,7 +14,10 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="zh-CN">
-      <body><StudentAccessGate>{children}</StudentAccessGate></body>
+      <body>
+        <SessionExpiryWatcher />
+        <StudentAccessGate>{children}</StudentAccessGate>
+      </body>
     </html>
   );
 }

@@ -4,6 +4,7 @@ import { PropsWithChildren, useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { clearSession, currentSession, getStudentAccess, isSessionExpiredError, StudentAccess } from "../../src/api-client";
+import { expireSession } from "../../src/session-expiry";
 
 // 这些页面必须永远能打开，不能被任何门禁拦住。否则旧令牌会让用户连
 // 登录表单都看不到，形成"维护页 → 返回登录页 → 又是维护页"的死循环。
@@ -36,9 +37,8 @@ export function StudentAccessGate({ children }: PropsWithChildren) {
   const [retryToken, setRetryToken] = useState(0);
 
   const backToLogin = useCallback(() => {
-    clearSession();
-    router.replace("/login?expired=1");
-  }, [router]);
+    expireSession();
+  }, []);
 
   useEffect(() => {
     if (isPublicRoute(pathname)) {
@@ -68,9 +68,9 @@ export function StudentAccessGate({ children }: PropsWithChildren) {
         if (isSessionExpiredError(error)) {
           // 令牌失效（过期、被管理员强制下线、账号重建）：清掉本地会话回登录页，
           // 绝不能当成"大厅在维护"，那会把用户永久挡在门外。
-          clearSession();
-          if (isProtectedRoute(pathname)) router.replace("/login?expired=1");
-          else setState({ kind: "ready" });
+          const redirect = isProtectedRoute(pathname);
+          expireSession({ redirect });
+          if (!redirect) setState({ kind: "ready" });
           return;
         }
         setState({ kind: "offline" });

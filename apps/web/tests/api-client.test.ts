@@ -5,7 +5,8 @@ import { ApiStatusError, apiUrl, createMediaJob, getStudentAccess, isSessionExpi
 
 test("expired token errors are distinguished from server faults and network failures", () => {
   assert.equal(isSessionExpiredError(new ApiStatusError(401, "authentication required")), true);
-  assert.equal(isSessionExpiredError(new ApiStatusError(403, "forbidden")), true);
+  // 403 是"这个角色没权限"，不是失效，不能拿来踢人下线
+  assert.equal(isSessionExpiredError(new ApiStatusError(403, "forbidden")), false);
   assert.equal(isSessionExpiredError(new ApiStatusError(500, "internal error")), false);
   assert.equal(isSessionExpiredError(new Error("Failed to fetch")), false);
   assert.equal(isSessionExpiredError(null), false);

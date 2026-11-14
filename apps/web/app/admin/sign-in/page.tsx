@@ -1,14 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthIllustration } from "../../components/auth-illustration";
-import { adminLogin, saveSession } from "../../../src/api-client";
+import { adminLogin, clearSession, saveSession } from "../../../src/api-client";
 
 export default function AdminSignInPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("expired") === "1") {
+      clearSession();
+      setNotice("管理员登录状态已过期，请重新登录。");
+    }
+  }, []);
 
   async function submit() {
     if (!username.trim() || !password) return setMessage("请输入管理员账号和密码。");
@@ -33,6 +41,7 @@ export default function AdminSignInPage() {
       <p className="auth-card__eyebrow">ADMINISTRATOR ACCESS</p>
       <h1>管理员登录</h1>
       <p className="auth-card__intro">仅授权管理员可进入运营控制台。</p>
+      {notice && <p className="auth-card__notice" role="status">{notice}</p>}
       <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label>管理员账号<input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required /></label>
         <label>登录密码<input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" required /></label>

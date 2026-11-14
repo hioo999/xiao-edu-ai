@@ -112,10 +112,11 @@ export class ApiStatusError extends Error {
   }
 }
 
-// 401/403 代表"登录状态已失效"，与"大厅被管理员关闭""服务连不上"是两回事，
+// 401 代表"登录状态已失效"，与"大厅被管理员关闭""服务连不上"是两回事，
 // 调用方必须分开处理，否则旧令牌会把用户永久锁在维护页里。
+// 只认 401：403 是"这个角色没权限做这件事"，把人踢下线反而是错的。
 export function isSessionExpiredError(error: unknown): boolean {
-  return error instanceof ApiStatusError && (error.status === 401 || error.status === 403);
+  return error instanceof ApiStatusError && error.status === 401;
 }
 
 export function saveSession(session: PlatformSession): void {
