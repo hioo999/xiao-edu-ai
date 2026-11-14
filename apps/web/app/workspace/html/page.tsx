@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Download, Gamepad2 } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Download, Gamepad2 } from "lucide-react";
 import { currentSession, generateHtml, getHtmlProject, polishPrompt } from "../../../src/api-client";
 import "./html-workspace.css";
 import { CreationHeader } from "../../components/creation-header";
@@ -20,6 +20,8 @@ const webExamples = [
   { icon: "🌈", title: "小小天气站", prompt: "做一个小小天气站，展示晴天、雨天、彩虹天三种卡片。" },
   { icon: "⭐", title: "星星小游戏", prompt: "做一个收集星星的小游戏首页，颜色明亮，按钮要大一点。" },
 ];
+const EXAMPLES_PER_PAGE = 2;
+const EXAMPLE_PAGE_COUNT = Math.ceil(webExamples.length / EXAMPLES_PER_PAGE);
 
 export default function HtmlWorkspacePage() {
   const [prompt, setPrompt] = useState("");
@@ -45,6 +47,8 @@ export default function HtmlWorkspacePage() {
   const [versionId, setVersionId] = useState("");
   const [currentVersionId, setCurrentVersionId] = useState("");
   const [versionBusy, setVersionBusy] = useState(false);
+  const [examplePage, setExamplePage] = useState(0);
+  const chatMessagesRef = useRef<HTMLDivElement>(null);
 
   function showProject(project: HtmlWorkspaceProject) {
     setHtml(project.currentVersion.html);
@@ -83,6 +87,31 @@ export default function HtmlWorkspacePage() {
       setMessages((current) => [...current, { role: "assistant", text: "已找回你上次创作的网页，可以继续修改，也可以直接预览和下载。" }]);
     }).catch(() => setMessages((current) => [...current, { role: "assistant", text: "上次的网页暂时无法读取，请刷新重试。" }])).finally(() => setVersionBusy(false));
   }, []);
+
+  // 对话历史本地留存：刷新或重新打开同一网页时，把之前的对话内容接续回来。
+  useEffect(() => {
+    if (!projectId) return;
+    const session = currentSession();
+    if (!session) return;
+    try {
+      const stored = window.localStorage.getItem(`html-chat:${session.organizationId}:${session.userId}:${projectId}`);
+      if (!stored) return;
+      const parsed = JSON.parse(stored) as { role: string; text: string }[];
+      if (Array.isArray(parsed) && parsed.length) setMessages(parsed);
+    } catch { /* 本地缓存损坏时忽略，保持默认对话 */ }
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const session = currentSession();
+    if (!session) return;
+    try { window.localStorage.setItem(`html-chat:${session.organizationId}:${session.userId}:${projectId}`, JSON.stringify(messages)); } catch { /* 本地存储不可用时忽略 */ }
+  }, [messages, projectId]);
+
+  useEffect(() => {
+    const node = chatMessagesRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [messages, generating]);
 
   async function submitPrompt() {
     const value = prompt.trim();
@@ -189,16 +218,23 @@ export default function HtmlWorkspacePage() {
       <CreationHeader title="网页创作工作台" description="写下想法 → 生成网页 → 预览和改进" active="/workspace/html"><a href="/play"><Gamepad2 size={16} /> 先试玩小游戏</a><button type="button" onClick={openPreview}>打开网页预览</button><button type="button" onClick={() => download("my-webpage.html", html, "text/html")}><Download size={15} /> 下载 HTML</button><button type="button" onClick={() => download("teaching-steps.txt", tutorial.join("\n"), "text/plain")}><BookOpen size={15} /> 下载指导</button></CreationHeader>
       <section className="workspace-grid">
         <aside className="chat-panel">
-          <div className="html-project-bar"><label>历史网页<select aria-label="选择历史网页" disabled={generating || versionBusy} value={projectId} onChange={(event) => void openProject(event.target.value)}><option value={projectId}>{projects.find((project) => project.projectId === projectId)?.title || "当前网页"}</option>{projects.filter((project) => project.projectId !== projectId).map((project) => <option key={project.projectId} value={project.projectId}>{project.title}</option>)}</select></label><button type="button" disabled={generating} onClick={newProject}>＋ 新建网页</button></div>
+          <div className="html-project-bar html-project-bar--compact"><span className="html-project-bar__current" title="当前网页">{projects.find((project) => project.projectId === projectId)?.title || "当前网页"}</span><button type="button" disabled={generating} onClick={newProject}>＋ 新建网页</button></div>
           <div className="panel-heading"><strong>✦ 和网页创作伙伴对话</strong><span>不需要写代码</span></div>
-          <div className="chat-messages">
+          <div className="chat-messages" ref={chatMessagesRef}>
             {messages.map((message, index) => <div className={`chat-bubble chat-bubble--${message.role}`} key={`${message.role}-${index}`}>{message.text}</div>)}
           </div>
           {loginRequired && <div className="html-workspace__notice" role="alert">先用老师分配的平台学生账号登录，就能生成和保存网页。<a href="/login?next=%2Fworkspace%2Fhtml">去登录 →</a></div>}
           <div className="prompt-box"><label htmlFor="html-idea">描述你想做的网页</label><textarea id="html-idea" value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submitPrompt(); } }} placeholder="例如：把标题改成海底探险，颜色更明亮" /><div className="html-workspace__composer-actions"><button type="button" disabled={polishing || generating} onClick={() => void polish()}>{polishing ? "润色中…" : "✨ 帮我润色"}</button><button type="button" disabled={generating || versionBusy || (Boolean(versionId) && versionId !== currentVersionId) || !prompt.trim()} onClick={() => void submitPrompt()}>{generating ? "正在生成…" : "发送并生成"}</button></div>{versionId && versionId !== currentVersionId && <small>正在查看历史版本，先恢复此版本，再继续修改。</small>}</div>
-          <div className="web-example-grid" aria-label="网页创作示例">
+          <div className="web-example-pager" aria-label="网页创作示例">
             <p>没想法？试试这些灵感</p>
-            {webExamples.map((example) => <button type="button" key={example.title} onClick={() => setPrompt(example.prompt)}><span aria-hidden="true">{example.icon}</span><b>{example.title}</b><small>{example.prompt}</small></button>)}
+            <div className="web-example-page">
+              {webExamples.slice(examplePage * EXAMPLES_PER_PAGE, examplePage * EXAMPLES_PER_PAGE + EXAMPLES_PER_PAGE).map((example) => <button type="button" key={example.title} onClick={() => setPrompt(example.prompt)}><span aria-hidden="true">{example.icon}</span><b>{example.title}</b><small>{example.prompt}</small></button>)}
+            </div>
+            <div className="web-example-pager__nav">
+              <button type="button" className="web-example-arrow" aria-label="上一页灵感" disabled={examplePage === 0} onClick={() => setExamplePage((page) => Math.max(0, page - 1))}><ChevronLeft size={16} /></button>
+              <span>{examplePage + 1} / {EXAMPLE_PAGE_COUNT}</span>
+              <button type="button" className="web-example-arrow" aria-label="下一页灵感" disabled={examplePage >= EXAMPLE_PAGE_COUNT - 1} onClick={() => setExamplePage((page) => Math.min(EXAMPLE_PAGE_COUNT - 1, page + 1))}><ChevronRight size={16} /></button>
+            </div>
           </div>
         </aside>
         <section className="preview-panel" ref={previewRef}>
