@@ -259,8 +259,7 @@ export default function HtmlWorkspacePage() {
       <CreationHeader title="网页创作工作台" description="写下想法 → 生成网页 → 预览和改进" active="/workspace/html"><a href="/play"><Gamepad2 size={16} /> 先试玩小游戏</a><button type="button" onClick={openPreview}>打开网页预览</button><button type="button" onClick={() => download("my-webpage.html", html, "text/html")}><Download size={15} /> 下载 HTML</button><button type="button" onClick={() => download("teaching-steps.txt", tutorial.join("\n"), "text/plain")}><BookOpen size={15} /> 下载指导</button></CreationHeader>
       <section className="workspace-grid">
         <aside className="chat-panel">
-          <div className="html-project-bar html-project-bar--compact"><span className="html-project-bar__current" title="当前网页">{projects.find((project) => project.projectId === projectId)?.title || "当前网页"}</span><button type="button" disabled={generating} onClick={newProject}>＋ 新建网页</button></div>
-          <div className="panel-heading"><strong>✦ 和网页创作伙伴对话</strong><span>不需要写代码</span></div>
+          <div className="panel-heading panel-heading--chat"><strong>✦ 和网页创作伙伴对话</strong><span className="panel-heading__title" title="当前网页">{projects.find((project) => project.projectId === projectId)?.title || "当前网页"}</span><button type="button" className="panel-heading__new" disabled={generating} onClick={newProject}>＋ 新建网页</button></div>
           <div className="chat-messages" ref={chatMessagesRef} onScroll={(event) => { const node = event.currentTarget; stickToBottomRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; }}>
             {messages.map((message, index) => <div className={`chat-bubble chat-bubble--${message.role}`} key={`${message.role}-${index}`}>{message.text}</div>)}
             {generating && <div className="chat-progress" role="status" aria-live="polite">
@@ -277,16 +276,18 @@ export default function HtmlWorkspacePage() {
             </div>}
           </div>
           {loginRequired && <div className="html-workspace__notice" role="alert">先用老师分配的平台学生账号登录，就能生成和保存网页。<a href="/login?next=%2Fworkspace%2Fhtml">去登录 →</a></div>}
-          <div className="prompt-box"><label htmlFor="html-idea">描述你想做的网页</label><textarea id="html-idea" value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submitPrompt(); } }} placeholder="例如：把标题改成海底探险，颜色更明亮" /><div className="html-workspace__composer-actions"><button type="button" disabled={polishing || generating} onClick={() => void polish()}>{polishing ? "润色中…" : "✨ 帮我润色"}</button><button type="button" disabled={generating || versionBusy || (Boolean(versionId) && versionId !== currentVersionId) || !prompt.trim()} onClick={() => void submitPrompt()}>{generating ? `生成中 ${elapsed}s` : "发送并生成"}</button></div>{versionId && versionId !== currentVersionId && <small>正在查看历史版本，先恢复此版本，再继续修改。</small>}</div>
+          <div className="prompt-box"><textarea id="html-idea" aria-label="描述你想做的网页" value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void submitPrompt(); } }} placeholder="描述你想做的网页，例如：把标题改成海底探险，颜色更明亮" /><div className="html-workspace__composer-actions"><button type="button" disabled={polishing || generating} onClick={() => void polish()}>{polishing ? "润色中…" : "✨ 帮我润色"}</button><button type="button" disabled={generating || versionBusy || (Boolean(versionId) && versionId !== currentVersionId) || !prompt.trim()} onClick={() => void submitPrompt()}>{generating ? `生成中 ${elapsed}s` : "发送并生成"}</button></div>{versionId && versionId !== currentVersionId && <small>正在查看历史版本，先恢复此版本，再继续修改。</small>}</div>
           <div className="web-example-pager" aria-label="网页创作示例">
-            <p>没想法？试试这些灵感</p>
+            <div className="web-example-pager__head">
+              <p>没想法？试试这些灵感</p>
+              <div className="web-example-pager__nav">
+                <button type="button" className="web-example-arrow" aria-label="上一页灵感" disabled={examplePage === 0} onClick={() => setExamplePage((page) => Math.max(0, page - 1))}><ChevronLeft size={15} /></button>
+                <span>{examplePage + 1} / {EXAMPLE_PAGE_COUNT}</span>
+                <button type="button" className="web-example-arrow" aria-label="下一页灵感" disabled={examplePage >= EXAMPLE_PAGE_COUNT - 1} onClick={() => setExamplePage((page) => Math.min(EXAMPLE_PAGE_COUNT - 1, page + 1))}><ChevronRight size={15} /></button>
+              </div>
+            </div>
             <div className="web-example-page">
               {webExamples.slice(examplePage * EXAMPLES_PER_PAGE, examplePage * EXAMPLES_PER_PAGE + EXAMPLES_PER_PAGE).map((example) => <button type="button" key={example.title} onClick={() => setPrompt(example.prompt)}><span aria-hidden="true">{example.icon}</span><b>{example.title}</b><small>{example.prompt}</small></button>)}
-            </div>
-            <div className="web-example-pager__nav">
-              <button type="button" className="web-example-arrow" aria-label="上一页灵感" disabled={examplePage === 0} onClick={() => setExamplePage((page) => Math.max(0, page - 1))}><ChevronLeft size={16} /></button>
-              <span>{examplePage + 1} / {EXAMPLE_PAGE_COUNT}</span>
-              <button type="button" className="web-example-arrow" aria-label="下一页灵感" disabled={examplePage >= EXAMPLE_PAGE_COUNT - 1} onClick={() => setExamplePage((page) => Math.min(EXAMPLE_PAGE_COUNT - 1, page + 1))}><ChevronRight size={16} /></button>
             </div>
           </div>
         </aside>
