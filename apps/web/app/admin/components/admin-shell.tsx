@@ -1,25 +1,20 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   Bot,
-  Building2,
   ChevronLeft,
   ChevronRight,
   Cpu,
-  Gauge,
   GraduationCap,
-  KeyRound,
   LayoutDashboard,
   Lightbulb,
-  ListChecks,
   LoaderCircle,
-  LockKeyhole,
   LogOut,
+  Menu,
   Palette,
-  ScrollText,
   School,
   Settings,
   ShieldCheck,
@@ -29,38 +24,83 @@ import {
 
 import { checkPlatformHealth, clearSession, currentSession, PlatformSession } from "../../../src/api-client";
 
-type AdminNavItem = { href: string; label: string; icon: LucideIcon; description?: string };
+type AdminNavItem = { href: string; label: string; icon: LucideIcon };
 
-const groups: Array<{ label: string; items: AdminNavItem[] }> = [
-  { label: "平台概览", items: [{ href: "/admin", label: "工作台", icon: LayoutDashboard, description: "关键运营指标" }] },
-  { label: "教学运营", items: [
-    { href: "/admin/organizations", label: "账号分发", icon: Building2, description: "批量创建和分配账号" },
-    { href: "/admin/users", label: "账号管理", icon: UsersRound, description: "师生生命周期" },
-    { href: "/admin/courses", label: "课件管理", icon: GraduationCap, description: "上传和分发课件" },
-    { href: "/admin/showcase", label: "作品管理", icon: Palette, description: "添加和维护作品" },
-    { href: "/admin/assets", label: "添加作品", icon: Palette, description: "导入作品文件" },
-    { href: "/admin/classrooms", label: "课堂管理", icon: School, description: "课堂开放与排课" },
-  ] },
-  { label: "AI 能力", items: [
-    { href: "/admin/providers", label: "AI 能力中心", icon: Cpu, description: "模型供应商与降级" },
-    { href: "/admin/agents", label: "智能体", icon: Bot, description: "学生可见 AI 伙伴" },
-  ] },
-  { label: "内容与安全", items: [
-    { href: "/admin/inspiration", label: "灵感库", icon: Lightbulb, description: "发布创作灵感卡" },
-    { href: "/admin/moderation", label: "安全审核", icon: ShieldCheck, description: "敏感词与审核模式" },
-  ] },
-  { label: "系统", items: [
-    { href: "/admin/polish", label: "提示词配置", icon: Settings, description: "基础 AI 提示词" },
-    { href: "/admin/quotas", label: "额度与调用", icon: Gauge, description: "额度与用量日志" },
-    { href: "/admin/jobs", label: "生成任务", icon: ListChecks, description: "媒体任务队列" },
-    { href: "/admin/audit", label: "安全审计", icon: ScrollText, description: "操作记录与导出" },
-    { href: "/admin/operations", label: "系统运维", icon: Activity, description: "存储/队列/运行时" },
-    { href: "/admin/settings", label: "系统设置", icon: Settings, description: "基础配置和操作记录" },
-  ] },
+/**
+ * 后台导航：5 组 10 项。
+ * 合并规则见 docs/admin-refactor.md —— 作品与添加作品合一、额度/任务/运维并入 AI 能力中心、
+ * 审核与审计合并为内容安全、提示词配置并入系统设置。
+ */
+export const adminNavGroups: Array<{ label: string; items: AdminNavItem[] }> = [
+  { label: "概览", items: [{ href: "/admin", label: "工作台", icon: LayoutDashboard }] },
+  {
+    label: "用户与班级",
+    items: [
+      { href: "/admin/users", label: "账号管理", icon: UsersRound },
+      { href: "/admin/classrooms", label: "课堂与排课", icon: School },
+    ],
+  },
+  {
+    label: "内容",
+    items: [
+      { href: "/admin/showcase", label: "作品库", icon: Palette },
+      { href: "/admin/courses", label: "课件", icon: GraduationCap },
+      { href: "/admin/inspiration", label: "灵感卡", icon: Lightbulb },
+    ],
+  },
+  {
+    label: "AI",
+    items: [
+      { href: "/admin/providers", label: "AI 能力中心", icon: Cpu },
+      { href: "/admin/agents", label: "智能体", icon: Bot },
+    ],
+  },
+  {
+    label: "治理与系统",
+    items: [
+      { href: "/admin/moderation", label: "内容安全", icon: ShieldCheck },
+      { href: "/admin/settings", label: "系统", icon: Settings },
+    ],
+  },
 ];
 
-export function AdminShell({ children, active = "/admin" }: { children: ReactNode; active?: string }) {
+/** 旧路径归到合并后的导航项，避免合并后侧栏没有高亮。 */
+const legacyAliases: Record<string, string> = {
+  "/admin/assets": "/admin/showcase",
+  "/admin/quotas": "/admin/providers",
+  "/admin/jobs": "/admin/providers",
+  "/admin/operations": "/admin/providers",
+  "/admin/audit": "/admin/moderation",
+  "/admin/polish": "/admin/settings",
+  "/admin/organizations": "/admin/users",
+};
+
+function resolveActiveHref(pathname: string): string {
+  const all = adminNavGroups.flatMap((group) => group.items);
+  if (legacyAliases[pathname]) return legacyAliases[pathname];
+  let matched = "";
+  for (const item of all) {
+    if (item.href === "/admin") continue;
+    if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
+      if (item.href.length > matched.length) matched = item.href;
+    }
+  }
+  if (matched) return matched;
+  if (legacyAliases[Object.keys(legacyAliases).find((from) => pathname.startsWith(`${from}/`)) ?? ""]) {
+    const from = Object.keys(legacyAliases).find((item) => pathname.startsWith(`${item}/`));
+    if (from) return legacyAliases[from];
+  }
+  return "/admin";
+}
+
+/**
+ * active 参数保留只为兼容旧调用点，实际高亮由 pathname 推导 ——
+ * 之前所有页面都没传 active，默认值恒为 "/admin"，导致任何页面都高亮「工作台」。
+ */
+export function AdminShell({ children, active }: { children: ReactNode; active?: string }) {
+  void active;
   const [collapsed, setCollapsed] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [session, setSession] = useState<PlatformSession | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [isHealthy, setIsHealthy] = useState<boolean | null>(null);
@@ -78,33 +118,116 @@ export function AdminShell({ children, active = "/admin" }: { children: ReactNod
     void checkPlatformHealth().then(setIsHealthy);
   }, [pathname, router]);
 
-  function logout() {
+  useEffect(() => {
+    setNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setNavOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [navOpen]);
+
+  const logout = useCallback(() => {
     clearSession();
     router.replace("/admin/sign-in");
-  }
+  }, [router]);
 
   if (isCheckingSession || !session) {
-    return <main className="admin-session-check"><span><LoaderCircle size={24} aria-hidden="true" /></span><p>正在验证管理员登录状态…</p></main>;
+    return (
+      <main className="admin-session-check">
+        <span><LoaderCircle size={22} aria-hidden="true" /></span>
+        <p>正在验证管理员登录状态…</p>
+      </main>
+    );
   }
 
+  const activeHref = resolveActiveHref(pathname);
   const roleLabel = session.role === "platform_admin" ? "平台管理员" : "机构管理员";
   const avatarLabel = session.role === "platform_admin" ? "管" : "机";
-  const activeLabel = groups.flatMap((group) => group.items).find((item) => active === item.href)?.label ?? "工作台";
-  return <div className={`admin-shell ${collapsed ? "admin-shell--collapsed" : ""}`}>
-    <aside className="admin-sidebar" aria-label="后台主导航">
-      <div className="admin-brand"><span><KeyRound size={21} aria-hidden="true" /></span>{!collapsed && <div><strong>星芽 AI</strong><small>运营控制台</small></div>}</div>
-      <nav className="admin-nav">{groups.map((group) => <div className="admin-nav-group" key={group.label}>
-        {!collapsed && <p>{group.label}</p>}
-        {group.items.map((item) => {
-          const Icon = item.icon;
-          return <a className={active === item.href ? "is-active" : ""} href={item.href} key={item.href} title={item.label} aria-current={active === item.href ? "page" : undefined}><i><Icon size={18} strokeWidth={2} aria-hidden="true" /></i>{!collapsed && <span><b>{item.label}</b>{item.description && <small>{item.description}</small>}</span>}</a>;
-        })}
-      </div>)}</nav>
-      <button className="admin-collapse" type="button" aria-label={collapsed ? "展开后台菜单" : "收起后台菜单"} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <><ChevronLeft size={17} aria-hidden="true" /> 收起菜单</>}</button>
-    </aside>
-    <section className="admin-main">
-      <header className="admin-topbar"><div className="admin-topbar__title"><span className="admin-breadcrumb">星芽后台 / {activeLabel}</span><strong>星芽 AI 创作岛</strong></div><div className="admin-topbar__actions"><span className={`admin-live-dot ${isHealthy === false ? "is-degraded" : ""}`} role="status"><Activity size={14} aria-hidden="true" /> {isHealthy === null ? "正在检查系统" : isHealthy ? "系统运行正常" : "服务连接异常"}</span><span className="admin-user-label"><LockKeyhole size={14} aria-hidden="true" /> {roleLabel} · {session.userId}</span><span className="admin-avatar" title={roleLabel} aria-label={roleLabel}>{avatarLabel}</span><button className="admin-logout" type="button" onClick={logout}><LogOut size={14} aria-hidden="true" /> 退出</button></div></header>
-      <div className="admin-content">{children}</div>
-    </section>
-  </div>;
+  const activeLabel = adminNavGroups.flatMap((group) => group.items).find((item) => item.href === activeHref)?.label ?? "工作台";
+
+  return (
+    <div
+      className={["admin-shell", collapsed ? "admin-shell--collapsed" : "", navOpen ? "admin-shell--nav-open" : ""].filter(Boolean).join(" ")}
+    >
+      <aside className="admin-sidebar" aria-label="后台主导航">
+        <div className="admin-brand">
+          <span aria-hidden="true"><LayoutDashboard size={18} /></span>
+          {!collapsed && (
+            <div>
+              <strong>星芽 AI</strong>
+              <small>运营控制台</small>
+            </div>
+          )}
+        </div>
+        <nav className="admin-nav">
+          {adminNavGroups.map((group) => (
+            <div className="admin-nav-group" key={group.label}>
+              {!collapsed && <p>{group.label}</p>}
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeHref === item.href;
+                return (
+                  <a
+                    className={isActive ? "is-active" : ""}
+                    href={item.href}
+                    key={item.href}
+                    title={item.label}
+                    aria-current={isActive ? "page" : undefined}
+                  >
+                    <i><Icon size={17} strokeWidth={1.9} aria-hidden="true" /></i>
+                    {!collapsed && <span><b>{item.label}</b></span>}
+                  </a>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <button
+          className="admin-collapse"
+          type="button"
+          aria-label={collapsed ? "展开后台菜单" : "收起后台菜单"}
+          onClick={() => setCollapsed((value) => !value)}
+        >
+          {collapsed ? <ChevronRight size={16} aria-hidden="true" /> : <><ChevronLeft size={15} aria-hidden="true" /> 收起</>}
+        </button>
+      </aside>
+
+      <div className="admin-scrim" role="presentation" onClick={() => setNavOpen(false)} />
+
+      <section className="admin-main">
+        <header className="admin-topbar">
+          <div className="admin-topbar__title">
+            <button
+              className="admin-nav-toggle"
+              type="button"
+              aria-label={navOpen ? "关闭菜单" : "打开菜单"}
+              aria-expanded={navOpen}
+              onClick={() => setNavOpen((value) => !value)}
+            >
+              <Menu size={17} aria-hidden="true" />
+            </button>
+            <strong>星芽 AI 创作岛</strong>
+            <span className="admin-breadcrumb">{activeLabel}</span>
+          </div>
+          <div className="admin-topbar__actions">
+            <span className={`admin-live-dot ${isHealthy === false ? "is-degraded" : ""}`} role="status">
+              <Activity size={12} aria-hidden="true" />
+              {isHealthy === null ? "检查中" : isHealthy ? "运行正常" : "连接异常"}
+            </span>
+            <span className="admin-user-label">{roleLabel} · {session.userId}</span>
+            <span className="admin-avatar" title={roleLabel} aria-label={roleLabel}>{avatarLabel}</span>
+            <button className="admin-logout" type="button" onClick={logout}>
+              <LogOut size={12} aria-hidden="true" /> 退出
+            </button>
+          </div>
+        </header>
+        <div className="admin-content">{children}</div>
+      </section>
+    </div>
+  );
 }

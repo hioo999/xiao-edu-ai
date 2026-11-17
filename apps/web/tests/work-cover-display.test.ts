@@ -99,7 +99,7 @@ test("三处卡片都调用同一个封面解析函数（不允许再各写一�
 });
 
 test("作品上传接受 pdf / docx / pptx", async () => {
-  const page = await readFile(new URL("../app/admin/assets/page.tsx", import.meta.url), "utf8");
+  const page = await readFile(new URL("../app/admin/components/panels/assets-panel.tsx", import.meta.url), "utf8");
   assert.match(page, /\.pdf,\.docx,\.pptx/);
 
   const client = await readFile(new URL("../src/api-client.ts", import.meta.url), "utf8");

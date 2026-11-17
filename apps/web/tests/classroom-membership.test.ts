@@ -97,7 +97,7 @@ test("GET /classrooms/students/{id}/memberships maps history with joinedAt/leftA
 test("classrooms page exposes the members & teaching operations entry per classroom", async () => {
   const page = await readFile(new URL("../app/admin/classrooms/page.tsx", import.meta.url), "utf8");
   assert.match(page, /成员与任教/);
-  assert.match(page, /setMembersClassId\(classroom\.classId\)/);
+  assert.match(page, /setMembersClassId\(row\.classId\)/);
   assert.match(page, /<ClassroomMembersPanel classId=\{membersClassId\}/);
   assert.match(page, /ClassroomMembersPanel/);
 });

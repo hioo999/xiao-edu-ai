@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { AdminShell } from "../components/admin-shell";
+import { Tabs } from "../components/admin-ui-kit";
+import { DataTable, type DataTableColumn } from "../components/data-table";
+import { JobsPanel } from "../components/panels/jobs-panel";
+import { OperationsPanel } from "../components/panels/operations-panel";
+import { QuotasPanel } from "../components/panels/quotas-panel";
 import { AvailableProviderModel, currentSession, deleteProvider, listAvailableProviderModels, listModelCalls, listProviders, ModelCallRecord, ProviderSummary, registerProvider, testProvider } from "../../../src/api-client";
 
 type Capability = "text" | "image" | "video" | "music";
@@ -109,6 +114,11 @@ const draftForPreset = (capability: Capability, slot: number, presetIndex = 0): 
 const roleLabels = ["主模型", "备用模型", "兜底模型"];
 
 export default function ProvidersAdminPage() {
+  const [tab, setTab] = useState<"suppliers" | "quota" | "jobs" | "runtime">("suppliers");
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    if (requested && ["suppliers", "quota", "jobs", "runtime"].includes(requested)) setTab(requested as "suppliers" | "quota" | "jobs" | "runtime");
+  }, []);
   const [capability, setCapability] = useState<Capability>("text");
   const [selectedSlot, setSelectedSlot] = useState(0);
   const [mode, setMode] = useState<ConfigurationMode>("preset");
@@ -271,11 +281,45 @@ export default function ProvidersAdminPage() {
     }
   }
 
+  const callColumns: Array<DataTableColumn<ModelCallRecord>> = [
+    { key: "time", header: "时间", size: "minmax(0,1.5fr)", render: (call) => new Date(call.created_at).toLocaleString("zh-CN", { hour12: false }) },
+    { key: "capability", header: "能力", size: "minmax(0,.8fr)", render: (call) => call.capability },
+    { key: "provider", header: "API 配置", size: "minmax(0,1.4fr)", render: (call) => <span style={{ fontFamily: "var(--adm-mono)", fontSize: 12 }}>{call.provider_id}</span> },
+    {
+      key: "outcome",
+      header: "结果",
+      size: "minmax(0,.8fr)",
+      render: (call) => (
+        <span className={`status-chip ${call.outcome === "succeeded" ? "status-chip--good" : "status-chip--warn"}`}>
+          {call.outcome === "succeeded" ? "成功" : call.outcome}
+        </span>
+      ),
+    },
+    { key: "org", header: "机构", size: "minmax(0,1fr)", render: (call) => call.organization_id },
+  ];
+
   return <AdminShell active="/admin/providers"><main className="admin-page model-hub">
     <header className="model-hub__heading">
-      <div><p className="admin-eyebrow">AI CAPABILITY CENTER</p><h1>AI 能力中心</h1><p>按能力独立配置模型。每种能力最多 3 个 API，系统会在额度不足或请求失败时自动切换。</p></div>
+      <div><p className="admin-eyebrow">AI CAPABILITY CENTER</p><h1>AI 能力中心</h1><p>按能力配置模型与调用顺序，并统一查看额度、生成任务和运行时状态。</p></div>
       <a className="model-hub__log-link" href="#model-call-log">查看调用记录 →</a>
     </header>
+
+    <Tabs<"suppliers" | "quota" | "jobs" | "runtime">
+      tabs={[
+        { value: "suppliers", label: "供应商与模型" },
+        { value: "quota", label: "额度与积分" },
+        { value: "jobs", label: "生成任务" },
+        { value: "runtime", label: "系统运行时" },
+      ]}
+      value={tab}
+      onChange={setTab}
+    />
+
+    {tab === "quota" && <div className="admin-embedded"><QuotasPanel /></div>}
+    {tab === "jobs" && <div className="admin-embedded"><JobsPanel /></div>}
+    {tab === "runtime" && <div className="admin-embedded"><OperationsPanel /></div>}
+
+    {tab === "suppliers" && <>
 
     <section className="provider-status-overview" aria-label="当前模型运行状态">
       <div className="provider-status-overview__heading"><div><p className="admin-eyebrow">ACTIVE ROUTING</p><h2>当前生效配置</h2></div><span>主用 → 备用 → 兜底</span></div>
@@ -333,6 +377,25 @@ export default function ProvidersAdminPage() {
       </div>
     </section>
 
-    <section className="admin-panel provider-log" id="model-call-log"><div className="admin-panel-heading"><div><h2>最近调用与自动切换</h2><p>显示真实模型调用记录，用于定位异常、额度用尽和降级情况。</p></div><a href="/admin/quotas">查看额度 →</a></div><div className="admin-log-table"><div className="admin-log-head"><span>时间</span><span>能力</span><span>API 配置</span><span>结果</span><span>机构</span></div>{listLoading ? <div><span>正在读取调用记录…</span><span>—</span><span>—</span><span>—</span><span>—</span></div> : listError ? <div className="admin-empty-action"><span>读取失败：{listError}</span><button type="button" onClick={() => void loadList()}>重试</button></div> : calls.length ? calls.map((call, index) => <div key={`${call.created_at}-${index}`}><span>{new Date(call.created_at).toLocaleString("zh-CN", { hour12: false })}</span><span>{call.capability}</span><span>{call.provider_id}</span><span className={call.outcome === "succeeded" ? "log-success" : "log-warning"}>{call.outcome}</span><span>{call.organization_id}</span></div>) : <div className="admin-empty-action"><span>暂无真实调用记录</span><a href="/admin/operations">查看系统运维 →</a></div>}</div></section>
+    <section className="admin-section" id="model-call-log">
+      <div className="admin-section__header">
+        <div><h2>最近调用与自动切换</h2><p>显示真实模型调用记录，用于定位异常、额度用尽和降级情况。</p></div>
+        <div className="admin-section__toolbar"><a className="admin-button--quiet" href="/admin/providers?tab=quota">查看额度</a></div>
+      </div>
+      <div className="admin-section__content">
+        {listError && <div className="admin-feedback admin-feedback--danger" role="alert" style={{ marginBottom: 10 }}>读取失败：{listError} <button className="admin-secondary-button" type="button" style={{ marginLeft: 8, height: 26 }} onClick={() => void loadList()}>重试</button></div>}
+        <DataTable
+          rows={calls}
+          columns={callColumns}
+          rowKey={(call) => `${call.created_at}-${call.provider_id}-${call.capability}-${call.outcome}`}
+          loading={listLoading}
+          loadingText="正在读取调用记录…"
+          pageSize={20}
+          empty={<><strong>暂无真实调用记录</strong><span>配置供应商并产生调用后会在这里出现。</span></>}
+          rowActionsLabel="模型调用记录"
+        />
+      </div>
+    </section>
+    </>}
   </main></AdminShell>;
 }

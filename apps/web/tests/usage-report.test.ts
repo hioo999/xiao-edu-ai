@@ -71,7 +71,7 @@ test("the download file name is readable and keeps the period", () => {
 });
 
 test("the quota page renders the cost attribution block inside the existing page", async () => {
-  const source = await readFile(new URL("../app/admin/quotas/page.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../app/admin/components/panels/quotas-panel.tsx", import.meta.url), "utf8");
   assert.match(source, /成本归因/);
   assert.match(source, /getUsageReport/);
   assert.match(source, /导出 CSV/);

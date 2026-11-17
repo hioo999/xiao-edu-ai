@@ -29,3 +29,8 @@
 - 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1057 passed**；前端 `corepack pnpm --dir apps/web test` / `exec tsc --noEmit`。
 - Py3.11 禁 f-string 内反斜杠，`ast.parse` 拦不住，须用 `python:3.11-slim` 跑 `compileall`；查路由走 `create_app().openapi()["paths"]`。
 - 供应商：`PROVIDER_ENCRYPTION_KEY` 本机与线上同一把，跨环境只传密文；compose 读 `PUBLIC_APP_BASE_URL=/api`（不是 `PUBLIC_API_BASE_URL`）；生成物 401 是设计，前端 `useWorkMediaUrl` 取 blob。线上仅 deepseek-chat + doubao-seedream，音视频与音乐空（`volc_music` 未部署）。真实供应商、收费音视频与外网压测一律单列，不能模拟代替。
+
+## 创作端视觉轨道（2026-11-15）
+- 统一变量 `--creation-rail: 1400px` / `--creation-pad: clamp(14px,3vw,36px)` 定义在 `.creation-surface`（`apps/web/app/components/creation-surface.css`）。页头、`.workspace-grid`、`.student-agent-layout` 一律 `width:100% + max-width:var(--creation-rail) + margin-inline:auto`；创作端与智能体端宽屏用 `padding-inline: max(pad, (100% - rail)/2)` 居中。
+- **不要在 flex/grid 容器里只写 `max-width` + `margin:auto`**：auto 外边距会让元素放弃 stretch、按内容收缩（页头曾只有 838px，网页创作页预览区在 1440 视口被挤到 306px）。新容器必须显式 `width:100%`。
+- 内边距约定：页头内部左右 22px、面板内部左右 16px、页头到内容 14px、页面底部 16px。改完用 `getBoundingClientRect()` 核对页头与内容的 left/right 是否相等。

@@ -12,7 +12,16 @@ test("showcase page provides structured discovery and filtering", async () => {
   assert.match(source, /搜索作品名称或创意/);
   assert.match(source, /3-4 年级/);
   assert.match(source, /5-6 年级/);
-  assert.match(source, /listShowcaseWorks\(session\.accessToken, undefined, 100, sort\)/);
+  assert.match(source, /listShowcaseWorks\(session\.accessToken, undefined, 100, sort/);
+  // 学科 + 用途分类筛选（2026-11-15）
+  assert.match(source, /WORK_SUBJECTS/);
+  assert.match(source, /WORK_PURPOSES/);
+  assert.match(source, /按学科筛选/);
+  assert.match(source, /按用途筛选（可多选）/);
+  // 用途多选：state 是数组、点击切换、传参逗号拼接（2026-11-15）
+  assert.match(source, /useState<string\[\]>\(\[\]\)/);
+  assert.match(source, /purposes\.includes\(item\)/);
+  assert.match(source, /purposes\.join\(","\)/);
 });
 
 test("showcase cards expose detail, like, favorite and fixed media structure", async () => {

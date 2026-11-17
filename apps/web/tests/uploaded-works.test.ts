@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 test("admin assets page supports safe HTML and ZIP project uploads", async () => {
-  const source = await readFile(new URL("../app/admin/assets/page.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../app/admin/components/panels/assets-panel.tsx", import.meta.url), "utf8");
   assert.match(source, /uploadExternalWork/);
   assert.match(source, /\.html,.htm,.zip/);
   assert.match(source, /不会在平台服务器直接执行/);

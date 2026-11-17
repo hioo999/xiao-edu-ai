@@ -4,7 +4,7 @@ import test from "node:test";
 
 test("提示词润色后台可恢复课堂推荐样本", async () => {
   const [page, client] = await Promise.all([
-    readFile(new URL("../app/admin/polish/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/admin/components/panels/polish-panel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/api-client.ts", import.meta.url), "utf8"),
   ]);
 
