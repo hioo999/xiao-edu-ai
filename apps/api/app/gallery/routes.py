@@ -22,7 +22,7 @@ from fastapi.responses import Response
 
 from apps.api.app.media.files import GeneratedFileAccess
 from apps.api.app.projects.artifact_storage import WorkArtifactStore
-from apps.api.app.projects.catalog import CreativeAsset, CreativeAssetCatalog, is_published
+from apps.api.app.projects.catalog import CreativeAsset, CreativeAssetCatalog, is_published, normalize_purpose_filter, purpose_values
 from apps.api.app.projects.documents import extract_outline
 from apps.api.app.projects.showcase_media import ShowcaseMediaStore
 
@@ -102,6 +102,8 @@ def _payload(asset: CreativeAsset, files: GeneratedFileAccess | None, showcase_m
         "gradeMax": asset.grade_max,
         "featured": asset.featured,
         "origin": asset.origin,
+        "subject": asset.subject,
+        "purpose": asset.purpose,
         "previewUrl": preview,
         "coverUrl": cover,
         "playUrl": _playable_url(asset, preview),
@@ -158,10 +160,20 @@ def create_gallery_router(
         return artifact, content, extension
 
     @router.get("/works")
-    def list_works(kind: str | None = Query(default=None)) -> dict[str, object]:
+    def list_works(
+        kind: str | None = Query(default=None),
+        subject: str | None = Query(default=None),
+        purpose: str | None = Query(default=None),
+    ) -> dict[str, object]:
         items = all_works()
         if kind and kind != "all":
             items = [asset for asset in items if asset.kind == kind]
+        if subject and subject != "all":
+            items = [asset for asset in items if asset.subject == subject]
+        if purpose and purpose != "all":
+            wanted = normalize_purpose_filter(purpose)
+            if wanted:
+                items = [asset for asset in items if purpose_values(asset.purpose) & wanted]
         items.sort(key=lambda asset: (not asset.featured, asset.asset_id))
         return {"works": [_payload(asset, generated_files, showcase_media) for asset in items], "total": len(items)}
 

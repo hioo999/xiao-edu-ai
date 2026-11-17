@@ -152,3 +152,84 @@ def test_staff_can_upload_cover_and_preview_media_for_an_approved_work(tmp_path:
     assert media.status_code == 200
     assert media.headers["content-type"].startswith("video/mp4")
     assert media.content == b"fake-mp4-content"
+
+
+def test_work_classification_subject_and_purpose() -> None:
+    """作品分类（学科 + 用途）：metadata 写入、受控校验、showcase/review 过滤、payload 回传。"""
+    auth = AuthService(users={
+        "admin": UserRecord("admin-001", "org-001", "organization_admin", hash_password("password")),
+        "student": UserRecord("student-001", "org-001", "student", hash_password("password")),
+    })
+    catalog = CreativeAssetCatalog()
+    math_game = catalog.create(project_id="p-math", organization_id="org-001", owner_user_id="student-001", kind="webpage", title="数学大作战", preview_url="", prompt="数学", subject="数学", purpose="游戏互动")
+    chinese_story = catalog.create(project_id="p-cn", organization_id="org-001", owner_user_id="student-001", kind="webpage", title="木兰诗", preview_url="", prompt="语文", subject="语文", purpose="故事剧场")
+    catalog._review(math_game.asset_id, "org-001", "approved", True)
+    catalog._review(chinese_story.asset_id, "org-001", "approved", True)
+    client = TestClient(create_app(auth_service=auth, creative_asset_catalog=catalog, assistance_manager=classroom_manager()))
+    admin_headers = {"Authorization": f"Bearer {client.post('/auth/admin/login', json={'username': 'admin', 'password': 'password'}).json()['accessToken']}"}
+    student_headers = {"Authorization": f"Bearer {client.post('/auth/login', json={'username': 'student', 'password': 'password'}).json()['accessToken']}"}
+
+    # create 落库 + payload 回传
+    assert math_game.subject == "数学" and math_game.purpose == "游戏互动"
+    showcase_all = client.get("/works/showcase", headers=student_headers).json()["works"]
+    by_id = {w["assetId"]: w for w in showcase_all}
+    assert by_id[math_game.asset_id]["subject"] == "数学"
+    assert by_id[math_game.asset_id]["purpose"] == "游戏互动"
+
+    # 筛选：学科 / 用途各命中一件
+    subj = client.get("/works/showcase?subject=数学", headers=student_headers).json()["works"]
+    assert [w["assetId"] for w in subj] == [math_game.asset_id]
+    purp = client.get("/works/showcase?purpose=故事剧场", headers=student_headers).json()["works"]
+    assert [w["assetId"] for w in purp] == [chinese_story.asset_id]
+    # 未知值当「不过滤」，不能把作品悄悄筛没
+    assert len(client.get("/works/showcase?subject=不存在", headers=student_headers).json()["works"]) == 2
+
+    # metadata 写入 + 受控校验
+    saved = client.put(f"/works/{chinese_story.asset_id}/metadata", headers=admin_headers, json={"subject": "综合", "purpose": "知识学习"})
+    assert saved.status_code == 200
+    assert saved.json()["subject"] == "综合" and saved.json()["purpose"] == "知识学习"
+    bad = client.put(f"/works/{chinese_story.asset_id}/metadata", headers=admin_headers, json={"subject": "天文"})
+    assert bad.status_code == 422
+
+    # 审核列表也按分类过滤
+    review = client.get("/works/review?subject=数学", headers=admin_headers).json()["works"]
+    assert [w["assetId"] for w in review] == [math_game.asset_id]
+
+
+def test_work_purpose_multivalue() -> None:
+    """用途多标签：归一化写入、逗号筛选命中任一、非法值 422、payload 回传。"""
+    auth = AuthService(users={
+        "admin": UserRecord("admin-001", "org-001", "organization_admin", hash_password("password")),
+        "student": UserRecord("student-001", "org-001", "student", hash_password("password")),
+    })
+    catalog = CreativeAssetCatalog()
+    # create 时写顿号分隔 + 空格，应归一化为逗号规范串
+    multi = catalog.create(project_id="p1", organization_id="org-001", owner_user_id="student-001",
+                           kind="webpage", title="跨类作品", preview_url="", prompt="",
+                           purpose="游戏互动、故事剧场")
+    single = catalog.create(project_id="p2", organization_id="org-001", owner_user_id="student-001",
+                            kind="webpage", title="纯科普", preview_url="", prompt="", purpose="科普探究")
+    catalog._review(multi.asset_id, "org-001", "approved", True)
+    catalog._review(single.asset_id, "org-001", "approved", True)
+    assert multi.purpose == "游戏互动,故事剧场"
+    client = TestClient(create_app(auth_service=auth, creative_asset_catalog=catalog, assistance_manager=classroom_manager()))
+    student_headers = {"Authorization": f"Bearer {client.post('/auth/login', json={'username': 'student', 'password': 'password'}).json()['accessToken']}"}
+    admin_headers = {"Authorization": f"Bearer {client.post('/auth/admin/login', json={'username': 'admin', 'password': 'password'}).json()['accessToken']}"}
+
+    # 逗号分隔多值筛选：命中任一
+    a = client.get("/works/showcase?purpose=故事剧场,科普探究", headers=student_headers).json()["works"]
+    assert {w["assetId"] for w in a} == {multi.asset_id, single.asset_id}
+    b = client.get("/works/showcase?purpose=科普探究", headers=student_headers).json()["works"]
+    assert [w["assetId"] for w in b] == [single.asset_id]
+    # 全部非法值当不过滤
+    assert len(client.get("/works/showcase?purpose=不存在", headers=student_headers).json()["works"]) == 2
+    # payload 回传逗号串
+    assert next(w for w in a if w["assetId"] == multi.asset_id)["purpose"] == "游戏互动,故事剧场"
+
+    # metadata 写入多值 + 非法值 422
+    saved = client.put(f"/works/{single.asset_id}/metadata", headers=admin_headers,
+                       json={"purpose": "科普探究,知识学习"})
+    assert saved.status_code == 200 and saved.json()["purpose"] == "科普探究,知识学习"
+    bad = client.put(f"/works/{single.asset_id}/metadata", headers=admin_headers,
+                     json={"purpose": "科普探究,天文"})
+    assert bad.status_code == 422

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { WORK_PURPOSES, WORK_SUBJECTS } from "../../src/api-client";
 import { fetchGalleryWorks, GalleryWork, galleryMediaUrl } from "../../src/gallery";
 import { resolveWorkCover, videoFrameSrc, workIntroText } from "../../src/work-cover";
 import styles from "../showcase/showcase.module.css";
@@ -80,6 +81,8 @@ export default function GalleryPage() {
   const [works, setWorks] = useState<GalleryWork[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [kind, setKind] = useState("all");
+  const [subject, setSubject] = useState("all");
+  const [purposes, setPurposes] = useState<string[]>([]);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -94,10 +97,13 @@ export default function GalleryPage() {
     const needle = query.trim().toLocaleLowerCase("zh-CN");
     return works.filter((work) => {
       const matchesKind = kind === "all" || work.kind === kind;
+      const matchesSubject = subject === "all" || work.subject === subject;
+      const workPurposes = (work.purpose ?? "").split(",").map((p) => p.trim());
+      const matchesPurpose = purposes.length === 0 || purposes.some((p) => workPurposes.includes(p));
       const matchesQuery = !needle || `${work.title} ${work.summary ?? ""} ${work.prompt}`.toLocaleLowerCase("zh-CN").includes(needle);
-      return matchesKind && matchesQuery;
+      return matchesKind && matchesSubject && matchesPurpose && matchesQuery;
     });
-  }, [works, kind, query]);
+  }, [works, kind, subject, purposes, query]);
 
   const counts = useMemo(() => ({
     webpage: works.filter((w) => w.kind === "webpage").length,
@@ -131,6 +137,8 @@ export default function GalleryPage() {
       </section>
 
       <section className={styles.toolbar}>
+        <div className={styles.classRow} aria-label="按学科筛选"><span className={styles.classLabel}>学科</span><div className={styles.kindFilters}><button type="button" className={subject === "all" ? styles.selected : ""} onClick={() => setSubject("all")}>全部</button>{WORK_SUBJECTS.map((item) => <button key={item} type="button" className={subject === item ? styles.selected : ""} onClick={() => setSubject(item)}>{item}</button>)}</div></div>
+        <div className={styles.classRow} aria-label="按用途筛选（可多选）"><span className={styles.classLabel}>用途</span><div className={styles.kindFilters}><button type="button" className={purposes.length === 0 ? styles.selected : ""} onClick={() => setPurposes([])}>全部</button>{WORK_PURPOSES.map((item) => <button key={item} type="button" className={purposes.includes(item) ? styles.selected : ""} onClick={() => setPurposes((prev) => prev.includes(item) ? prev.filter((p) => p !== item) : [...prev, item])}>{item}</button>)}</div></div>
         <div className={styles.kindFilters} style={{ marginBottom: 14 }}>
           {KINDS.map((option) => (
             <button type="button" key={option.id} className={kind === option.id ? styles.selected : ""} onClick={() => setKind(option.id)}>

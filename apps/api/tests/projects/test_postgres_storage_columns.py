@@ -94,6 +94,7 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
         "", "", "", "teacher_upload", "太阳系小网站.html",
         "submitted", "2026-01-02T00:00:00+00:00", "student-001", "project-001-v2", "looks good",
         "会转的太阳系", "ai", "ai", "扁平插画，留白充足", True, False, "filename_clean", "",
+        "科学", "科普探究",
     )]
 
     asset = catalog.get("asset-1", "org-001")
@@ -103,16 +104,16 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
     select_statement = database.statements("select")[0][0]
     insert_statement, insert_params = database.statements("insert")[0]
 
-    assert expected == 38
+    assert expected == 40
     for field in fields(CreativeAsset):
         assert field.name in create_statement
     assert len(_select_columns(select_statement)) == expected
-    assert _select_columns(select_statement)[-13:] == [
+    assert _select_columns(select_statement)[-15:] == [
         "work_state", "submitted_at", "submitted_by", "reviewed_version_id", "review_note",
         "summary", "summary_source", "cover_source", "cover_prompt", "cover_locked",
-        "summary_locked", "title_source", "cover_error",
+        "summary_locked", "title_source", "cover_error", "subject", "purpose",
     ]
-    assert _insert_columns(insert_statement)[-1] == "cover_error"
+    assert _insert_columns(insert_statement)[-2:] == ["subject", "purpose"]
     assert _insert_columns(insert_statement) == _select_columns(select_statement)
     assert insert_statement.count("%s") == len(insert_params) == expected
     # The positional row mapping must not shift when columns are appended.
@@ -140,12 +141,13 @@ def test_postgres_asset_catalog_keeps_create_select_and_insert_aligned(monkeypat
     assert reviewed.work_state == "submitted"
     assert insert_params[19] == "project-001-v2"
     assert tuple(insert_params[-5:]) != ()
-    assert tuple(insert_params[-13:-8]) == ("submitted", "2026-01-02T00:00:00+00:00", "student-001", "project-001-v2", "looks good")
+    assert tuple(insert_params[-15:-10]) == ("submitted", "2026-01-02T00:00:00+00:00", "student-001", "project-001-v2", "looks good")
     # 富化字段必须在 SELECT 与 INSERT 的尾部同步出现，单独校验一遍，
-    # 否则第 31 列之后的错位只有线上才会暴露。
-    assert tuple(insert_params[-8:]) == (
+    # 否则第 31 列之后的错位只有线上才会暴露。尾部最后两列是 subject/purpose。
+    assert tuple(insert_params[-10:-2]) == (
         "会转的太阳系", "ai", "ai", "扁平插画，留白充足", True, False, "filename_clean", "",
     )
+    assert tuple(insert_params[-2:]) == ("科学", "科普探究")
     assert asset.summary == "会转的太阳系"
     assert asset.summary_source == "ai"
     assert asset.cover_source == "ai"

@@ -4,7 +4,7 @@ import { ArrowLeft, BookOpen, Bot, Code2, FileText, Heart, Image as ImageIcon, M
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { CreativeWork, currentSession, favoriteWork, likeWork, listShowcaseWorks } from "../../src/api-client";
+import { CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, favoriteWork, likeWork, listShowcaseWorks } from "../../src/api-client";
 import { resolveWorkCover, videoFrameSrc } from "../../src/work-cover";
 import { useWorkMediaUrl } from "../components/use-work-media-url";
 import styles from "./showcase.module.css";
@@ -110,6 +110,8 @@ export default function ShowcasePage() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [sort, setSort] = useState<ShowcaseSort>("featured");
   const [kind, setKind] = useState<ShowcaseKind>("all");
+  const [subject, setSubject] = useState("all");
+  const [purposes, setPurposes] = useState<string[]>([]);
   const [grade, setGrade] = useState<GradeFilter>("all");
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
@@ -123,11 +125,11 @@ export default function ShowcasePage() {
     let cancelled = false;
     setLoadState("loading");
     setNotice("");
-    void listShowcaseWorks(session.accessToken, undefined, 100, sort)
+    void listShowcaseWorks(session.accessToken, undefined, 100, sort, undefined, subject === "all" ? undefined : subject, purposes.length ? purposes.join(",") : undefined)
       .then((items) => { if (!cancelled) { setWorks(items); setLoadState("ready"); } })
       .catch(() => { if (!cancelled) setLoadState("error"); });
     return () => { cancelled = true; };
-  }, [sort]);
+  }, [sort, subject, purposes]);
 
   const visibleWorks = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("zh-CN");
@@ -183,6 +185,8 @@ export default function ShowcasePage() {
           <section className={styles.toolbar} aria-label="筛选作品">
             <div className={styles.sortTabs} aria-label="作品排序">{SORT_OPTIONS.map((option) => <button key={option.id} type="button" className={sort === option.id ? styles.selected : ""} aria-pressed={sort === option.id} onClick={() => setSort(option.id)}>{option.label}</button>)}</div>
             <label className={styles.searchBox}><Search size={18} aria-hidden="true" /><span className={styles.srOnly}>搜索作品</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索作品名称或创意" /></label>
+            <div className={styles.classRow} aria-label="按学科筛选"><span className={styles.classLabel}>学科</span><div className={styles.kindFilters}><button type="button" className={subject === "all" ? styles.selected : ""} aria-pressed={subject === "all"} onClick={() => setSubject("all")}>全部</button>{WORK_SUBJECTS.map((item) => <button key={item} type="button" className={subject === item ? styles.selected : ""} aria-pressed={subject === item} onClick={() => setSubject(item)}>{item}</button>)}</div></div>
+            <div className={styles.classRow} aria-label="按用途筛选（可多选）"><span className={styles.classLabel}>用途</span><div className={styles.kindFilters}><button type="button" className={purposes.length === 0 ? styles.selected : ""} aria-pressed={purposes.length === 0} onClick={() => setPurposes([])}>全部</button>{WORK_PURPOSES.map((item) => <button key={item} type="button" className={purposes.includes(item) ? styles.selected : ""} aria-pressed={purposes.includes(item)} onClick={() => setPurposes((prev) => prev.includes(item) ? prev.filter((p) => p !== item) : [...prev, item])}>{item}</button>)}</div></div>
             <div className={styles.filterRow}>
               <div className={styles.kindFilters} aria-label="作品类型">{KIND_OPTIONS.map((option) => { const Icon = option.icon; return <button key={option.id} type="button" className={kind === option.id ? styles.selected : ""} aria-pressed={kind === option.id} onClick={() => setKind(option.id)}><Icon size={16} />{option.label}</button>; })}</div>
               <label className={styles.gradeFilter}>适用年级<select value={grade} onChange={(event) => setGrade(event.target.value as GradeFilter)}><option value="all">全部年级</option><option value="3-4">3-4 年级</option><option value="5-6">5-6 年级</option></select></label>
@@ -192,7 +196,7 @@ export default function ShowcasePage() {
           {notice && <div className={styles.notice} role="status">{notice}<button type="button" onClick={() => setNotice("")} aria-label="关闭提示">×</button></div>}
           {loadState === "loading" && <section className={styles.skeletonGrid} aria-label="正在加载作品">{Array.from({ length: 8 }, (_, index) => <div className={styles.skeletonCard} key={index}><span /><i /><i /></div>)}</section>}
           {loadState === "error" && <section className={styles.statePanel}><Bot size={48} aria-hidden="true" /><h2>作品墙暂时没有打开</h2><p>请检查网络连接，或者稍后重新进入作品墙。</p><button type="button" className={styles.primaryAction} onClick={() => setSort((value) => value === "popular" ? "featured" : "popular")}>重新加载</button></section>}
-          {noResults && <section className={styles.statePanel}><Search size={48} aria-hidden="true" /><h2>{works.length ? "没有找到符合条件的作品" : "老师还没有发布展示作品"}</h2><p>{works.length ? "换一个类型、年级或搜索词再看看。" : "先去灵感库找一个喜欢的主题，创作你的第一件作品吧。"}</p><div>{works.length ? <button type="button" className={styles.primaryAction} onClick={() => { setKind("all"); setGrade("all"); setQuery(""); }}>清除筛选</button> : <a href="/workspace/html" className={styles.primaryAction}>开始创作</a>}<a href="/inspiration" className={styles.secondaryAction}>去灵感库</a></div></section>}
+          {noResults && <section className={styles.statePanel}><Search size={48} aria-hidden="true" /><h2>{works.length ? "没有找到符合条件的作品" : "老师还没有发布展示作品"}</h2><p>{works.length ? "换一个类型、年级或搜索词再看看。" : "先去灵感库找一个喜欢的主题，创作你的第一件作品吧。"}</p><div>{works.length ? <button type="button" className={styles.primaryAction} onClick={() => { setKind("all"); setSubject("all"); setPurposes([]); setGrade("all"); setQuery(""); }}>清除筛选</button> : <a href="/workspace/html" className={styles.primaryAction}>开始创作</a>}<a href="/inspiration" className={styles.secondaryAction}>去灵感库</a></div></section>}
 
           {loadState === "ready" && featuredWorks.length > 0 && <section className={styles.featuredSection} aria-labelledby="featured-heading"><div className={styles.sectionHeading}><div><span>TEACHER PICKS</span><h2 id="featured-heading">老师精选</h2></div><p>老师挑选的好点子，先从这里开始逛。</p></div><div className={styles.featuredGrid}>{featuredWorks.map((work) => <a href={`/works/${work.assetId}`} className={styles.featuredCard} key={work.assetId} aria-label={`老师精选：${work.title}`}><WorkCover work={work} compact /><div><span><Star size={14} fill="currentColor" />精选作品</span><h3>{work.title}</h3><p>{work.summary || work.prompt || "看看这件作品是怎样完成的。"}</p></div></a>)}</div></section>}
           {loadState === "ready" && galleryWorks.length > 0 && <section className={styles.gallerySection} aria-labelledby="gallery-heading"><div className={styles.sectionHeading}><div><span>EXPLORE WORKS</span><h2 id="gallery-heading">发现更多作品</h2></div><p>找到喜欢的作品，可以收藏起来慢慢研究。</p></div><div className={styles.galleryGrid}>{galleryWorks.map((work) => <WorkCard key={work.assetId} work={work} onLike={toggleLike} onFavorite={toggleFavorite} />)}</div></section>}

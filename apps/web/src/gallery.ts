@@ -14,6 +14,9 @@ export interface GalleryWork {
   gradeMax: number;
   featured: boolean;
   origin: string;
+  /** 学科/用途分类（受控枚举，可能为空串）。 */
+  subject?: string;
+  purpose?: string;
   previewUrl: string;
   coverUrl: string;
   playUrl: string;

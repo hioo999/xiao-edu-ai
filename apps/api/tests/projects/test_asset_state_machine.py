@@ -43,8 +43,9 @@ def draft(catalog):
 def test_dataclass_has_thirty_fields():
     # 25 原始字段 + 5 个三态字段（work_state/submitted_at/submitted_by/reviewed_version_id/review_note）
     # + 8 个富化字段（summary/summary_source/cover_source/cover_prompt/cover_locked/
-    #   summary_locked/title_source/cover_error）= 38
-    assert len(CreativeAsset.__dataclass_fields__) == 38
+    #   summary_locked/title_source/cover_error）
+    # + 2 个分类字段（subject/purpose，2026-11-15）= 40
+    assert len(CreativeAsset.__dataclass_fields__) == 40
 
 
 def test_persist_roundtrip_keeps_new_columns(catalog, draft):

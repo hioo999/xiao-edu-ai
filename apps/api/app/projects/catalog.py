@@ -46,6 +46,58 @@ def normalize_origin_filter(origin: str | None) -> str | None:
     return value if value in WORK_ORIGINS else None
 
 
+# 作品分类词表（2026-11-15 拍板）：学科 + 用途两个受控枚举。
+# 受控值避免老师自由输入产生「语文/语文教学/语文课」这类同义分叉，
+# 展示墙筛选才能稳定命中。新增取值只需改这里 + 前端的选项常量。
+WORK_SUBJECTS = frozenset({"语文", "数学", "英语", "科学", "综合"})
+WORK_PURPOSES = frozenset({"游戏互动", "知识学习", "绘本漫画", "科普探究", "故事剧场", "自由创作"})
+
+
+def normalize_classification_filter(value: str | None, allowed: frozenset[str]) -> str | None:
+    """单值筛选归一（学科用）：空串、all、未知值都当「不过滤」。
+
+    与 ``normalize_origin_filter`` 同口径：一个写错的值不能把作品悄悄筛没。
+    """
+    text = (value or "").strip()
+    if not text or text == "all":
+        return None
+    return text if text in allowed else None
+
+
+def normalize_purpose(value: str | None) -> str:
+    """用途多值归一：逗号/顿号分隔，去空白、去重、丢弃非法值，保序。
+
+    作品字段以逗号连接多个用途（如 ``游戏互动,知识学习``）。老师手填可能
+    带顿号或空格，这里统一成 ``值1,值2`` 的规范串；全非法时返回空串。
+    """
+    text = (value or "").strip()
+    if not text or text == "all":
+        return ""
+    parts = [p.strip() for p in text.replace("、", ",").split(",")]
+    kept: list[str] = []
+    for part in parts:
+        if part and part in WORK_PURPOSES and part not in kept:
+            kept.append(part)
+    return ",".join(kept)
+
+
+def purpose_values(value: str | None) -> frozenset[str]:
+    """把用途字段拆成集合，用于「包含任一」匹配。"""
+    return frozenset(p.strip() for p in (value or "").split(",") if p.strip())
+
+
+def normalize_purpose_filter(value: str | None) -> frozenset[str]:
+    """用途筛选归一：支持逗号分隔多值（命中任一即可）。
+
+    空串、all、全部非法值都当「不过滤」，避免写错的筛选把作品悄悄筛没。
+    """
+    text = (value or "").strip()
+    if not text or text == "all":
+        return frozenset()
+    wanted = purpose_values(normalize_purpose(text))
+    return wanted or frozenset()
+
+
 @dataclass(frozen=True)
 class CreativeAsset:
     asset_id: str
@@ -114,6 +166,10 @@ class CreativeAsset:
     title_source: str = "legacy"
     # 最近一次封面生成失败的原因（≤200 字），成功时清空。
     cover_error: str = ""
+    # 作品分类（2026-11-15）：学科 + 用途，受控枚举，默认空串兼容存量。
+    # 与富化字段一致追加在尾部，不破坏既有按位置构造的调用点。
+    subject: str = ""
+    purpose: str = ""
 
     @property
     def is_deleted(self) -> bool:
@@ -191,7 +247,8 @@ class CreativeAssetCatalog:
                 summary text not null default '', summary_source text not null default '',
                 cover_source text not null default 'none', cover_prompt text not null default '',
                 cover_locked integer not null default 0, summary_locked integer not null default 0,
-                title_source text not null default 'legacy', cover_error text not null default ''
+                title_source text not null default 'legacy', cover_error text not null default '',
+                subject text not null default '', purpose text not null default ''
             )""")
             columns = {row[1] for row in connection.execute("pragma table_info(creative_assets)")}
             migrations = {
@@ -223,6 +280,8 @@ class CreativeAssetCatalog:
                 "summary_locked": "alter table creative_assets add column summary_locked integer not null default 0",
                 "title_source": "alter table creative_assets add column title_source text not null default 'legacy'",
                 "cover_error": "alter table creative_assets add column cover_error text not null default ''",
+                "subject": "alter table creative_assets add column subject text not null default ''",
+                "purpose": "alter table creative_assets add column purpose text not null default ''",
             }
             for column, statement in migrations.items():
                 if column not in columns:
@@ -280,6 +339,8 @@ class CreativeAssetCatalog:
                 bool(row["summary_locked"]) if "summary_locked" in row.keys() else False,
                 row["title_source"] if "title_source" in row.keys() else "legacy",
                 row["cover_error"] if "cover_error" in row.keys() else "",
+                row["subject"] if "subject" in row.keys() else "",
+                row["purpose"] if "purpose" in row.keys() else "",
             )
         self._assets = snapshot
 
@@ -297,7 +358,7 @@ class CreativeAssetCatalog:
                 # 富化字段必须进指纹：独立 worker 进程改了 cover_url / summary 后，
                 # API 进程如果指纹不变就不会重载，展厅永远看不到自动生成的封面。
                 "cover_url, summary, cover_source, cover_error, title_source, "
-                "cover_locked, summary_locked "
+                "cover_locked, summary_locked, subject, purpose "
                 "from creative_assets order by asset_id"
             ).fetchall()
         return tuple(tuple(row) for row in rows)
@@ -325,8 +386,9 @@ class CreativeAssetCatalog:
                 review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id,
                 deleted_at, deleted_by, deleted_reason, origin, origin_ref,
                 work_state, submitted_at, submitted_by, reviewed_version_id, review_note,
-                summary, summary_source, cover_source, cover_prompt, cover_locked, summary_locked, title_source, cover_error
-            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                summary, summary_source, cover_source, cover_prompt, cover_locked, summary_locked, title_source, cover_error,
+                subject, purpose
+            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict(asset_id) do update set
                 title=excluded.title, preview_url=excluded.preview_url, prompt=excluded.prompt,
                 review_state=excluded.review_state, featured=excluded.featured, cover_url=excluded.cover_url,
@@ -337,7 +399,8 @@ class CreativeAssetCatalog:
                 work_state=excluded.work_state, submitted_at=excluded.submitted_at, submitted_by=excluded.submitted_by, reviewed_version_id=excluded.reviewed_version_id, review_note=excluded.review_note,
                 summary=excluded.summary, summary_source=excluded.summary_source, cover_source=excluded.cover_source,
                 cover_prompt=excluded.cover_prompt, cover_locked=excluded.cover_locked, summary_locked=excluded.summary_locked,
-                title_source=excluded.title_source, cover_error=excluded.cover_error""", (
+                title_source=excluded.title_source, cover_error=excluded.cover_error,
+                subject=excluded.subject, purpose=excluded.purpose""", (
                 asset.asset_id, asset.project_id, asset.organization_id, asset.owner_user_id, asset.kind,
                 asset.title, asset.preview_url, asset.prompt, asset.review_state, int(asset.featured),
                 asset.cover_url, json.dumps(asset.process_steps, ensure_ascii=False), asset.grade_min,
@@ -347,10 +410,11 @@ class CreativeAssetCatalog:
                 asset.work_state, asset.submitted_at, asset.submitted_by, asset.reviewed_version_id, asset.review_note,
                 asset.summary, asset.summary_source, asset.cover_source, asset.cover_prompt,
                 int(asset.cover_locked), int(asset.summary_locked), asset.title_source, asset.cover_error,
+                asset.subject, asset.purpose,
             ))
 
-    def create(self, *, project_id: str, organization_id: str, owner_user_id: str, kind: AssetKind, title: str, preview_url: str, prompt: str, cover_url: str = "", process_steps: tuple[str, ...] = (), grade_min: int = 3, grade_max: int = 6, visibility: str = "organization", is_example: bool = False, lyrics: str = "", duration_seconds: int | None = None, content: str = "", version_id: str = "", origin: str = "student", origin_ref: str = "", summary: str = "", summary_source: str = "", cover_source: str = "none", cover_prompt: str = "", cover_locked: bool = False, summary_locked: bool = False, title_source: str = "manual", cover_error: str = "") -> CreativeAsset:
-        asset = CreativeAsset(f"asset-{uuid.uuid4().hex[:12]}", project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, cover_url=cover_url, process_steps=process_steps, grade_min=grade_min, grade_max=grade_max, visibility=visibility, is_example=is_example, lyrics=lyrics, duration_seconds=duration_seconds, content=content, version_id=version_id, origin=normalize_origin(origin), origin_ref=(origin_ref or "").strip(), summary=summary, summary_source=summary_source, cover_source=cover_source, cover_prompt=cover_prompt, cover_locked=cover_locked, summary_locked=summary_locked, title_source=title_source, cover_error=cover_error)
+    def create(self, *, project_id: str, organization_id: str, owner_user_id: str, kind: AssetKind, title: str, preview_url: str, prompt: str, cover_url: str = "", process_steps: tuple[str, ...] = (), grade_min: int = 3, grade_max: int = 6, visibility: str = "organization", is_example: bool = False, lyrics: str = "", duration_seconds: int | None = None, content: str = "", version_id: str = "", origin: str = "student", origin_ref: str = "", summary: str = "", summary_source: str = "", cover_source: str = "none", cover_prompt: str = "", cover_locked: bool = False, summary_locked: bool = False, title_source: str = "manual", cover_error: str = "", subject: str = "", purpose: str = "") -> CreativeAsset:
+        asset = CreativeAsset(f"asset-{uuid.uuid4().hex[:12]}", project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, cover_url=cover_url, process_steps=process_steps, grade_min=grade_min, grade_max=grade_max, visibility=visibility, is_example=is_example, lyrics=lyrics, duration_seconds=duration_seconds, content=content, version_id=version_id, origin=normalize_origin(origin), origin_ref=(origin_ref or "").strip(), summary=summary, summary_source=summary_source, cover_source=cover_source, cover_prompt=cover_prompt, cover_locked=cover_locked, summary_locked=summary_locked, title_source=title_source, cover_error=cover_error, subject=(subject or "").strip(), purpose=normalize_purpose(purpose))
         self._assets[asset.asset_id] = asset
         self._persist(asset)
         return asset
@@ -400,10 +464,12 @@ class CreativeAssetCatalog:
         self._sync_from_storage()
         return [asset for asset in self._assets.values() if asset.owner_user_id == owner_user_id and asset.organization_id == organization_id and not asset.deleted_at]
 
-    def list_for_review(self, organization_id: str, *, kind: str | None = None, review_state: str | None = None, featured: bool | None = None, search: str | None = None, origin: str | None = None) -> list[CreativeAsset]:
+    def list_for_review(self, organization_id: str, *, kind: str | None = None, review_state: str | None = None, featured: bool | None = None, search: str | None = None, origin: str | None = None, subject: str | None = None, purpose: str | None = None) -> list[CreativeAsset]:
         self._sync_from_storage()
         normalized_search = search.strip().lower() if search else None
         wanted_origin = normalize_origin_filter(origin)
+        wanted_subject = normalize_classification_filter(subject, WORK_SUBJECTS)
+        wanted_purposes = normalize_purpose_filter(purpose)
         assets = []
         for asset in self._assets.values():
             if asset.organization_id != organization_id or asset.deleted_at:
@@ -420,6 +486,10 @@ class CreativeAssetCatalog:
                 continue
             if wanted_origin and normalize_origin(asset.origin) != wanted_origin:
                 continue
+            if wanted_subject and asset.subject != wanted_subject:
+                continue
+            if wanted_purposes and not (purpose_values(asset.purpose) & wanted_purposes):
+                continue
             if normalized_search and normalized_search not in asset.title.lower() and normalized_search not in asset.owner_user_id.lower():
                 continue
             assets.append(asset)
@@ -435,14 +505,18 @@ class CreativeAssetCatalog:
         self._sync_from_storage()
         return [asset for asset in self._assets.values() if is_published(asset)]
 
-    def list_showcase(self, organization_id: str, *, kind: str | None = None, limit: int = 24, sort: str = "featured", origin: str | None = None) -> list[CreativeAsset]:
+    def list_showcase(self, organization_id: str, *, kind: str | None = None, limit: int = 24, sort: str = "featured", origin: str | None = None, subject: str | None = None, purpose: str | None = None) -> list[CreativeAsset]:
         self._sync_from_storage()
         wanted_origin = normalize_origin_filter(origin)
+        wanted_subject = normalize_classification_filter(subject, WORK_SUBJECTS)
+        wanted_purposes = normalize_purpose_filter(purpose)
         assets = [
             asset for asset in self._assets.values()
             if asset.organization_id == organization_id and is_published(asset)
             and (kind is None or kind == "all" or asset.kind == kind)
             and (wanted_origin is None or normalize_origin(asset.origin) == wanted_origin)
+            and (wanted_subject is None or asset.subject == wanted_subject)
+            and (not wanted_purposes or purpose_values(asset.purpose) & wanted_purposes)
         ]
         if sort == "newest":
             assets.sort(key=lambda asset: asset.asset_id, reverse=True)
@@ -501,7 +575,7 @@ class CreativeAssetCatalog:
         self._persist(reviewed)
         return reviewed
 
-    def update_metadata(self, asset_id: str, organization_id: str, *, title: str | None = None, preview_url: str | None = None, cover_url: str | None = None, process_steps: tuple[str, ...] | None = None, grade_min: int | None = None, grade_max: int | None = None, visibility: str | None = None, is_example: bool | None = None, summary: str | None = None, summary_source: str | None = None, summary_locked: bool | None = None, cover_locked: bool | None = None, title_source: str | None = None, cover_source: str | None = None) -> CreativeAsset:
+    def update_metadata(self, asset_id: str, organization_id: str, *, title: str | None = None, preview_url: str | None = None, cover_url: str | None = None, process_steps: tuple[str, ...] | None = None, grade_min: int | None = None, grade_max: int | None = None, visibility: str | None = None, is_example: bool | None = None, summary: str | None = None, summary_source: str | None = None, summary_locked: bool | None = None, cover_locked: bool | None = None, title_source: str | None = None, cover_source: str | None = None, subject: str | None = None, purpose: str | None = None) -> CreativeAsset:
         asset = self.get(asset_id, organization_id)
         updated = replace(
             asset,
@@ -519,6 +593,8 @@ class CreativeAssetCatalog:
             cover_locked=cover_locked if cover_locked is not None else asset.cover_locked,
             title_source=title_source if title_source is not None else asset.title_source,
             cover_source=cover_source if cover_source is not None else asset.cover_source,
+            subject=subject.strip() if subject is not None else asset.subject,
+            purpose=normalize_purpose(purpose) if purpose is not None else asset.purpose,
         )
         self._assets[asset_id] = updated
         self._persist(updated)
@@ -603,7 +679,8 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
                 summary text not null default '', summary_source text not null default '',
                 cover_source text not null default 'none', cover_prompt text not null default '',
                 cover_locked boolean not null default false, summary_locked boolean not null default false,
-                title_source text not null default 'legacy', cover_error text not null default '')""")
+                title_source text not null default 'legacy', cover_error text not null default '',
+                subject text not null default '', purpose text not null default '')""")
             cursor.execute("alter table runtime_creative_assets add column if not exists cover_url text not null default ''")
             cursor.execute("alter table runtime_creative_assets add column if not exists process_steps jsonb not null default '[]'::jsonb")
             cursor.execute("alter table runtime_creative_assets add column if not exists grade_min integer not null default 3")
@@ -632,6 +709,8 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
             cursor.execute("alter table runtime_creative_assets add column if not exists summary_locked boolean not null default false")
             cursor.execute("alter table runtime_creative_assets add column if not exists title_source text not null default 'legacy'")
             cursor.execute("alter table runtime_creative_assets add column if not exists cover_error text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists subject text not null default ''")
+            cursor.execute("alter table runtime_creative_assets add column if not exists purpose text not null default ''")
             # 与 SQLite 侧同一套启发式回填：只有教师上传接口写过 ``upload-`` 前缀的
             # project_id，所以这些行的来源就是 teacher_upload。条件里的
             # ``origin = 'student'`` 让这条语句可以每次启动重复执行而不重复改写。
@@ -646,13 +725,13 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
 
     def _refresh(self) -> None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id, deleted_at, deleted_by, deleted_reason, origin, origin_ref, work_state, submitted_at, submitted_by, reviewed_version_id, review_note, summary, summary_source, cover_source, cover_prompt, cover_locked, summary_locked, title_source, cover_error from runtime_creative_assets")
+            cursor.execute("select asset_id, project_id, organization_id, owner_user_id, kind, title, preview_url, prompt, review_state, featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id, deleted_at, deleted_by, deleted_reason, origin, origin_ref, work_state, submitted_at, submitted_by, reviewed_version_id, review_note, summary, summary_source, cover_source, cover_prompt, cover_locked, summary_locked, title_source, cover_error, subject, purpose from runtime_creative_assets")
             rows = cursor.fetchall()
         self._assets = {str(row[0]): self._row_to_asset(row) for row in rows}
 
     @staticmethod
     def _row_to_asset(row) -> CreativeAsset:
-        """Maps one runtime_creative_assets row (38 columns) onto CreativeAsset."""
+        """Maps one runtime_creative_assets row (40 columns) onto CreativeAsset."""
         return CreativeAsset(
             asset_id=str(row[0]), project_id=str(row[1]), organization_id=str(row[2]), owner_user_id=str(row[3]),
             kind=row[4], title=str(row[5]), preview_url=str(row[6]), prompt=str(row[7]), review_state=str(row[8]),
@@ -667,6 +746,7 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
             cover_source=str(row[32] or "none"), cover_prompt=str(row[33] or ""),
             cover_locked=bool(row[34]), summary_locked=bool(row[35]),
             title_source=str(row[36] or "legacy"), cover_error=str(row[37] or ""),
+            subject=str(row[38] or ""), purpose=str(row[39] or ""),
         )
 
     def _persist(self, asset: CreativeAsset) -> None:
@@ -676,8 +756,9 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
                 featured, cover_url, process_steps, grade_min, grade_max, visibility, is_example, lyrics, duration_seconds, content, version_id,
                 deleted_at, deleted_by, deleted_reason, origin, origin_ref,
                 work_state, submitted_at, submitted_by, reviewed_version_id, review_note,
-                summary, summary_source, cover_source, cover_prompt, cover_locked, summary_locked, title_source, cover_error
-            ) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                summary, summary_source, cover_source, cover_prompt, cover_locked, summary_locked, title_source, cover_error,
+                subject, purpose
+            ) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 on conflict(asset_id) do update set title=excluded.title, preview_url=excluded.preview_url,
                 prompt=excluded.prompt, review_state=excluded.review_state, featured=excluded.featured,
                 cover_url=excluded.cover_url, process_steps=excluded.process_steps, grade_min=excluded.grade_min,
@@ -687,7 +768,8 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
                 work_state=excluded.work_state, submitted_at=excluded.submitted_at, submitted_by=excluded.submitted_by, reviewed_version_id=excluded.reviewed_version_id, review_note=excluded.review_note,
                 summary=excluded.summary, summary_source=excluded.summary_source, cover_source=excluded.cover_source,
                 cover_prompt=excluded.cover_prompt, cover_locked=excluded.cover_locked, summary_locked=excluded.summary_locked,
-                title_source=excluded.title_source, cover_error=excluded.cover_error""", (asset.asset_id, asset.project_id, asset.organization_id, asset.owner_user_id, asset.kind, asset.title, asset.preview_url, asset.prompt, asset.review_state, asset.featured, asset.cover_url, json.dumps(asset.process_steps), asset.grade_min, asset.grade_max, asset.visibility, asset.is_example, asset.lyrics, asset.duration_seconds, asset.content, asset.version_id, asset.deleted_at, asset.deleted_by, asset.deleted_reason, asset.origin, asset.origin_ref, asset.work_state, asset.submitted_at, asset.submitted_by, asset.reviewed_version_id, asset.review_note, asset.summary, asset.summary_source, asset.cover_source, asset.cover_prompt, asset.cover_locked, asset.summary_locked, asset.title_source, asset.cover_error))
+                title_source=excluded.title_source, cover_error=excluded.cover_error,
+                subject=excluded.subject, purpose=excluded.purpose""", (asset.asset_id, asset.project_id, asset.organization_id, asset.owner_user_id, asset.kind, asset.title, asset.preview_url, asset.prompt, asset.review_state, asset.featured, asset.cover_url, json.dumps(asset.process_steps), asset.grade_min, asset.grade_max, asset.visibility, asset.is_example, asset.lyrics, asset.duration_seconds, asset.content, asset.version_id, asset.deleted_at, asset.deleted_by, asset.deleted_reason, asset.origin, asset.origin_ref, asset.work_state, asset.submitted_at, asset.submitted_by, asset.reviewed_version_id, asset.review_note, asset.summary, asset.summary_source, asset.cover_source, asset.cover_prompt, asset.cover_locked, asset.summary_locked, asset.title_source, asset.cover_error, asset.subject, asset.purpose))
 
     def get(self, asset_id: str, organization_id: str, *, include_deleted: bool = False) -> CreativeAsset:
         self._refresh()

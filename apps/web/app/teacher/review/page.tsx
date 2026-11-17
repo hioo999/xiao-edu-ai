@@ -52,7 +52,7 @@ export default function TeacherReviewPage() {
       {status && <div className="settings-note">{status}</div>}
       <div className="teacher-toolbar"><div><strong>{works.length} 个作品</strong></div><div className="teacher-toolbar__actions"><button onClick={() => void review("approved", false)}>批量通过</button><button onClick={() => void review("approved", true)}>通过并精选</button><button onClick={() => void review("rejected", false)}>批量退回</button></div></div>
       <div className="backoffice-table">
-        <div><span>全选</span><span>作品</span><span>类型</span><span>状态</span><span>操作</span></div>
+        <div><span>全选</span><span>作品</span><span>类型</span><span>学科 / 用途</span><span>状态</span><span>操作</span></div>
         {works.map((work) => <div key={work.assetId}>
           <span><input type="checkbox" checked={selected.includes(work.assetId)} onChange={(event) => setSelected((prev) => event.target.checked ? [...prev, work.assetId] : prev.filter((id) => id !== work.assetId))} /></span>
           <strong className={styles.workCell}>
@@ -65,10 +65,11 @@ export default function TeacherReviewPage() {
             </span>
           </strong>
           <span>{work.kind}</span>
+          <span className={styles.classCell}>{work.subject || work.purpose ? `${work.subject ?? "未分学科"} · ${work.purpose ?? "未分用途"}` : "未分类"}</span>
           <span className="status-pill">{work.reviewState === "approved" ? "已通过" : work.reviewState === "rejected" ? "已退回" : "待审核"}</span>
           <span><a className="teacher-secondary-link" href={`/works/${work.assetId}`}>查看</a></span>
         </div>)}
-        {works.length === 0 && <div><span>—</span><span>暂无待审核作品</span><span>—</span><span>—</span><span>—</span></div>}
+        {works.length === 0 && <div><span>—</span><span>暂无待审核作品</span><span>—</span><span>—</span><span>—</span><span>—</span></div>}
       </div>
     </main>
   );

@@ -109,6 +109,8 @@ def test_successful_media_worker_update_creates_a_pending_student_work() -> None
                 "summaryLocked": False,
                 "titleSource": "manual",
                 "coverError": "",
+                "subject": "",
+                "purpose": "",
                 "coverMediaUrl": f"/works/{updated.json()['assetId']}/media/cover",
         }
     ]

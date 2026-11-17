@@ -182,12 +182,14 @@ def test_fingerprint_select_lists_every_enrichment_column(tmp_path: Path) -> Non
     row = catalog._read_fingerprint()[0]
 
     # asset_id … origin, length(content), cover_url, summary, cover_source,
-    # cover_error, title_source, cover_locked, summary_locked
-    assert len(row) == 18
-    assert row[-7] == ""            # cover_url
-    assert row[-6] == ""            # summary
-    assert row[-5] == "none"        # cover_source
-    assert row[-4] == ""            # cover_error
-    assert row[-3] == "manual"      # title_source
-    assert row[-2] == 0             # cover_locked
-    assert row[-1] == 0             # summary_locked
+    # cover_error, title_source, cover_locked, summary_locked, subject, purpose
+    assert len(row) == 20
+    assert row[-9] == ""            # cover_url
+    assert row[-8] == ""            # summary
+    assert row[-7] == "none"        # cover_source
+    assert row[-6] == ""            # cover_error
+    assert row[-5] == "manual"      # title_source
+    assert row[-4] == 0             # cover_locked
+    assert row[-3] == 0             # summary_locked
+    assert row[-2] == ""            # subject
+    assert row[-1] == ""            # purpose

@@ -18,7 +18,7 @@ from apps.api.app.media.gateway import MediaProviderGateway
 from apps.api.app.models.calls import ModelCallLog
 from apps.api.app.models.gateway import ModelGateway
 from apps.api.app.models.registry import ProviderRegistry
-from .catalog import CreativeAsset, CreativeAssetCatalog, is_published
+from .catalog import CreativeAsset, CreativeAssetCatalog, WORK_PURPOSES, WORK_SUBJECTS, is_published
 from .state_machine import AssetStateMachine, IllegalTransition
 from .artifact_storage import WorkArtifactStore
 from .interactions import WorkInteractionStore
@@ -88,6 +88,9 @@ class UpdateAssetMetadataRequest(BaseModel):
     summary: str | None = Field(default=None, max_length=600)
     coverLocked: bool | None = None
     summaryLocked: bool | None = None
+    # 作品分类：学科 + 用途，受控枚举，None 表示不动，空串表示清空。
+    subject: str | None = Field(default=None, max_length=20)
+    purpose: str | None = Field(default=None, max_length=20)
 
 
 class EnrichmentRequest(BaseModel):
@@ -325,9 +328,11 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         featured: bool | None = Query(default=None),
         search: str | None = Query(default=None, max_length=80),
         origin: str | None = Query(default=None, description="来源筛选：student / teacher_upload / platform，不传表示全部"),
+        subject: str | None = Query(default=None, description="学科筛选，不传表示全部"),
+        purpose: str | None = Query(default=None, description="用途筛选，逗号分隔多值命中任一，不传表示全部"),
         session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin")),
     ) -> dict[str, object]:
-        return {"works": [asset_payload(asset, include_content=False) for asset in catalog.list_for_review(session.organization_id, kind=kind, review_state=review_state, featured=featured, search=search, origin=origin) if can_manage_work(asset, session)]}
+        return {"works": [asset_payload(asset, include_content=False) for asset in catalog.list_for_review(session.organization_id, kind=kind, review_state=review_state, featured=featured, search=search, origin=origin, subject=subject, purpose=purpose) if can_manage_work(asset, session)]}
 
     @router.get("/showcase")
     def list_showcase(
@@ -335,9 +340,11 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         limit: int = Query(default=24, ge=1, le=100),
         sort: str = Query(default="featured", pattern="^(featured|newest|popular)$"),
         origin: str | None = Query(default=None, description="来源筛选：student / teacher_upload / platform，不传表示全部"),
+        subject: str | None = Query(default=None, description="学科筛选，不传表示全部"),
+        purpose: str | None = Query(default=None, description="用途筛选，逗号分隔多值命中任一，不传表示全部"),
         session: SessionContext = Depends(session_dependency),
     ) -> dict[str, object]:
-        works = [asset for asset in catalog.list_showcase(session.organization_id, kind=kind, limit=100, sort=sort, origin=origin) if asset.visibility == "organization" or asset.owner_user_id == session.user_id]
+        works = [asset for asset in catalog.list_showcase(session.organization_id, kind=kind, limit=100, sort=sort, origin=origin, subject=subject, purpose=purpose) if asset.visibility == "organization" or asset.owner_user_id == session.user_id]
         if sort == "popular":
             works.sort(key=lambda asset: (interaction_store.favorite_count(asset.asset_id), interaction_store.like_count(asset.asset_id), asset.featured, asset.asset_id), reverse=True)
         return {"works": [showcase_payload(asset, interaction_store, session.user_id) for asset in works[:limit]]}
@@ -526,6 +533,15 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         summary_text = request.summary.strip() if request.summary is not None else None
         if summary_text is not None and not summary_text:
             raise HTTPException(status_code=422, detail="summary cannot be blank")
+        # 分类受控校验：学科单值、用途可逗号分隔多值；空串=清空，每个非空值必须在词表内。
+        subject_text = request.subject.strip() if request.subject is not None else None
+        purpose_text = request.purpose.strip() if request.purpose is not None else None
+        if subject_text and subject_text not in WORK_SUBJECTS:
+            raise HTTPException(status_code=422, detail="unsupported subject")
+        if purpose_text:
+            purpose_items = [p.strip() for p in purpose_text.replace("、", ",").split(",") if p.strip()]
+            if any(p not in WORK_PURPOSES for p in purpose_items):
+                raise HTTPException(status_code=422, detail="unsupported purpose")
         try:
             current = checked_work(asset_id, session, manage=True)
             grade_min = request.gradeMin if request.gradeMin is not None else current.grade_min
@@ -551,6 +567,8 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
                 summary_locked=True if summary_text is not None else request.summaryLocked,
                 cover_locked=request.coverLocked,
                 title_source="manual" if manual_title is not None else None,
+                subject=subject_text,
+                purpose=purpose_text,
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="work not found") from exc
@@ -1033,6 +1051,8 @@ def asset_payload(asset: CreativeAsset, *, include_content: bool = True) -> dict
         "summaryLocked": asset.summary_locked,
         "titleSource": asset.title_source,
         "coverError": asset.cover_error,
+        # 作品分类（学科 + 用途），展示墙与管理端共用。
+        "subject": asset.subject, "purpose": asset.purpose,
         "coverMediaUrl": f"/works/{asset.asset_id}/media/cover",
     }
 
