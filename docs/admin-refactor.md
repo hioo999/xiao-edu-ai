@@ -100,3 +100,14 @@
 1. **AI 能力中心内部仍沿用 `model-*` 旧结构**，靠兼容层把紫色系映射成蓝色 tint。彻底做法是重写 `providers/page.tsx` 的模型槽位与供应商表单。
 2. **班级成员与任教**仍是页面内嵌 `AdminSection`，可改为抽屉，减少页面长度。
 3. 后台未做暗色模式；`prefers-color-scheme` 需要在 `admin-ui.css` 里补一套 `--adm-*` 覆盖。
+
+## 7 管理员登录页（2026-11-18 补）
+
+`/admin/sign-in` 此前与学生端登录共用 `.auth-*`，保留品牌紫 `#796bf0` 与糖果渐变，和后台的苹果蓝割裂。处理方式是**只加 `.auth-page--admin` 覆盖**，学生端登录页一行未改：
+
+- 右侧面板 `#f2f2f7`，卡片纯白 + 1px separator + 16px 圆角；主按钮改 systemBlue 纯色，去掉 6px 硬投影（原来是可按下沉 3px 的儿童向按钮）
+- 左侧插画保留图案，品牌方块、标题强调字从紫色改 systemBlue，chips 与页脚降为中性灰，背景渐变改「浅蓝 → 中性灰」
+- 输入框 10px 圆角，focus 用 4px 蓝色光环；错误提示与过期提示换成 `--adm-red` / `--adm-orange` 的 tint
+- 窄屏（≤560px）修掉一条旧问题：插画原有 `margin-top:-10px` 会压住副标题最后一行，admin 变体改为下推 12px
+
+覆盖规则写在 `admin-ui.css` 第 12 节，靠 `.auth-page--admin` 前缀提高权重，不改 `globals.css` 里的学生端定义。

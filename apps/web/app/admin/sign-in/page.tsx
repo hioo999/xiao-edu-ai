@@ -34,7 +34,7 @@ export default function AdminSignInPage() {
     }
   }
 
-  return <main className="auth-page"><AuthIllustration /><section className="auth-panel auth-panel--admin">
+  return <main className="auth-page auth-page--admin"><AuthIllustration /><section className="auth-panel auth-panel--admin">
     <a className="auth-panel__back" href="/">← 返回创作岛</a>
     <div className="auth-card auth-card--admin">
       <span className="auth-card__mascot" aria-hidden="true">✦</span>
