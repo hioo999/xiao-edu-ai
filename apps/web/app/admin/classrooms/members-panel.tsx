@@ -2,7 +2,6 @@
 
 import { FormEvent, useEffect, useState } from "react";
 
-import { AdminSection } from "../components/admin-page-layout";
 import {
   ClassroomEnrollmentResult,
   currentSession,
@@ -166,15 +165,22 @@ export function ClassroomMembersPanel({ classId, onClose }: { classId: string; o
   }
 
   return (
-    <AdminSection title={`${classId} · 成员与任教`} description="入班 / 转班、主讲 / 助教 / 代课及有效期，以及学生班级成员历史。" toolbar={<button className="admin-button--quiet" type="button" onClick={onClose}>收起</button>}>
-      {feedback && <div className="admin-feedback" role={feedbackKind}>{feedback}</div>}
+    <>
+      {feedback && <div className={feedbackKind === "alert" ? "admin-feedback admin-feedback--danger" : "admin-feedback"} role={feedbackKind}>{feedback}</div>}
 
-      <div className="settings-form">
-        <strong>入班 / 转班</strong>
-        <form className="settings-form" onSubmit={(event) => void submitEnroll(event)}>
-          <label>学生标识（用户 ID 或账号）<input value={enrollStudentId} onChange={(event) => setEnrollStudentId(event.target.value)} placeholder="例如 student-001" required /></label>
-          <label>入班原因（可选）<input value={enrollReason} onChange={(event) => setEnrollReason(event.target.value)} placeholder="例如：新学期分班" /></label>
-          <button className="admin-primary-button" type="submit">入班 / 转班到 {classId}</button>
+      <section className="admin-drawer__section">
+        <h3>入班 / 转班</h3>
+        <p>输入学生标识；若该生已在其他班级，原班级的成员关系会自动结束。</p>
+        <form className="admin-field-grid" onSubmit={(event) => void submitEnroll(event)}>
+          <label className="admin-field">学生标识（用户 ID 或账号）
+            <input value={enrollStudentId} onChange={(event) => setEnrollStudentId(event.target.value)} placeholder="例如 student-001" required />
+          </label>
+          <label className="admin-field">入班原因（可选）
+            <input value={enrollReason} onChange={(event) => setEnrollReason(event.target.value)} placeholder="例如：新学期分班" />
+          </label>
+          <div className="admin-field--wide admin-drawer__row">
+            <button className="admin-primary-button" type="submit">入班 / 转班到 {classId}</button>
+          </div>
         </form>
         {enrollResult && <div className="admin-feedback" role="status">
           学生 {enrollResult.studentId} 现属班级 {enrollResult.classId}（加入时间 {new Date(enrollResult.joinedAt).toLocaleString("zh-CN")}）。
@@ -182,52 +188,70 @@ export function ClassroomMembersPanel({ classId, onClose }: { classId: string; o
             ? `这是转班：原班级 ${enrollResult.previousClassId} 的成员关系已结束。`
             : "这是该学生的首次入班。"}
         </div>}
-      </div>
+      </section>
 
-      <div className="settings-form">
-        <strong>任教关系（主讲 / 助教 / 代课）</strong>
+      <section className="admin-drawer__section">
+        <h3>任教关系（主讲 / 助教 / 代课）</h3>
+        <p>列表是待保存的草稿，调整完点击底部保存才会写入。</p>
         {staffLoading ? <div className="admin-feedback" role="status">正在读取任教关系…</div>
-          : staffError ? <div className="admin-feedback" role="alert">{staffError} <button type="button" onClick={() => void loadStaff()}>重试</button></div>
-          : <div className="admin-log-table">
-              <div className="admin-log-head"><span>教师</span><span>角色</span><span>生效时间</span><span>失效时间</span><span>操作</span></div>
-              {assignments.map((item, index) => <div key={`${item.teacherId}-${item.role}-${index}`}>
-                <span>{item.teacherId}</span>
-                <span>{roleLabels[item.role] ?? item.role}</span>
-                <span>{item.validFrom ? item.validFrom.slice(0, 16).replace("T", " ") : "长期"}</span>
-                <span>{item.validUntil ? item.validUntil.slice(0, 16).replace("T", " ") : "长期"}</span>
-                <span><button type="button" onClick={() => editAssignment(index)}>编辑</button><button type="button" onClick={() => removeAssignment(index)}>移除</button></span>
+          : staffError ? <div className="admin-feedback admin-feedback--danger" role="alert">{staffError} <button className="admin-button--quiet" type="button" onClick={() => void loadStaff()}>重试</button></div>
+          : <div className="admin-inline-list">
+              {assignments.map((item, index) => <div className="admin-mini-row" key={`${item.teacherId}-${item.role}-${index}`}>
+                <span className="admin-mini-row__main">
+                  <b>{item.teacherId}</b>
+                  <span>{roleLabels[item.role] ?? item.role} · {item.validFrom ? item.validFrom.slice(0, 16).replace("T", " ") : "长期"} 至 {item.validUntil ? item.validUntil.slice(0, 16).replace("T", " ") : "长期"}</span>
+                </span>
+                <span className="admin-mini-row__actions">
+                  <button className="admin-button--quiet" type="button" onClick={() => editAssignment(index)}>编辑</button>
+                  <button className="admin-button--quiet is-danger" type="button" onClick={() => removeAssignment(index)}>移除</button>
+                </span>
               </div>)}
-              {assignments.length === 0 && <div className="admin-empty-action"><span>暂无任教关系</span><span>在下方新增后保存</span></div>}
+              {assignments.length === 0 && <div className="admin-empty-action"><strong>暂无任教关系</strong><span>在下方新增后保存</span></div>}
             </div>}
-        <form className="settings-form" onSubmit={addAssignment}>
-          <label>教师标识<input value={assignmentTeacherId} onChange={(event) => setAssignmentTeacherId(event.target.value)} placeholder="例如 teacher-001" /></label>
-          <label>任教角色<select value={assignmentRole} onChange={(event) => setAssignmentRole(event.target.value as TeacherAssignmentRole)}>{assignmentRoles.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}</select></label>
-          <label>生效时间（可选）<input type="datetime-local" value={validFrom} onChange={(event) => setValidFrom(event.target.value)} /></label>
-          <label>失效时间（可选，须晚于生效时间）<input type="datetime-local" value={validUntil} onChange={(event) => setValidUntil(event.target.value)} /></label>
-          <div><button className="admin-primary-button" type="submit">{editingIndex === null ? "加入待保存列表" : "更新待保存列表"}</button>{editingIndex !== null && <button className="admin-button--quiet" type="button" onClick={resetAssignmentForm}>取消编辑</button>}</div>
-        </form>
-        <button className="admin-primary-button" type="button" onClick={() => void saveStaff()}>保存任教关系（提交全部 {assignments.length} 条）</button>
-      </div>
 
-      <div className="settings-form">
-        <strong>学生班级成员历史</strong>
-        <form className="settings-form" onSubmit={(event) => void submitMemberships(event)}>
-          <label>学生标识<input value={membershipStudentId} onChange={(event) => setMembershipStudentId(event.target.value)} placeholder="例如 student-001" required /></label>
-          <button className="admin-primary-button" type="submit">查询成员历史</button>
+        <form className="admin-field-grid" onSubmit={addAssignment}>
+          <label className="admin-field">教师标识
+            <input value={assignmentTeacherId} onChange={(event) => setAssignmentTeacherId(event.target.value)} placeholder="例如 teacher-001" />
+          </label>
+          <label className="admin-field">任教角色
+            <select value={assignmentRole} onChange={(event) => setAssignmentRole(event.target.value as TeacherAssignmentRole)}>{assignmentRoles.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}</select>
+          </label>
+          <label className="admin-field">生效时间（可选）
+            <input type="datetime-local" value={validFrom} onChange={(event) => setValidFrom(event.target.value)} />
+          </label>
+          <label className="admin-field">失效时间（可选，须晚于生效时间）
+            <input type="datetime-local" value={validUntil} onChange={(event) => setValidUntil(event.target.value)} />
+          </label>
+          <div className="admin-field--wide admin-drawer__row">
+            <button className="admin-primary-button" type="submit">{editingIndex === null ? "加入待保存列表" : "更新待保存列表"}</button>
+            {editingIndex !== null && <button className="admin-secondary-button" type="button" onClick={resetAssignmentForm}>取消编辑</button>}
+            <button className="admin-secondary-button" type="button" disabled={!assignments.length} onClick={() => void saveStaff()}>保存任教关系（{assignments.length} 条）</button>
+          </div>
+        </form>
+      </section>
+
+      <section className="admin-drawer__section">
+        <h3>学生班级成员历史</h3>
+        <form className="admin-field-grid" onSubmit={(event) => void submitMemberships(event)}>
+          <label className="admin-field">学生标识
+            <input value={membershipStudentId} onChange={(event) => setMembershipStudentId(event.target.value)} placeholder="例如 student-001" required />
+          </label>
+          <div className="admin-field--wide admin-drawer__row">
+            <button className="admin-primary-button" type="submit">查询成员历史</button>
+          </div>
         </form>
         {membershipLoading && <div className="admin-feedback" role="status">正在读取班级成员历史…</div>}
-        {memberships && <div className="admin-log-table">
-          <div className="admin-log-head"><span>班级</span><span>状态</span><span>加入时间</span><span>离开时间</span><span>原因</span></div>
-          {memberships.map((item, index) => <div key={`${item.classId}-${item.joinedAt}-${index}`}>
-            <span>{item.classId}</span>
-            <span>{item.active ? "在读" : "已离开"}</span>
-            <span>{new Date(item.joinedAt).toLocaleString("zh-CN")}</span>
-            <span>{item.leftAt ? new Date(item.leftAt).toLocaleString("zh-CN") : "—"}</span>
-            <span>{item.reason || "—"}</span>
+        {memberships && <div className="admin-inline-list">
+          {memberships.map((item, index) => <div className="admin-mini-row" key={`${item.classId}-${item.joinedAt}-${index}`}>
+            <span className="admin-mini-row__main">
+              <b>{item.classId}</b>
+              <span>{new Date(item.joinedAt).toLocaleString("zh-CN")} → {item.leftAt ? new Date(item.leftAt).toLocaleString("zh-CN") : "至今"}{item.reason ? ` · ${item.reason}` : ""}</span>
+            </span>
+            <span className={`status-chip ${item.active ? "status-chip--good" : ""}`}>{item.active ? "在读" : "已离开"}</span>
           </div>)}
-          {memberships.length === 0 && <div className="admin-empty-action"><span>暂无班级成员历史</span><span>转班后会产生历史记录</span></div>}
+          {memberships.length === 0 && <div className="admin-empty-action"><strong>暂无班级成员历史</strong><span>转班后会产生历史记录</span></div>}
         </div>}
-      </div>
-    </AdminSection>
+      </section>
+    </>
   );
 }

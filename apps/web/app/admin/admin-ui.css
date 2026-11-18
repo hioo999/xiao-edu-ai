@@ -421,12 +421,19 @@
 .admin-page,
 .admin-page-layout {
   width: 100%;
+  min-width: 0;
   max-width: 1400px;
   margin: 0 auto;
 }
 
+/* 窄屏下 tab 条靠自身横向滚动，不要把整页宽度撑开 */
+.admin-tabs > * {
+  flex: 0 0 auto;
+}
+
 .admin-page-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 
@@ -480,6 +487,7 @@
 
 .admin-page-layout__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
 }
@@ -715,6 +723,11 @@
   font-weight: 500;
 }
 
+/* 没配模型时不能也是绿色，否则一眼看不出缺什么 */
+.capability-status-grid article > b.is-missing {
+  color: var(--adm-orange);
+}
+
 .capability-status-grid article > p {
   margin: 0;
   color: var(--adm-label-2);
@@ -792,6 +805,35 @@
 .admin-list {
   display: flex;
   flex-direction: column;
+}
+
+/* 列表左侧的作品类型方块（原来是 globals.css 的糖果色，已删） */
+.list-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: var(--adm-r-sm);
+  color: var(--adm-label-2);
+  background: var(--adm-gray-6);
+  font-size: var(--adm-fs-caption2);
+  font-weight: 600;
+}
+
+.list-icon--blue {
+  color: var(--adm-blue);
+  background: var(--adm-blue-tint);
+}
+
+.list-icon--pink {
+  color: var(--adm-red);
+  background: var(--adm-red-tint);
+}
+
+.list-icon--gold {
+  color: var(--adm-orange);
+  background: var(--adm-orange-tint);
 }
 
 .admin-list > div {
@@ -1328,6 +1370,7 @@
 
 .admin-tabs {
   display: flex;
+  min-width: 0;
   gap: 2px;
   margin-bottom: 16px;
   border-bottom: 1px solid var(--adm-sep);
@@ -2023,6 +2066,18 @@
   font-weight: 400 !important;
 }
 
+/* 旧 settings-note 是深蓝底浅蓝字，后台统一改成中性提示条 */
+.admin-shell .settings-note {
+  padding: 12px 14px;
+  border: 1px solid var(--adm-sep);
+  border-radius: var(--adm-r-md);
+  color: var(--adm-label-2);
+  background: var(--adm-gray-6);
+  font-size: var(--adm-fs-caption1);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
 .admin-shell .model-hub__log-link,
 .admin-shell .provider-add-slot {
   display: inline-flex;
@@ -2287,5 +2342,589 @@
   .auth-page--admin .auth-illustration__copy > span {
     margin-top: 12px;
     font-size: var(--adm-fs-footnote);
+  }
+}
+
+/* ============================================================
+   13. AI 能力中心
+   原来是「当前生效配置 / 已配置模型 / 能力 tab」三层重复表达，
+   现在只用一条能力卡网格承担「看状态 + 切能力」两件事。
+   ============================================================ */
+
+.admin-capability-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-capability {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--adm-sep);
+  border-radius: var(--adm-r-lg);
+  background: var(--adm-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-capability:hover {
+  border-color: var(--adm-gray-4);
+}
+
+.admin-capability.is-active {
+  border-color: var(--adm-blue);
+  box-shadow: 0 0 0 3px var(--adm-blue-tint);
+}
+
+.admin-capability__icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  grid-row: span 2;
+  align-self: center;
+  border-radius: var(--adm-r-md);
+  background: var(--adm-gray-6);
+  font-size: var(--adm-fs-subhead);
+}
+
+.admin-capability.is-active .admin-capability__icon {
+  background: var(--adm-blue-tint);
+}
+
+.admin-capability__body {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.admin-capability__body b {
+  overflow: hidden;
+  color: var(--adm-label);
+  font-size: var(--adm-fs-subhead);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-capability__body small {
+  overflow: hidden;
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-capability__body em {
+  overflow: hidden;
+  color: var(--adm-label-3);
+  font-size: var(--adm-fs-caption2);
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-capability__count {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  align-self: start;
+}
+
+/* 调用顺序槽位 */
+.admin-slot-list {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-slot {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--adm-sep);
+  border-radius: var(--adm-r-md);
+  background: var(--adm-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-slot:hover {
+  border-color: var(--adm-gray-4);
+}
+
+.admin-slot.is-selected {
+  border-color: var(--adm-blue);
+  box-shadow: 0 0 0 3px var(--adm-blue-tint);
+}
+
+.admin-slot__index {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--adm-gray-6);
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption2);
+  font-weight: 600;
+}
+
+.admin-slot.is-selected .admin-slot__index {
+  color: #ffffff;
+  background: var(--adm-blue);
+}
+
+.admin-slot__body {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.admin-slot__body b {
+  color: var(--adm-label);
+  font-size: var(--adm-fs-footnote);
+  font-weight: 600;
+}
+
+.admin-slot__body span {
+  overflow: hidden;
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-route-note {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--adm-r-md);
+  background: var(--adm-gray-6);
+}
+
+.admin-route-note b {
+  color: var(--adm-label);
+  font-size: var(--adm-fs-caption1);
+  font-weight: 600;
+}
+
+.admin-route-note p {
+  margin: 0;
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+/* 表单字段：能力中心与抽屉共用 */
+.admin-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.admin-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+  font-weight: 400;
+}
+
+.admin-field--wide {
+  grid-column: 1 / -1;
+}
+
+.admin-field > input,
+.admin-field > select,
+.admin-field > textarea,
+.admin-field-row > input,
+.admin-field-row > select {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--adm-gray-4);
+  border-radius: var(--adm-r-md);
+  color: var(--adm-label);
+  background: var(--adm-surface);
+  font: inherit;
+  font-size: var(--adm-fs-footnote);
+}
+
+.admin-field > textarea {
+  height: auto;
+  min-height: 84px;
+  padding: 9px 10px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.admin-field > input:focus,
+.admin-field > select:focus,
+.admin-field > textarea:focus,
+.admin-field-row > input:focus,
+.admin-field-row > select:focus {
+  border-color: var(--adm-blue);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--adm-blue-tint);
+}
+
+.admin-field__hint {
+  color: var(--adm-label-3);
+  font-size: var(--adm-fs-caption2);
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.admin-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-field-row > input,
+.admin-field-row > select {
+  flex: 1 1 auto;
+}
+
+/* 服务商预设 */
+.admin-preset {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--adm-sep);
+  border-radius: var(--adm-r-lg);
+  background: var(--adm-surface-2);
+}
+
+.admin-preset__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.admin-preset__row > .admin-field {
+  flex: 1 1 220px;
+}
+
+.admin-preset p {
+  margin: 0;
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+  line-height: 1.6;
+}
+
+.admin-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.admin-form-actions .is-success {
+  color: var(--adm-green);
+  border-color: rgba(52, 199, 89, 0.4);
+}
+
+.admin-form-actions .is-warning {
+  color: var(--adm-orange);
+  border-color: rgba(255, 149, 0, 0.4);
+}
+
+/* 左窄右宽的骨架：左侧调用顺序，右侧配置表单 */
+.admin-split--aside-left {
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+}
+
+.admin-form-panel {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--adm-sep);
+  border-radius: var(--adm-r-lg);
+  background: var(--adm-surface-2);
+}
+
+.admin-form-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-form-panel__head > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.admin-form-panel__head b {
+  color: var(--adm-label);
+  font-size: var(--adm-fs-subhead);
+  font-weight: 600;
+}
+
+.admin-form-panel__head small {
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+}
+
+.admin-secondary-button.is-danger {
+  color: var(--adm-red);
+  border-color: rgba(255, 59, 48, 0.3);
+  background: var(--adm-surface);
+}
+
+.admin-stat-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-footnote);
+}
+
+.admin-stat-inline b {
+  color: var(--adm-label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-stat-inline b.is-warning {
+  color: var(--adm-orange);
+}
+
+.admin-feedback--success {
+  color: var(--adm-green);
+  border-color: rgba(52, 199, 89, 0.32);
+  background: var(--adm-green-tint);
+}
+
+.admin-feedback--warn {
+  color: var(--adm-orange);
+  border-color: rgba(255, 149, 0, 0.3);
+  background: var(--adm-orange-tint);
+}
+
+@media (max-width: 1200px) {
+  /* 四列在 1024 只剩 166px，中文标题会被压成竖排，退两列 */
+  .admin-capability-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .admin-split--aside-left {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 手机宽度：字段一列，下拉+按钮允许换行，否则表单会把抽屉/页面撑出横向滚动 */
+@media (max-width: 560px) {
+  .admin-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-field-row {
+    flex-wrap: wrap;
+  }
+
+  .admin-form-panel {
+    padding: 14px;
+  }
+
+  .admin-capability-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============================================================
+   14. 抽屉里的分组表单
+   ============================================================ */
+
+.admin-drawer__section {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--adm-sep);
+}
+
+.admin-drawer__section:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.admin-drawer__section > h3 {
+  margin: 0;
+  color: var(--adm-label);
+  font-size: var(--adm-fs-subhead);
+  font-weight: 600;
+}
+
+.admin-drawer__section > p {
+  margin: 0;
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+  line-height: 1.6;
+}
+
+.admin-drawer__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 抽屉里的紧凑列表：一条记录两行字 + 右侧操作，窄容器比表格好读 */
+.admin-inline-list {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-mini-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--adm-sep);
+  border-radius: var(--adm-r-md);
+  background: var(--adm-surface);
+}
+
+.admin-mini-row__main {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.admin-mini-row__main b {
+  color: var(--adm-label);
+  font-size: var(--adm-fs-footnote);
+  font-weight: 600;
+}
+
+.admin-mini-row__main span {
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.admin-mini-row__actions {
+  display: flex;
+  gap: 4px;
+}
+
+.admin-mini-row__actions .admin-button--quiet {
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--adm-fs-caption1);
+}
+
+.admin-button--quiet.is-danger {
+  color: var(--adm-red);
+}
+
+/* 抽屉里的空态：给个虚线框，不然两行灰字看着像正文 */
+.admin-drawer__body .admin-empty-action {
+  justify-items: center;
+  padding: 18px 14px;
+  border: 1px dashed var(--adm-sep);
+  border-radius: var(--adm-r-md);
+  text-align: center;
+}
+
+/* ============================================================
+   15. 暗色模式
+   跟随系统设置。只改 token，组件不写第二套样式；
+   少量亮色写死的地方（登录页插画、遮罩）在这里单独收口。
+   ============================================================ */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --adm-blue: #0a84ff;
+    --adm-blue-hover: #409cff;
+    --adm-blue-tint: rgba(10, 132, 255, 0.16);
+    --adm-blue-ring: rgba(10, 132, 255, 0.42);
+    --adm-green: #30d158;
+    --adm-green-tint: rgba(48, 209, 88, 0.18);
+    --adm-orange: #ff9f0a;
+    --adm-orange-tint: rgba(255, 159, 10, 0.18);
+    --adm-red: #ff453a;
+    --adm-red-tint: rgba(255, 69, 58, 0.18);
+
+    --adm-label: #ffffff;
+    --adm-label-2: rgba(235, 235, 245, 0.6);
+    --adm-label-3: rgba(235, 235, 245, 0.42);
+    --adm-gray: #8e8e93;
+    --adm-gray-2: #636366;
+    --adm-gray-3: #48484a;
+    --adm-gray-4: #3a3a3c;
+    --adm-gray-5: #2c2c2e;
+    --adm-gray-6: #2c2c2e;
+
+    --adm-bg: #000000;
+    --adm-surface: #1c1c1e;
+    --adm-surface-2: #242426;
+    --adm-sep: rgba(84, 84, 88, 0.6);
+    --adm-sep-strong: #38383a;
+    --adm-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --adm-shadow-2: 0 8px 28px rgba(0, 0, 0, 0.6);
+  }
+
+  /* 侧栏与顶栏比页面底略高一层，避免纯黑糊成一片 */
+  .admin-sidebar {
+    background: #161618;
+  }
+
+  /* 分组标题在纯黑上按 0.42 算只有 3.7:1，单独提到 0.55 */
+  .admin-nav-group > p {
+    color: rgba(235, 235, 245, 0.55);
+  }
+
+  .admin-topbar {
+    background: rgba(22, 22, 24, 0.86);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  .admin-confirm,
+  .admin-drawer-scrim,
+  .admin-scrim {
+    background: rgba(0, 0, 0, 0.6);
+  }
+
+  /* 登录页：插画底与卡片阴影换暗色版本 */
+  .auth-page--admin .auth-illustration {
+    background: linear-gradient(165deg, #0d1726 0%, #111113 58%, #0a0a0c 100%);
+  }
+
+  .auth-page--admin .auth-illustration__sky {
+    background: radial-gradient(circle at 72% 12%, rgba(255, 255, 255, 0.06) 0 3%, transparent 13%),
+      radial-gradient(circle at 15% 78%, rgba(255, 255, 255, 0.05) 0 7%, transparent 20%);
+  }
+
+  .auth-page--admin .auth-illustration__chips span {
+    border-color: var(--adm-sep);
+    background: rgba(28, 28, 30, 0.86);
+  }
+
+  .auth-page--admin .auth-card {
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
   }
 }

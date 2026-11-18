@@ -74,7 +74,7 @@ export default function AdminHomePage() {
               <article key={row.capability}>
                 <span className="capability-status__icon">{row.badge}</span>
                 <strong>{row.label}</strong>
-                <b>{row.enabledCount > 0 ? `${row.enabledCount} 个可用` : "待配置"}</b>
+                <b className={row.enabledCount > 0 ? undefined : "is-missing"}>{row.enabledCount > 0 ? `${row.enabledCount} 个可用` : "待配置"}</b>
                 <p>{row.model || "尚未配置可用模型"}</p>
                 <small>{row.enabledCount > 0 ? "学生可正常创作" : "学生端会提示老师配置"}</small>
               </article>

@@ -97,9 +97,7 @@
 
 ## 6 后续可做
 
-1. **AI 能力中心内部仍沿用 `model-*` 旧结构**，靠兼容层把紫色系映射成蓝色 tint。彻底做法是重写 `providers/page.tsx` 的模型槽位与供应商表单。
-2. **班级成员与任教**仍是页面内嵌 `AdminSection`，可改为抽屉，减少页面长度。
-3. 后台未做暗色模式；`prefers-color-scheme` 需要在 `admin-ui.css` 里补一套 `--adm-*` 覆盖。
+原清单三条已于 2026-11-18 全部处理（见第 8～10 节），无遗留项。
 
 ## 7 管理员登录页（2026-11-18 补）
 
@@ -111,3 +109,57 @@
 - 窄屏（≤560px）修掉一条旧问题：插画原有 `margin-top:-10px` 会压住副标题最后一行，admin 变体改为下推 12px
 
 覆盖规则写在 `admin-ui.css` 第 12 节，靠 `.auth-page--admin` 前缀提高权重，不改 `globals.css` 里的学生端定义。
+
+## 8 AI 能力中心重写（2026-11-18）
+
+原来 suppliers 标签页同时有「当前生效配置」「已配置模型」「四能力 tab」三套入口在说同一件事，页面 3791px。重写后只保留一条主线：
+
+| 区块 | 结构 | 说明 |
+| --- | --- | --- |
+| 能力总览 | 4 张 `admin-capability` 卡 | 一卡看一项能力：模型名、服务商、`n / 3 已启用`；点卡即切能力，取代原来的 tab |
+| 调用顺序 | `admin-slot` × 3 + `admin-route-note` | 左窄栏，主用 / 备用 / 兜底，选中态蓝框 |
+| 配置表单 | `admin-form-panel` + `admin-field-grid` | 右侧宽栏，字段统一 `admin-field`，预设模式字段整行 |
+| 调用记录 | `DataTable` | 三指标（调用 / 成功率 / 失败）收进 header，不再单占一个区块 |
+
+逻辑与接口一行未改：preset 填充、模型列表更新、连接测试、保存并测试、删除全部沿用原 handler。
+
+顺带修了三处：`model-*` 旧紫色系规则只剩兼容层兜底、页面高度 3791 → 2548px、能力卡在 1024 宽被压成竖排（1200 以下改两列）。
+
+## 9 班级成员改成抽屉（2026-11-18）
+
+`ClassroomMembersPanel` 从页面内嵌 `AdminSection` 改为 `Drawer`（640px）里的三段：入班 / 转班、任教关系、学生班级成员历史。
+
+- 段标题用 `.admin-drawer__section > h3`（15px），段间 1px 分隔线
+- 窄容器里 5 列表格换 `.admin-mini-row`（两行文字 + 右侧操作），比表格好读
+- 空态加虚线框，避免两行灰字看着像正文
+- 「保存任教关系」在 0 条时禁用，不再是点了才报错
+
+## 10 暗色模式（2026-11-18）
+
+跟随系统 `prefers-color-scheme`，只覆盖 `--adm-*` token，组件不写第二套样式：
+
+| token | 暗色值 |
+| --- | --- |
+| `--adm-bg` | `#000000` |
+| `--adm-surface` | `#1c1c1e` |
+| `--adm-surface-2` / `--adm-gray-6` | `#242426` / `#2c2c2e` |
+| `--adm-blue` | `#0a84ff`（系统蓝暗色版） |
+| 语义色 | green `#30d158` / orange `#ff9f0a` / red `#ff453a` |
+
+除了 token，还清了 globals.css 里三处会把后台染白的 `!important`：
+
+1. `linear-gradient(180deg,#fff,#f8fafc)` 作用在 `.capability-status-grid article` —— 首页能力四宫格暗色下整块发白，删规则并补 `.list-icon` 到 admin-ui.css
+2. `.settings-note` 被 `background:#f1f5ff!important` 强制浅蓝 —— 从混合选择器里摘出来，学生端保留浅蓝，后台用 `.admin-shell .settings-note` 中性灰
+3. `.capability-status-grid` / `.list-icon` 的糖果色基础规则全部删除，只在后台定义
+
+暗色验收用一个脚本扫 11 个页面里 `rgba` 不透明且三通道 > 200、面积 > 60×20 的块，结果 0 命中；同时补了 `--adm-label-3` 到 0.42、侧栏分组标题 0.55，保证小字对比度。
+
+## 11 窄屏回归（2026-11-18）
+
+重写后 390 宽曾横向溢出 304px，根因是 grid item 的 `min-width: auto` 让 `.admin-tabs` 和 `.admin-section` 被内容撑开。修法：
+
+- `.admin-page-layout` / `.admin-page-layout__body` 显式 `grid-template-columns: minmax(0, 1fr)`
+- `.admin-tabs { min-width: 0 }` + 子项 `flex: 0 0 auto`，四能力 tab 靠自身横滚
+- `≤560px` 字段单列、下拉+按钮允许换行、能力卡单列
+
+复验 1440 / 1200 / 1024 / 768 / 390 五档 × 11 页，全部 `scrollWidth - innerWidth ≤ 1`。

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { AdminShell } from "../components/admin-shell";
 import { Tabs } from "../components/admin-ui-kit";
 import { DataTable, type DataTableColumn } from "../components/data-table";
@@ -297,105 +298,206 @@ export default function ProvidersAdminPage() {
     },
     { key: "org", header: "机构", size: "minmax(0,1fr)", render: (call) => call.organization_id },
   ];
+  const feedbackClass = connectionState === "success"
+    ? "admin-feedback admin-feedback--success"
+    : connectionState === "verification_required"
+      ? "admin-feedback admin-feedback--warn"
+      : connectionState === "failure"
+        ? "admin-feedback admin-feedback--danger"
+        : "admin-feedback";
 
-  return <AdminShell active="/admin/providers"><main className="admin-page model-hub">
-    <header className="model-hub__heading">
-      <div><p className="admin-eyebrow">AI CAPABILITY CENTER</p><h1>AI 能力中心</h1><p>按能力配置模型与调用顺序，并统一查看额度、生成任务和运行时状态。</p></div>
-      <a className="model-hub__log-link" href="#model-call-log">查看调用记录 →</a>
-    </header>
+  return <AdminShell active="/admin/providers">
+    <AdminPageLayout
+      eyebrow="AI CAPABILITY CENTER"
+      title="AI 能力中心"
+      description="按能力配置模型与调用顺序，并统一查看额度、生成任务和运行时状态。"
+      actions={<a className="admin-secondary-button" href="#model-call-log">查看调用记录</a>}
+    >
+      <Tabs<"suppliers" | "quota" | "jobs" | "runtime">
+        tabs={[
+          { value: "suppliers", label: "供应商与模型" },
+          { value: "quota", label: "额度与积分" },
+          { value: "jobs", label: "生成任务" },
+          { value: "runtime", label: "系统运行时" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
 
-    <Tabs<"suppliers" | "quota" | "jobs" | "runtime">
-      tabs={[
-        { value: "suppliers", label: "供应商与模型" },
-        { value: "quota", label: "额度与积分" },
-        { value: "jobs", label: "生成任务" },
-        { value: "runtime", label: "系统运行时" },
-      ]}
-      value={tab}
-      onChange={setTab}
-    />
+      {tab === "quota" && <div className="admin-embedded"><QuotasPanel /></div>}
+      {tab === "jobs" && <div className="admin-embedded"><JobsPanel /></div>}
+      {tab === "runtime" && <div className="admin-embedded"><OperationsPanel /></div>}
 
-    {tab === "quota" && <div className="admin-embedded"><QuotasPanel /></div>}
-    {tab === "jobs" && <div className="admin-embedded"><JobsPanel /></div>}
-    {tab === "runtime" && <div className="admin-embedded"><OperationsPanel /></div>}
-
-    {tab === "suppliers" && <>
-
-    <section className="provider-status-overview" aria-label="当前模型运行状态">
-      <div className="provider-status-overview__heading"><div><p className="admin-eyebrow">ACTIVE ROUTING</p><h2>当前生效配置</h2></div><span>主用 → 备用 → 兜底</span></div>
-      <div className="provider-status-overview__grid">
-        <article><small>当前主模型</small><strong>{activeProviders[0]?.model_id || "尚未配置"}</strong><span>{activeProviders[0]?.provider_kind || "请先配置服务商"}</span></article>
-        <article><small>备用模型</small><strong>{activeProviders[1]?.model_id || "未设置备用模型"}</strong><span>{activeProviders[1]?.provider_kind || "故障时不会自动切换"}</span></article>
-        <article className={activeProviders[0]?.enabled ? "is-ready" : "is-warning"}><small>连接状态</small><strong>{activeProviders[0]?.enabled ? "已启用" : "待配置"}</strong><span>{activeProviders[0]?.enabled ? "请求将优先发送到主模型" : "学生暂时无法使用此能力"}</span></article>
-      </div>
-    </section>
-    <section className="provider-call-summary" aria-label="模型调用概览"><article><small>近期调用</small><strong>{callStats.total}</strong><span>已读取的真实调用记录</span></article><article><small>成功率</small><strong>{callStats.total ? `${callStats.successRate}%` : "暂无数据"}</strong><span>{callStats.succeeded} 次成功调用</span></article><article className={callStats.failed ? "is-warning" : "is-ready"}><small>失败 / 降级</small><strong>{callStats.failed}</strong><span>{callStats.failed ? "建议检查备用模型" : "暂无异常记录"}</span></article></section>
-
-    <section className="model-summary" aria-label="已配置模型">
-      <div className="model-summary__title"><div><h2>已配置模型</h2><p>主模型会优先调用；未配置时学生无法使用对应创作能力。</p></div><span>自动调度已开启</span></div>
-      <div className="model-summary__grid">{(Object.keys(meta) as Capability[]).map((item) => {
-        const primary = providers.filter((provider) => provider.capability === item).sort((left, right) => left.priority - right.priority)[0];
-        return <button type="button" className={`model-summary__item ${capability === item ? "is-active" : ""}`} onClick={() => chooseCapability(item)} key={item}>
-          <span className={`model-summary__icon model-summary__icon--${meta[item].color}`}>{meta[item].icon}</span>
-          <span><b>{meta[item].label}</b><small>{primary ? `${primary.provider_kind} · ${primary.model_id}` : "尚未配置"}</small></span>
-          <em>{configuredCount(item) ? `${configuredCount(item)} / 3 已启用` : "待配置"}</em>
-        </button>;
-      })}</div>
-    </section>
-
-    <section className="model-workbench">
-      <nav className="model-workbench__tabs" aria-label="模型能力分类">{(Object.keys(meta) as Capability[]).map((item) => <button type="button" className={capability === item ? "is-active" : ""} onClick={() => chooseCapability(item)} key={item}><span>{meta[item].icon}</span>{meta[item].label}<small>{configuredCount(item)} / 3</small></button>)}</nav>
-      <div className="model-workbench__body">
-        <aside className="model-slots">
-          <div className="model-slots__intro"><span className={`model-slots__icon model-slots__icon--${meta[capability].color}`}>{meta[capability].icon}</span><div><h2>{meta[capability].label}</h2><p>{meta[capability].description}</p></div></div>
-          {[0, 1, 2].map((slot) => {
-            const provider = activeProviders[slot];
-            return <button type="button" className={`model-slot ${selectedSlot === slot ? "is-selected" : ""}`} onClick={() => setSelectedSlot(slot)} key={slot}>
-              <span className={`model-slot__number model-slot__number--${slot + 1}`}>{slot + 1}</span><span className="model-slot__copy"><b>{roleLabels[slot]}</b><strong>{provider?.provider_kind || "添加模型"}</strong><small>{provider?.model_id || "选择服务商后配置"}</small></span><em className={provider?.enabled ? "is-ready" : ""}>{provider?.enabled ? "已启用" : provider ? "已停用" : "未配置"}</em>
-            </button>;
-          })}
-          <div className="model-slots__rule"><b>自动降级规则</b><p>主模型不可用时，自动尝试下一个已启用模型。</p></div>
-        </aside>
-
-        <section className="model-editor">
-          <header className="model-editor__heading"><div><p>配置 {selectedSlot + 1} · {roleLabels[selectedSlot]}</p><h2>{chosen ? chosen.provider_kind : `添加${roleLabels[selectedSlot]}`}</h2></div><span className={draft.enabled ? "model-state model-state--ready" : "model-state"}>{draft.enabled ? "● 已启用" : "○ 已停用"}</span></header>
-          <div className="model-editor__mode"><button type="button" className={mode === "preset" ? "is-active" : ""} onClick={() => setMode("preset")}>服务商预设</button><button type="button" className={mode === "custom" ? "is-active" : ""} onClick={() => setMode("custom")}>自定义 API</button></div>
-          {mode === "preset" && <section className="provider-preset-picker"><label>模型服务商<select value={selectedPreset} onChange={(event) => applyPreset(Number(event.target.value))}>{Object.entries(presetGroups).map(([group, options]) => <optgroup label={group} key={group}>{options.map(({ preset, index }) => <option value={index} key={preset.label}>{preset.label}</option>)}</optgroup>)}</select></label><div className="provider-preset-picker__hint"><p>{activePreset.hint}</p><button type="button" onClick={() => applyPreset(selectedPreset)}>一键填充类型、模型和 Base URL</button></div></section>}
-          <div className="model-form-grid">
-            {mode === "custom" && <label>配置标识<input value={draft.providerId} onChange={(event) => updateDraft({ providerId: event.target.value })} placeholder="例如：text-custom-1" /></label>}
-            <label>服务商类型<input value={draft.providerKind} onChange={(event) => updateDraft({ providerKind: event.target.value })} placeholder="deepseek / doubao / qwen / custom" /></label>
-            <label>{activePreset.requiresEndpoint ? "Endpoint ID" : "模型名称"}<span className="model-field-hint">{activePreset.requiresEndpoint ? <>从火山方舟控制台的接入点页面复制 Endpoint ID · <a className="endpoint-help-link" href="https://console.volcengine.com/ark/region%3Acn-beijing/endpoint?config=%7B%7D" target="_blank" rel="noreferrer">打开接入点管理 ↗</a></> : "选择或填写服务商模型名称"}</span><div className="model-picker"><select value={manualModelMode ? "__manual__" : draft.modelId} onChange={(event) => { if (event.target.value === "__manual__") { setManualModelMode(true); return; } setManualModelMode(false); updateDraft({ modelId: event.target.value }); }}><option value="" disabled>请选择模型</option>{modelOptions.length > 0 && <optgroup label="内置 / 已保存模型">{modelOptions.map((model) => <option value={model.id} key={model.id}>{model.name}</option>)}</optgroup>}<option value="__manual__">{activePreset.requiresEndpoint ? "手动填写 Endpoint ID" : "手动添加模型名称"}</option></select><button type="button" disabled={!chosen || isDiscovering} onClick={() => void refreshAvailableModels()}>{isDiscovering ? "更新中…" : "一键更新模型列表"}</button></div>{manualModelMode && <div className="manual-model-entry"><input value={draft.modelId} onChange={(event) => updateDraft({ modelId: event.target.value })} placeholder={activePreset.requiresEndpoint ? "例如 ep-2026xxxx" : "请输入服务商提供的模型名称"} /><button type="button" onClick={addManualModel}>加入下拉列表</button></div>}</label>
-            <label className="model-form-grid__wide">API Key <span>仅加密保存，不会再次显示</span><input type="password" value={draft.apiKey} onChange={(event) => updateDraft({ apiKey: event.target.value })} placeholder={chosen?.api_key || "请输入 API Key"} autoComplete="new-password" /></label>
-            <label className="model-form-grid__wide">Base URL<input value={draft.baseUrl} placeholder="服务商 API 地址" onChange={(event) => updateDraft({ baseUrl: event.target.value })} /></label>
+      {tab === "suppliers" && <>
+        <AdminSection title="能力总览" description="每项能力最多 3 个模型，主用不可用时自动切到下一个。点击卡片切换下面的配置。">
+          <div className="admin-capability-grid">
+            {(Object.keys(meta) as Capability[]).map((item) => {
+              const list = providers.filter((provider) => provider.capability === item).sort((left, right) => left.priority - right.priority);
+              const primary = list[0];
+              const enabledCount = configuredCount(item);
+              return <button
+                type="button"
+                key={item}
+                className={`admin-capability ${capability === item ? "is-active" : ""}`}
+                onClick={() => chooseCapability(item)}
+                aria-pressed={capability === item}
+              >
+                <span className="admin-capability__icon" aria-hidden="true">{meta[item].icon}</span>
+                <span className="admin-capability__body">
+                  <b>{meta[item].label}</b>
+                  <small>{primary ? primary.model_id : "尚未配置"}</small>
+                  <em>{primary ? primary.provider_kind : "未选择服务商"}</em>
+                </span>
+                <span className={`status-chip admin-capability__count ${enabledCount ? "status-chip--good" : "status-chip--warn"}`}>
+                  {enabledCount ? `${enabledCount} / 3 已启用` : "待配置"}
+                </span>
+              </button>;
+            })}
           </div>
-          <div className="model-options"><label><input type="checkbox" checked={draft.enabled} onChange={(event) => updateDraft({ enabled: event.target.checked })} /> 启用此模型</label><span>保存后将按当前顺序加入自动调用队列</span></div>
-          <div className="model-fallback"><div><b>当前{meta[capability].shortLabel}能力的调用顺序</b><p>{activeProviders.length ? activeProviders.map((provider, index) => `${index + 1}. ${provider.provider_kind}`).join("   →   ") : "从主模型开始添加，最多可配置 3 个。"}</p></div><span>额度 / 故障自动切换</span></div>
-          <div className="model-editor__actions"><button className={`admin-button--quiet model-connection-button ${connectionState === "success" ? "is-success" : connectionState === "verification_required" ? "is-warning" : ""}`} type="button" disabled={!chosen || connectionState === "testing"} onClick={() => void testConnection()}>{connectionState === "testing" ? "连接测试中…" : connectionState === "success" ? "✓ 测试成功" : connectionState === "verification_required" ? "需实际生成验证" : "检测模型状态"}</button><button className="admin-button--quiet model-editor__delete" type="button" disabled={!chosen} onClick={() => void remove()}>删除</button><button className="admin-button--quiet" type="button" disabled={isQuickConfiguring} onClick={() => void quickConfigure()}>{isQuickConfiguring ? "配置测试中…" : "保存并测试"}</button><button className="admin-primary-button" type="button" onClick={() => void save()}>确认配置</button></div>
-          {status && <div className={connectionState === "success" ? "model-connection-feedback is-success" : connectionState === "verification_required" ? "model-connection-feedback is-warning" : connectionState === "failure" ? "model-connection-feedback is-failure" : "admin-feedback"}>{connectionState === "success" && <span>✓</span>}{connectionState === "verification_required" && <span>i</span>}{connectionState === "failure" && <span>!</span>}{status}</div>}
-          <p className="model-editor__security">安全说明：学生与老师不会接触 API Key，密钥只以加密形式保存在服务端。</p>
-        </section>
-      </div>
-    </section>
+        </AdminSection>
 
-    <section className="admin-section" id="model-call-log">
-      <div className="admin-section__header">
-        <div><h2>最近调用与自动切换</h2><p>显示真实模型调用记录，用于定位异常、额度用尽和降级情况。</p></div>
-        <div className="admin-section__toolbar"><a className="admin-button--quiet" href="/admin/providers?tab=quota">查看额度</a></div>
-      </div>
-      <div className="admin-section__content">
-        {listError && <div className="admin-feedback admin-feedback--danger" role="alert" style={{ marginBottom: 10 }}>读取失败：{listError} <button className="admin-secondary-button" type="button" style={{ marginLeft: 8, height: 26 }} onClick={() => void loadList()}>重试</button></div>}
-        <DataTable
-          rows={calls}
-          columns={callColumns}
-          rowKey={(call) => `${call.created_at}-${call.provider_id}-${call.capability}-${call.outcome}`}
-          loading={listLoading}
-          loadingText="正在读取调用记录…"
-          pageSize={20}
-          empty={<><strong>暂无真实调用记录</strong><span>配置供应商并产生调用后会在这里出现。</span></>}
-          rowActionsLabel="模型调用记录"
-        />
-      </div>
-    </section>
-    </>}
-  </main></AdminShell>;
+        <AdminSection
+          title={`${meta[capability].label} · 调用顺序与配置`}
+          description={meta[capability].description}
+          toolbar={<span className={`status-chip ${activeProviders.length ? "status-chip--good" : "status-chip--warn"}`}>{activeProviders.length ? `${activeProviders.length} 个模型在队列` : "尚未配置"}</span>}
+        >
+          <div className="admin-split admin-split--aside-left">
+            <div className="admin-slot-list">
+              {[0, 1, 2].map((slot) => {
+                const provider = activeProviders[slot];
+                return <button
+                  type="button"
+                  key={slot}
+                  className={`admin-slot ${selectedSlot === slot ? "is-selected" : ""}`}
+                  onClick={() => setSelectedSlot(slot)}
+                  aria-pressed={selectedSlot === slot}
+                >
+                  <span className="admin-slot__index">{slot + 1}</span>
+                  <span className="admin-slot__body">
+                    <b>{roleLabels[slot]}</b>
+                    <span>{provider ? `${provider.provider_kind} · ${provider.model_id}` : "尚未配置"}</span>
+                  </span>
+                  <span className={`status-chip ${provider?.enabled ? "status-chip--good" : ""}`}>{provider?.enabled ? "启用" : provider ? "停用" : "空"}</span>
+                </button>;
+              })}
+              <div className="admin-route-note">
+                <b>自动降级规则</b>
+                <p>{activeProviders.length ? `当前顺序：${activeProviders.map((provider, index) => `${index + 1}. ${provider.provider_kind}`).join(" → ")}` : "从主模型开始添加，最多配置 3 个。"}</p>
+              </div>
+            </div>
+
+            <div className="admin-form-panel">
+              <header className="admin-form-panel__head">
+                <div>
+                  <b>{chosen ? chosen.provider_kind : `添加${roleLabels[selectedSlot]}`}</b>
+                  <small>配置 {selectedSlot + 1} · {roleLabels[selectedSlot]}{chosen ? ` · ${chosen.model_id}` : ""}</small>
+                </div>
+                <span className={`status-chip ${draft.enabled ? "status-chip--good" : ""}`}>{draft.enabled ? "已启用" : "已停用"}</span>
+              </header>
+
+              <Tabs<ConfigurationMode>
+                tabs={[{ value: "preset", label: "服务商预设" }, { value: "custom", label: "自定义 API" }]}
+                value={mode}
+                onChange={setMode}
+              />
+
+              {mode === "preset" && <div className="admin-preset">
+                <label className="admin-field">模型服务商
+                  <select value={selectedPreset} onChange={(event) => applyPreset(Number(event.target.value))}>
+                    {Object.entries(presetGroups).map(([group, options]) => <optgroup label={group} key={group}>{options.map(({ preset, index }) => <option value={index} key={preset.label}>{preset.label}</option>)}</optgroup>)}
+                  </select>
+                </label>
+                <p>{activePreset.hint}</p>
+                <div className="admin-drawer__row">
+                  <button className="admin-secondary-button" type="button" onClick={() => applyPreset(selectedPreset)}>一键填充类型、模型和 Base URL</button>
+                  {usesRecommendedModel && <span className="status-chip status-chip--good">已使用推荐模型</span>}
+                </div>
+              </div>}
+
+              <div className="admin-field-grid">
+                {mode === "custom" && <label className="admin-field">配置标识
+                  <input value={draft.providerId} onChange={(event) => updateDraft({ providerId: event.target.value })} placeholder="例如 text-custom-1" />
+                </label>}
+                <label className={`admin-field ${mode === "preset" ? "admin-field--wide" : ""}`}>服务商类型
+                  <input value={draft.providerKind} onChange={(event) => updateDraft({ providerKind: event.target.value })} placeholder="deepseek / doubao / qwen / custom" />
+                </label>
+                <label className="admin-field admin-field--wide">
+                  {activePreset.requiresEndpoint ? "Endpoint ID" : "模型名称"}
+                  <span className="admin-field__hint">{activePreset.requiresEndpoint
+                    ? <>从火山方舟控制台的接入点页面复制 Endpoint ID · <a className="admin-field__hint" href="https://console.volcengine.com/ark/region%3Acn-beijing/endpoint?config=%7B%7D" target="_blank" rel="noreferrer">打开接入点管理 ↗</a></>
+                    : "选择已有模型，或手动添加服务商提供的模型名称"}</span>
+                  <div className="admin-field-row">
+                    <select
+                      value={manualModelMode ? "__manual__" : draft.modelId}
+                      onChange={(event) => {
+                        if (event.target.value === "__manual__") { setManualModelMode(true); return; }
+                        setManualModelMode(false);
+                        updateDraft({ modelId: event.target.value });
+                      }}
+                    >
+                      <option value="" disabled>请选择模型</option>
+                      {modelOptions.length > 0 && <optgroup label="内置 / 已保存模型">{modelOptions.map((model) => <option value={model.id} key={model.id}>{model.name}</option>)}</optgroup>}
+                      <option value="__manual__">{activePreset.requiresEndpoint ? "手动填写 Endpoint ID" : "手动添加模型名称"}</option>
+                    </select>
+                    <button className="admin-secondary-button" type="button" disabled={!chosen || isDiscovering} onClick={() => void refreshAvailableModels()}>{isDiscovering ? "更新中…" : "更新模型列表"}</button>
+                  </div>
+                  {manualModelMode && <div className="admin-field-row">
+                    <input value={draft.modelId} onChange={(event) => updateDraft({ modelId: event.target.value })} placeholder={activePreset.requiresEndpoint ? "例如 ep-2026xxxx" : "请输入服务商提供的模型名称"} />
+                    <button className="admin-secondary-button" type="button" onClick={addManualModel}>加入列表</button>
+                  </div>}
+                </label>
+                <label className="admin-field admin-field--wide">API Key
+                  <span className="admin-field__hint">仅加密保存，保存后不会再显示</span>
+                  <input type="password" value={draft.apiKey} onChange={(event) => updateDraft({ apiKey: event.target.value })} placeholder={chosen?.api_key || "请输入 API Key"} autoComplete="new-password" />
+                </label>
+                <label className="admin-field admin-field--wide">Base URL
+                  <input value={draft.baseUrl} placeholder="服务商 API 地址" onChange={(event) => updateDraft({ baseUrl: event.target.value })} />
+                </label>
+              </div>
+
+              <label className="admin-checkbox-row">
+                <input type="checkbox" checked={draft.enabled} onChange={(event) => updateDraft({ enabled: event.target.checked })} />
+                <span>启用此模型</span>
+              </label>
+
+              <div className="admin-form-actions">
+                <button className={`admin-secondary-button ${connectionState === "success" ? "is-success" : connectionState === "verification_required" ? "is-warning" : ""}`} type="button" disabled={!chosen || connectionState === "testing"} onClick={() => void testConnection()}>{connectionState === "testing" ? "连接测试中…" : connectionState === "success" ? "✓ 测试成功" : connectionState === "verification_required" ? "需实际生成验证" : "检测模型状态"}</button>
+                <button className="admin-secondary-button is-danger" type="button" disabled={!chosen} onClick={() => void remove()}>删除</button>
+                <button className="admin-secondary-button" type="button" disabled={isQuickConfiguring} onClick={() => void quickConfigure()}>{isQuickConfiguring ? "配置测试中…" : "保存并测试"}</button>
+                <button className="admin-primary-button" type="button" onClick={() => void save()}>确认配置</button>
+              </div>
+
+              {status && <div className={feedbackClass} role={connectionState === "failure" ? "alert" : "status"}>{status}</div>}
+              <p className="admin-field__hint">安全说明：学生与老师不会接触 API Key，密钥只以加密形式保存在服务端。</p>
+            </div>
+          </div>
+        </AdminSection>
+
+        <div id="model-call-log">
+          <AdminSection
+            title="最近调用与自动切换"
+            description="真实调用记录，用于定位异常、额度用尽和降级情况。"
+            toolbar={<div className="admin-stat-inline">
+              <span>调用 <b>{callStats.total}</b></span>
+              <span>成功率 <b>{callStats.total ? `${callStats.successRate}%` : "—"}</b></span>
+              <span>失败 <b className={callStats.failed ? "is-warning" : ""}>{callStats.failed}</b></span>
+              <a className="admin-button--quiet" href="/admin/providers?tab=quota">查看额度</a>
+            </div>}
+          >
+            {listError && <div className="admin-feedback admin-feedback--danger" role="alert" style={{ marginBottom: 10 }}>读取失败：{listError} <button className="admin-secondary-button" type="button" style={{ marginLeft: 8, height: 26 }} onClick={() => void loadList()}>重试</button></div>}
+            <DataTable
+              rows={calls}
+              columns={callColumns}
+              rowKey={(call) => `${call.created_at}-${call.provider_id}-${call.capability}-${call.outcome}`}
+              loading={listLoading}
+              loadingText="正在读取调用记录…"
+              pageSize={20}
+              empty={<><strong>暂无真实调用记录</strong><span>配置供应商并产生调用后会在这里出现。</span></>}
+              rowActionsLabel="模型调用记录"
+            />
+          </AdminSection>
+        </div>
+      </>}
+    </AdminPageLayout>
+  </AdminShell>;
 }

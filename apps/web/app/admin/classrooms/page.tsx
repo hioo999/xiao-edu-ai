@@ -252,8 +252,18 @@ export default function ClassroomsPage() {
           />
         </AdminSection>
 
-        {membersClassId && <ClassroomMembersPanel classId={membersClassId} onClose={() => setMembersClassId("")} />}
       </AdminPageLayout>
+
+      <Drawer
+        open={Boolean(membersClassId)}
+        title={membersClassId ? `${membersClassId} · 成员与任教` : "成员与任教"}
+        description="入班 / 转班、主讲 / 助教 / 代课及有效期，以及学生班级成员历史。"
+        width={640}
+        onClose={() => setMembersClassId("")}
+        footer={<button className="admin-secondary-button" type="button" onClick={() => setMembersClassId("")}>关闭</button>}
+      >
+        {membersClassId && <ClassroomMembersPanel classId={membersClassId} onClose={() => setMembersClassId("")} />}
+      </Drawer>
 
       <Drawer
         open={createOpen}
