@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { AdminPageLayout, AdminSection } from "../admin-page-layout";
+import { AdminSection } from "../admin-page-layout";
+import { DataTable, type DataTableColumn } from "../data-table";
 import { useConfirm } from "../admin-ui-kit";
 import { useWorkMediaUrl } from "../../../components/use-work-media-url";
 import {
@@ -31,7 +32,6 @@ import {
   WorkOrigin,
 } from "../../../../src/api-client";
 import { resolveWorkCover } from "../../../../src/work-cover";
-import styles from "../../assets/assets.module.css";
 
 /** 「来源」列的展示文案：先说清出处，再补归属人。 */
 const ORIGIN_LABELS: Record<string, string> = { student: "学生创作", teacher_upload: "教师上传", platform: "平台示例" };
@@ -63,8 +63,41 @@ function hasCover(work: CreativeWork): boolean {
 /** 48×36 缩略图：与展厅同一套四级回退，管理端看到的和访客看到的是同一张图。 */
 function WorkThumb({ work }: { work: CreativeWork }) {
   const source = useWorkMediaUrl(resolveWorkCover(work).source);
-  if (source) return <img className={styles.thumb} src={source} alt={`${work.title}封面缩略图`} loading="lazy" />;
-  return <span className={styles.thumbFallback} aria-hidden="true">{KIND_ICONS[work.kind] ?? "✦"}</span>;
+  if (source) return (
+    <img
+      src={source}
+      alt={`${work.title}封面缩略图`}
+      loading="lazy"
+      style={{
+        display: "block",
+        width: 48,
+        height: 36,
+        flex: "0 0 48px",
+        borderRadius: "var(--adm-r-sm)",
+        objectFit: "cover",
+        background: "var(--adm-gray-6)",
+      }}
+    />
+  );
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: "grid",
+        width: 48,
+        height: 36,
+        flex: "0 0 48px",
+        placeItems: "center",
+        borderRadius: "var(--adm-r-sm)",
+        color: "var(--adm-label-2)",
+        background: "var(--adm-gray-6)",
+        fontSize: "var(--adm-fs-footnote)",
+        fontWeight: 600,
+      }}
+    >
+      {KIND_ICONS[work.kind] ?? "✦"}
+    </span>
+  );
 }
 
 export function AssetsImportPanel() {
@@ -365,88 +398,195 @@ export function AssetsImportPanel() {
   const pendingJobs = jobs?.jobs.filter((job) => job.state === "queued" || job.state === "running").length ?? 0;
   const failedJobs = jobs?.jobs.filter((job) => job.state === "failed").length ?? 0;
 
+  const deploymentColumns: Array<DataTableColumn<WorkDeployment>> = [
+    { key: "work", header: "作品", size: "minmax(0,2.2fr)", render: (row) => works.find((work) => work.assetId === row.assetId)?.title ?? row.assetId },
+    { key: "projectType", header: "工程类型", size: "minmax(0,0.8fr)", render: (row) => row.projectType },
+    { key: "dependencies", header: "依赖", size: "minmax(0,1fr)", render: (row) => `${row.manifest.dependencies.length} 项` },
+    { key: "env", header: "环境变量模板", size: "minmax(0,1fr)", render: (row) => Object.keys(row.envTemplate).slice(0, 3).join(", ") || "—" },
+    { key: "database", header: "数据库", size: "minmax(0,1fr)", render: (row) => row.manifest.hasDatabaseHint ? "需要" : "无" },
+    {
+      key: "actions",
+      header: "发布",
+      size: "auto",
+      render: (row) => (
+        <>
+          <small className={`status-chip ${row.state === "published" ? "status-chip--good" : "status-chip--warn"}`}>
+            {row.state === "published" ? "已发布" : "待登记"}
+          </small>
+          <input
+            className="admin-toolbar__select"
+            aria-label={`${row.deploymentId} HTTPS 预览地址`}
+            value={publishUrls[row.deploymentId] ?? row.publishedUrl}
+            onChange={(event) => setPublishUrls((current) => ({ ...current, [row.deploymentId]: event.target.value }))}
+            placeholder="https://example.com"
+          />
+          <button type="button" onClick={() => void publishDeployment(row)}>{row.state === "published" ? "更新地址" : "登记发布"}</button>
+        </>
+      ),
+    },
+  ];
+
+  const workColumns: Array<DataTableColumn<CreativeWork>> = [
+    {
+      key: "work",
+      header: "作品",
+      size: "minmax(0,2.4fr)",
+      render: (work) => (
+        <span style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+          <WorkThumb work={work} />
+          <span style={{ display: "grid", gap: 3, minWidth: 0 }}>
+            <strong>{work.title}</strong>
+            <span className="admin-inline-actions">
+              <span className="status-chip">{COVER_SOURCE_LABELS[work.coverSource ?? "none"] ?? work.coverSource}</span>
+              <span className={`status-chip ${work.summary ? "status-chip--good" : "status-chip--warn"}`}>{work.summary ? "有简介" : "缺简介"}</span>
+              <span className="status-chip">{TITLE_SOURCE_LABELS[titleSourceOf(work)] ?? titleSourceOf(work)}</span>
+              {work.coverLocked && <span className="status-chip status-chip--warn">封面已锁定</span>}
+              {work.summaryLocked && <span className="status-chip status-chip--warn">简介已锁定</span>}
+              {work.coverError && <span className="status-chip status-chip--bad" title={work.coverError}>封面生成失败</span>}
+            </span>
+          </span>
+        </span>
+      ),
+    },
+    { key: "kind", header: "类型", size: "minmax(0,1fr)", render: (work) => work.kind },
+    { key: "origin", header: "来源", size: "minmax(0,1.2fr)", render: (work) => `${workOriginLabel(work)} · ${work.ownerUserId}${work.originRef ? ` · ${work.originRef}` : ""}` },
+    {
+      key: "reviewState",
+      header: "发布状态",
+      size: "minmax(0,1fr)",
+      render: (work) => {
+        const state = work.reviewState === "approved" ? "已发布" : work.reviewState === "rejected" ? "已下架" : "待处理";
+        const tone = work.reviewState === "approved" ? "status-chip--good" : work.reviewState === "rejected" ? "status-chip--bad" : "status-chip--warn";
+        return <span className={`status-chip ${tone}`}>{state}{work.featured ? " · 精选" : ""}</span>;
+      },
+    },
+    {
+      key: "actions",
+      header: "操作",
+      size: "auto",
+      render: (work) => (
+        <>
+          <a href="/admin/showcase">作品管理</a>
+          <button type="button" disabled={busyWorkId === work.assetId} onClick={() => void regenerateCover(work)}>{work.coverLocked ? "重生成封面（已锁定）" : "重生成封面"}</button>
+          <button type="button" disabled={busyWorkId === work.assetId} onClick={() => void regenerateSummary(work)}>{work.summaryLocked ? "重生成简介（已锁定）" : "重生成简介"}</button>
+          <button type="button" disabled={busyWorkId === work.assetId} onClick={() => void normalizeTitle(work)}>规范化标题</button>
+          <button type="button" onClick={() => void remove(work)}>删除</button>
+        </>
+      ),
+    },
+  ];
+
+  const trashColumns: Array<DataTableColumn<CreativeWork>> = [
+    { key: "work", header: "作品", size: "minmax(0,2.4fr)", render: (work) => work.title },
+    { key: "deletedAt", header: "删除时间", size: "minmax(0,1fr)", render: (work) => work.deletedAt ? new Date(work.deletedAt).toLocaleString("zh-CN") : "—" },
+    { key: "deletedBy", header: "删除人", size: "minmax(0,1.2fr)", render: (work) => `${work.deletedBy || "—"}${work.deletedReason ? ` · ${work.deletedReason}` : ""}` },
+    { key: "retention", header: "保留期", size: "minmax(0,1fr)", render: (work) => retainedDays(work) >= retentionDays ? `已超过 ${retentionDays} 天，可彻底删除` : `已保留 ${retainedDays(work)}/${retentionDays} 天` },
+    {
+      key: "actions",
+      header: "操作",
+      size: "auto",
+      render: (work) => (
+        <>
+          <button type="button" onClick={() => void restore(work)}>恢复</button>
+          <button type="button" className="is-danger" onClick={() => void purge(work)}>彻底删除</button>
+        </>
+      ),
+    },
+  ];
+
   return (
     <>
-    <AdminPageLayout eyebrow="ADD WORKS" title="添加作品" description="将管理员准备的作品文件加入平台，再到作品管理中编辑、发布和下架。" actions={<a className="admin-primary-button" href="/admin/courses">上传课件</a>}>
-        <AdminSection title="封面与简介覆盖情况" description="自动生成由后台队列异步执行；失败只写备注，不会影响作品本身的发布状态。" toolbar={<div className={styles.actions}><button type="button" onClick={() => { void refreshStats(); void refreshJobs(); }}>刷新统计</button></div>}>
-          <div className={styles.statsBar}>
-            <div className={styles.statItem}><strong>{stats?.total ?? works.length}</strong><span>作品总数</span></div>
-            <div className={styles.statItem} data-warn={Boolean(stats?.missingCover)}><strong>{stats?.missingCover ?? "—"}</strong><span>缺封面</span></div>
-            <div className={styles.statItem} data-warn={Boolean(stats?.missingSummary)}><strong>{stats?.missingSummary ?? "—"}</strong><span>简介缺失</span></div>
-            <div className={styles.statItem} data-alert={Boolean(stats && stats.todayCoverCalls >= stats.dailyLimit)}><strong>{stats ? `${stats.todayCoverCalls}/${stats.dailyLimit}` : "—"}</strong><span>今日封面 / 上限</span></div>
-            <div className={styles.statItem}><strong>{pendingJobs}</strong><span>排队中</span></div>
-            <div className={styles.statItem} data-alert={failedJobs > 0}><strong>{failedJobs}</strong><span>生成失败</span></div>
-          </div>
-          {(stats?.lastError || failedJobs > 0) && <p className={styles.filterHint}>最近一次失败原因：{stats?.lastError || jobs?.jobs.find((job) => job.state === "failed")?.error || "—"}</p>}
-          <div className={styles.batchBar}>
-            <strong>批量处理</strong>
-            <button type="button" disabled={Boolean(batchBusy)} onClick={() => void runBatch("cover")}>{batchBusy === "cover" ? "正在排队…" : "批量补封面"}</button>
-            <button type="button" disabled={Boolean(batchBusy)} onClick={() => void runBatch("summary")}>{batchBusy === "summary" ? "正在排队…" : "批量补简介"}</button>
-            <button type="button" disabled={Boolean(batchBusy)} onClick={() => void runBatch("title")}>{batchBusy === "title" ? "正在排队…" : "批量规范化标题"}</button>
-            <small>只处理缺封面 / 缺简介的作品；已锁定的会跳过。生成前会先算出预计数量与成本。</small>
-          </div>
-          {jobs && jobs.jobs.length > 0 && <div className={styles.jobBar}>
-            <span>最近生成进度（{jobs.jobs.length} 条）</span>
-            <span>排队 {jobs.jobs.filter((job) => job.state === "queued").length}</span>
-            <span>生成中 {jobs.jobs.filter((job) => job.state === "running").length}</span>
-            <span>已完成 {jobs.jobs.filter((job) => job.state === "succeeded").length}</span>
-            <span className={styles.failed}>失败 {failedJobs}</span>
-          </div>}
-        </AdminSection>
+      <AdminSection
+        title="封面与简介覆盖情况"
+        description="自动生成由后台队列异步执行；失败只写备注，不会影响作品本身的发布状态。"
+        toolbar={<button className="admin-secondary-button" type="button" onClick={() => { void refreshStats(); void refreshJobs(); }}>刷新统计</button>}
+      >
+        <div className="admin-metrics">
+          <article><strong>{stats?.total ?? works.length}</strong><span>作品总数</span></article>
+          <article><strong className={stats?.missingCover ? "admin-status--warn" : undefined}>{stats?.missingCover ?? "—"}</strong><span>缺封面</span></article>
+          <article><strong className={stats?.missingSummary ? "admin-status--warn" : undefined}>{stats?.missingSummary ?? "—"}</strong><span>简介缺失</span></article>
+          <article><strong className={stats && stats.todayCoverCalls >= stats.dailyLimit ? "admin-status--danger" : undefined}>{stats ? `${stats.todayCoverCalls}/${stats.dailyLimit}` : "—"}</strong><span>今日封面 / 上限</span></article>
+          <article><strong>{pendingJobs}</strong><span>排队中</span></article>
+          <article><strong className={failedJobs > 0 ? "admin-status--danger" : undefined}>{failedJobs}</strong><span>生成失败</span></article>
+        </div>
+        {(stats?.lastError || failedJobs > 0) && <p className="admin-section__note">最近一次失败原因：{stats?.lastError || jobs?.jobs.find((job) => job.state === "failed")?.error || "—"}</p>}
+        <div className="admin-toolbar" role="group" aria-label="批量处理">
+          <strong>批量处理</strong>
+          <button className="admin-secondary-button" type="button" disabled={Boolean(batchBusy)} onClick={() => void runBatch("cover")}>{batchBusy === "cover" ? "正在排队…" : "批量补封面"}</button>
+          <button className="admin-secondary-button" type="button" disabled={Boolean(batchBusy)} onClick={() => void runBatch("summary")}>{batchBusy === "summary" ? "正在排队…" : "批量补简介"}</button>
+          <button className="admin-secondary-button" type="button" disabled={Boolean(batchBusy)} onClick={() => void runBatch("title")}>{batchBusy === "title" ? "正在排队…" : "批量规范化标题"}</button>
+          <small>只处理缺封面 / 缺简介的作品；已锁定的会跳过。生成前会先算出预计数量与成本。</small>
+        </div>
+        {jobs && jobs.jobs.length > 0 && <div className="admin-inline-actions">
+          <span className="status-chip">最近生成进度（{jobs.jobs.length} 条）</span>
+          <span className="status-chip">排队 {jobs.jobs.filter((job) => job.state === "queued").length}</span>
+          <span className="status-chip">生成中 {jobs.jobs.filter((job) => job.state === "running").length}</span>
+          <span className="status-chip status-chip--good">已完成 {jobs.jobs.filter((job) => job.state === "succeeded").length}</span>
+          <span className="status-chip status-chip--bad">失败 {failedJobs}</span>
+        </div>}
+      </AdminSection>
 
-        <AdminSection title="添加作品文件" description="HTML 用于静态网页，ZIP 用于保存含数据库或后端的 Web 工程；PDF / DOCX / PPTX 作为课件进展厅，导入后会自动生成封面与简介。"><div className="settings-form"><label>作品名称（可选）<input value={uploadTitle} onChange={(event) => setUploadTitle(event.target.value)} placeholder="例如：太阳系探索网站" /></label><label>归属学生（可选，可搜索选择）<input value={studentQuery} onChange={(event) => setStudentQuery(event.target.value)} placeholder="输入学生账号或用户 ID 搜索" /><select value={targetStudentId} onChange={(event) => setTargetStudentId(event.target.value)}><option value="">不归属：作为平台作品</option>{visibleStudents.map((student) => <option key={student.userId} value={student.userId}>{student.username} · {student.classId ?? "未分班"}</option>)}</select></label><label className="api-editor__switches"><input type="checkbox" checked={publishExample} disabled={Boolean(targetStudentId)} onChange={(event) => setPublishExample(event.target.checked)} /> 作为平台作品：导入后直接精选上架到学生作品墙</label><label>选择文件（可多选）<input ref={fileInput} type="file" multiple accept=".html,.htm,.zip,.pdf,.docx,.pptx,text/html,application/zip,application/pdf" /></label><button type="button" className="admin-primary-button" disabled={uploading} onClick={() => void upload()}>{uploading ? "正在上传…" : "添加到作品库"}</button></div>{uploadError && <div className="admin-feedback" role="alert">{uploadError}</div>}{lastUploaded && <div className="admin-empty-action"><span>下一步：为「{lastUploaded.title}」补全标题、封面、年级和展示范围。</span><a className="admin-primary-button" href={`/admin/showcase?edit=${encodeURIComponent(lastUploaded.assetId)}`}>去编辑这件作品的资料 →</a></div>}</AdminSection>
+      <AdminSection
+        title="添加作品文件"
+        description="HTML 用于静态网页，ZIP 用于保存含数据库或后端的 Web 工程；PDF / DOCX / PPTX 作为课件进展厅，导入后会自动生成封面与简介。"
+        toolbar={<a className="admin-primary-button" href="/admin/courses">上传课件</a>}
+      >
+        <div className="settings-form">
+          <label>作品名称（可选）<input value={uploadTitle} onChange={(event) => setUploadTitle(event.target.value)} placeholder="例如：太阳系探索网站" /></label>
+          <label>归属学生（可选，可搜索选择）<input value={studentQuery} onChange={(event) => setStudentQuery(event.target.value)} placeholder="输入学生账号或用户 ID 搜索" /><select value={targetStudentId} onChange={(event) => setTargetStudentId(event.target.value)}><option value="">不归属：作为平台作品</option>{visibleStudents.map((student) => <option key={student.userId} value={student.userId}>{student.username} · {student.classId ?? "未分班"}</option>)}</select></label>
+          <label className="admin-checkbox-row"><input type="checkbox" checked={publishExample} disabled={Boolean(targetStudentId)} onChange={(event) => setPublishExample(event.target.checked)} /> 作为平台作品：导入后直接精选上架到学生作品墙</label>
+          <label>选择文件（可多选）<input ref={fileInput} type="file" multiple accept=".html,.htm,.zip,.pdf,.docx,.pptx,text/html,application/zip,application/pdf" /></label>
+          <button type="button" className="admin-primary-button" disabled={uploading} onClick={() => void upload()}>{uploading ? "正在上传…" : "添加到作品库"}</button>
+        </div>
+        {uploadError && <div className="admin-feedback" role="alert">{uploadError}</div>}
+        {lastUploaded && <div className="admin-empty-action"><span>下一步：为「{lastUploaded.title}」补全标题、封面、年级和展示范围。</span><a className="admin-primary-button" href={`/admin/showcase?edit=${encodeURIComponent(lastUploaded.assetId)}`}>去编辑这件作品的资料 →</a></div>}
+      </AdminSection>
 
-        {visibleDeployments.length > 0 && <AdminSection title="作品预览登记" description="ZIP 包只做安全保存和解析，不会在平台服务器直接执行。请在独立沙箱或云服务部署，再登记 HTTPS 预览地址。"><div className="admin-log-table" data-cols="6"><div className="admin-log-head"><span>作品</span><span>工程类型</span><span>依赖</span><span>环境变量模板</span><span>数据库</span><span>发布</span></div>{visibleDeployments.map((deployment) => <div key={deployment.deploymentId}><span>{works.find((work) => work.assetId === deployment.assetId)?.title ?? deployment.assetId}</span><span>{deployment.projectType}</span><span>{deployment.manifest.dependencies.length} 项</span><span>{Object.keys(deployment.envTemplate).slice(0, 3).join(", ") || "—"}</span><span>{deployment.manifest.hasDatabaseHint ? "需要" : "无"}</span><span><small>{deployment.state === "published" ? "已发布" : "待登记"}</small><input aria-label={`${deployment.deploymentId} HTTPS 预览地址`} value={publishUrls[deployment.deploymentId] ?? deployment.publishedUrl} onChange={(event) => setPublishUrls((current) => ({ ...current, [deployment.deploymentId]: event.target.value }))} placeholder="https://example.com" /><button type="button" onClick={() => void publishDeployment(deployment)}>{deployment.state === "published" ? "更新地址" : "登记发布"}</button></span></div>)}</div></AdminSection>}
+      {visibleDeployments.length > 0 && <AdminSection title="作品预览登记" description="ZIP 包只做安全保存和解析，不会在平台服务器直接执行。请在独立沙箱或云服务部署，再登记 HTTPS 预览地址。">
+        <DataTable
+          rows={visibleDeployments}
+          columns={deploymentColumns}
+          rowKey={(row) => row.deploymentId}
+          pageSize={10}
+          rowActionsLabel="作品预览登记"
+          empty={<><strong>暂无部署登记</strong><span>导入 ZIP 工程后，在这里登记 HTTPS 预览地址。</span></>}
+        />
+      </AdminSection>}
 
-        <AdminSection
-          title="作品库"
-          description="作品可在作品管理中发布和维护；删除会把作品移入下面的回收站，30 天内可恢复。"
-          toolbar={<>
-            <label className="admin-toolbar__select">类型筛选<select value={filter} disabled={loading} onChange={(event) => setFilter(event.target.value)}><option value="all">全部类型</option><option value="webpage">网页</option><option value="image">图片</option><option value="music">音乐</option><option value="video">视频</option><option value="document">课件</option><option value="text">文字</option></select></label>
-            <label className="admin-toolbar__select">来源筛选<select value={originFilter} disabled={loading} onChange={(event) => setOriginFilter(event.target.value as WorkOrigin | "all")}><option value="all">全部来源</option><option value="student">学生创作</option><option value="teacher_upload">教师上传</option><option value="platform">平台示例</option></select></label>
-            <label className="admin-toolbar__select">封面<select value={coverFilter} disabled={loading} onChange={(event) => setCoverFilter(event.target.value as "all" | "has" | "missing")}><option value="all">全部封面状态</option><option value="has">已有封面</option><option value="missing">缺封面</option></select></label>
-            <label className="admin-toolbar__select">简介<select value={summaryFilter} disabled={loading} onChange={(event) => setSummaryFilter(event.target.value as "all" | "has" | "missing")}><option value="all">全部简介状态</option><option value="has">已有简介</option><option value="missing">简介缺失</option></select></label>
-            <label className="admin-toolbar__select">标题来源<select value={titleFilter} disabled={loading} onChange={(event) => setTitleFilter(event.target.value)}><option value="all">全部标题来源</option><option value="legacy">历史标题</option><option value="manual">人工命名</option><option value="filename_clean">文件名规范化</option><option value="fallback">自动兜底</option></select></label>
-          </>}
-        >
-          {status && <div className="admin-feedback" role="status">{status}</div>}
-          <div className="admin-log-table">
-            <div className="admin-log-head"><span>作品</span><span>类型</span><span>来源</span><span>发布状态</span><span>操作</span></div>
-            {loading ? <div><span>正在读取作品库…</span><span>—</span><span>—</span><span>—</span><span>—</span></div> : visibleWorks.map((work) => (
-              <div key={work.assetId}>
-                <span className={styles.workCell}>
-                  <WorkThumb work={work} />
-                  <span className={styles.cellText}>
-                    <span className={styles.workTitle}>{work.title}</span>
-                    <span className={styles.tagRow}>
-                      <span className={styles.tag}>{COVER_SOURCE_LABELS[work.coverSource ?? "none"] ?? work.coverSource}</span>
-                      <span className={styles.tag}>{work.summary ? "有简介" : "缺简介"}</span>
-                      <span className={styles.tag}>{TITLE_SOURCE_LABELS[titleSourceOf(work)] ?? titleSourceOf(work)}</span>
-                      {work.coverLocked && <span className={`${styles.tag} ${styles.tagLocked}`}>封面已锁定</span>}
-                      {work.summaryLocked && <span className={`${styles.tag} ${styles.tagLocked}`}>简介已锁定</span>}
-                      {work.coverError && <span className={`${styles.tag} ${styles.tagError}`} title={work.coverError}>封面生成失败</span>}
-                    </span>
-                  </span>
-                </span>
-                <span>{work.kind}</span>
-                <span>{workOriginLabel(work)} · {work.ownerUserId}{work.originRef ? ` · ${work.originRef}` : ""}</span>
-                <span>{work.reviewState === "approved" ? "已发布" : work.reviewState === "rejected" ? "已下架" : "待处理"}{work.featured ? " · 精选" : ""}</span>
-                <span className={styles.actions}>
-                  <a href="/admin/showcase">作品管理</a>
-                  <button type="button" disabled={busyWorkId === work.assetId} onClick={() => void regenerateCover(work)}>{work.coverLocked ? "重生成封面（已锁定）" : "重生成封面"}</button>
-                  <button type="button" disabled={busyWorkId === work.assetId} onClick={() => void regenerateSummary(work)}>{work.summaryLocked ? "重生成简介（已锁定）" : "重生成简介"}</button>
-                  <button type="button" disabled={busyWorkId === work.assetId} onClick={() => void normalizeTitle(work)}>规范化标题</button>
-                  <button type="button" onClick={() => void remove(work)}>删除</button>
-                </span>
-              </div>
-            ))}
-            {!loading && visibleWorks.length === 0 && <div className="admin-empty-action"><span>暂无符合条件的作品</span><a href="/admin/showcase">去作品管理 →</a></div>}
-          </div>
-          <p className={styles.filterHint}>当前筛选出 {visibleWorks.length} 件 / 共 {works.length} 件。缩略图与展厅使用同一套封面回退规则，这里看到的就是访客看到的。</p>
-        </AdminSection>
+      <AdminSection
+        title="作品库"
+        description="作品可在作品管理中发布和维护；删除会把作品移入下面的回收站，30 天内可恢复。"
+        toolbar={<div className="admin-toolbar-group">
+          <label className="admin-toolbar__select">类型筛选<select value={filter} disabled={loading} onChange={(event) => setFilter(event.target.value)}><option value="all">全部类型</option><option value="webpage">网页</option><option value="image">图片</option><option value="music">音乐</option><option value="video">视频</option><option value="document">课件</option><option value="text">文字</option></select></label>
+          <label className="admin-toolbar__select">来源筛选<select value={originFilter} disabled={loading} onChange={(event) => setOriginFilter(event.target.value as WorkOrigin | "all")}><option value="all">全部来源</option><option value="student">学生创作</option><option value="teacher_upload">教师上传</option><option value="platform">平台示例</option></select></label>
+          <label className="admin-toolbar__select">封面<select value={coverFilter} disabled={loading} onChange={(event) => setCoverFilter(event.target.value as "all" | "has" | "missing")}><option value="all">全部封面状态</option><option value="has">已有封面</option><option value="missing">缺封面</option></select></label>
+          <label className="admin-toolbar__select">简介<select value={summaryFilter} disabled={loading} onChange={(event) => setSummaryFilter(event.target.value as "all" | "has" | "missing")}><option value="all">全部简介状态</option><option value="has">已有简介</option><option value="missing">简介缺失</option></select></label>
+          <label className="admin-toolbar__select">标题来源<select value={titleFilter} disabled={loading} onChange={(event) => setTitleFilter(event.target.value)}><option value="all">全部标题来源</option><option value="legacy">历史标题</option><option value="manual">人工命名</option><option value="filename_clean">文件名规范化</option><option value="fallback">自动兜底</option></select></label>
+        </div>}
+      >
+        {status && <div className="admin-feedback" role="status">{status}</div>}
+        <DataTable
+          rows={visibleWorks}
+          columns={workColumns}
+          rowKey={(work) => work.assetId}
+          loading={loading}
+          loadingText="正在读取作品库…"
+          rowActionsLabel="作品库"
+          empty={<><strong>暂无符合条件的作品</strong><a href="/admin/showcase">去作品管理 →</a></>}
+        />
+        <p className="admin-section__note">当前筛选出 {visibleWorks.length} 件 / 共 {works.length} 件。缩略图与展厅使用同一套封面回退规则，这里看到的就是访客看到的。</p>
+      </AdminSection>
 
-        <AdminSection title="回收站" description={`已删除的作品会在这里保留 ${retentionDays} 天，期间可以随时恢复；超过保留期后建议彻底删除。`}><div className="admin-log-table"><div className="admin-log-head"><span>作品</span><span>删除时间</span><span>删除人</span><span>保留期</span><span>操作</span></div>{trashed.map((work) => <div key={work.assetId}><span>{work.title}</span><span>{work.deletedAt ? new Date(work.deletedAt).toLocaleString("zh-CN") : "—"}</span><span>{work.deletedBy || "—"}{work.deletedReason ? ` · ${work.deletedReason}` : ""}</span><span>{retainedDays(work) >= retentionDays ? `已超过 ${retentionDays} 天，可彻底删除` : `已保留 ${retainedDays(work)}/${retentionDays} 天`}</span><span><button type="button" onClick={() => void restore(work)}>恢复</button><button type="button" className="is-danger" onClick={() => void purge(work)}>彻底删除</button></span></div>)}{trashed.length === 0 && <div className="admin-empty-action"><span>回收站是空的</span><a href="/admin/showcase">去作品管理 →</a></div>}</div></AdminSection>
-      </AdminPageLayout>
+      <AdminSection title="回收站" description={`已删除的作品会在这里保留 ${retentionDays} 天，期间可以随时恢复；超过保留期后建议彻底删除。`}>
+        <DataTable
+          rows={trashed}
+          columns={trashColumns}
+          rowKey={(work) => work.assetId}
+          pageSize={10}
+          rowActionsLabel="回收站"
+          empty={<><strong>回收站是空的</strong><a href="/admin/showcase">去作品管理 →</a></>}
+        />
+      </AdminSection>
       {confirm.node}
     </>
   );

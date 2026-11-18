@@ -50,6 +50,47 @@ test("admin inner pages use a shared hierarchy", async () => {
   assert.doesNotMatch(tableBlock, /max-height/);
 });
 
+test("e2e assertions follow the merged admin routes and headings", async () => {
+  const source = await readFile(new URL("../e2e/admin-teacher-flows.spec.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /\/admin\/operations/);
+  assert.match(source, /\/admin\/providers\?tab=runtime/);
+  assert.doesNotMatch(source, /heading", \{ name: "账号目录", level: 1 \}/);
+  assert.match(source, /heading", \{ name: "账号管理", level: 1 \}/);
+  assert.match(source, /heading", \{ name: "内容安全" \}/);
+  assert.match(source, /name: "保存资料"/);
+});
+
+test("classroom schedule weekdays match backend 0-based weekday()", async () => {
+  const page = await readFile(new URL("../app/admin/classrooms/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /0=周一/);
+  assert.match(page, /useState<number\[\]>\(\[0, 1, 2, 3, 4\]\)/);
+  assert.match(page, /schedule\?\.weekdays \?\? \[0, 1, 2, 3, 4\]/);
+  assert.match(page, /checked=\{weekdays\.includes\(index\)\}/);
+});
+
+test("moderation surfaces service errors instead of faking a policy hit", async () => {
+  const page = await readFile(new URL("../app/admin/moderation/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /检测失败：/);
+  assert.doesNotMatch(page, /catch \{\s*setTestResult\("已拦截：内容命中安全策略。"\)/);
+});
+
+test("admin theme starts light and switches via an explicit control", async () => {
+  const theme = await readFile(new URL("../app/admin/components/admin-theme.tsx", import.meta.url), "utf8");
+  const shell = await readFile(new URL(SHELL, import.meta.url), "utf8");
+  const styles = await readFile(new URL(ADMIN_CSS, import.meta.url), "utf8");
+  const layout = await readFile(new URL("../app/admin/layout.tsx", import.meta.url), "utf8");
+
+  assert.match(theme, /let currentTheme: AdminTheme = "light"/);
+  assert.match(theme, /localStorage\.getItem\(STORAGE_KEY\)/);
+  assert.match(theme, /dataset\.adminTheme = theme/);
+  assert.match(layout, /<AdminThemeProvider>/);
+  assert.match(shell, /className="admin-theme-toggle"/);
+  assert.match(shell, /切换到明亮模式/);
+  // 暗色不再跟随系统，必须由顶栏开关写入的 data 属性触发。
+  assert.doesNotMatch(styles, /@media \(prefers-color-scheme: dark\)/);
+  assert.match(styles, /:root\[data-admin-theme="dark"\]/);
+});
+
 test("admin visual system isolates reused course content from student styling", async () => {
   const styles = await readFile(new URL(ADMIN_CSS, import.meta.url), "utf8");
   const layout = await readFile(new URL("../app/admin/layout.tsx", import.meta.url), "utf8");

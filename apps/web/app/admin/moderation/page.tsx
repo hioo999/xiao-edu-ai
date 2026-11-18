@@ -48,8 +48,8 @@ export default function ModerationAdminPage() {
     try {
       const result = await checkModerationContent(session.accessToken, testContent, testMode);
       setTestResult(result.decision === "allowed" ? "检测通过：内容允许发布。" : "已拦截：内容命中安全策略。");
-    } catch {
-      setTestResult("已拦截：内容命中安全策略。");
+    } catch (error) {
+      setTestResult(`检测失败：${error instanceof Error ? error.message : "内容安全服务暂时不可用，请稍后重试。"}`);
     }
   }
 

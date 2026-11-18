@@ -21,15 +21,15 @@ async function loginAsTeacher(page: import("@playwright/test").Page) {
 test("administrator reaches account, moderation, and operations sections", async ({ page }) => {
   await loginAsAdmin(page);
   await page.goto("/admin/users");
-  await expect(page.getByRole("heading", { name: "账号目录", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "账号管理", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "批量启用" })).toBeVisible();
 
   await page.goto("/admin/moderation");
-  await expect(page.getByRole("heading", { name: "安全审核" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "内容安全" })).toBeVisible();
   await expect(page.getByRole("button", { name: "保存策略" })).toBeVisible();
 
-  await page.goto("/admin/operations");
-  await expect(page.getByRole("heading", { name: "系统运维" })).toBeVisible();
+  await page.goto("/admin/providers?tab=runtime");
+  await expect(page.getByRole("heading", { name: "运行保障" })).toBeVisible();
   await expect(page.getByRole("button", { name: "刷新状态" })).toBeVisible();
 });
 
@@ -95,8 +95,8 @@ test("administrator can edit showcase metadata and upload inputs are available",
   await page.getByLabel("作品名称").fill("魔法书翻开");
   await page.getByLabel("作品说明（每行一步）").fill("选择主题");
   await page.getByLabel("设为示例作品").check();
-  await page.getByRole("button", { name: "保存作品资料" }).click();
-  await expect(page.getByText("作品资料已保存，学生端会立即按新信息展示。")).toBeVisible();
+  await page.getByRole("button", { name: "保存资料" }).click();
+  await expect(page.getByText("作品资料已保存", { exact: true })).toBeVisible();
 });
 
 test("administrator can register a safe HTTPS preview for an imported web project", async ({ page }) => {

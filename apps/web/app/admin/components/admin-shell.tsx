@@ -14,15 +14,18 @@ import {
   LoaderCircle,
   LogOut,
   Menu,
+  Moon,
   Palette,
   School,
   Settings,
   ShieldCheck,
+  Sun,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
 
 import { checkPlatformHealth, clearSession, currentSession, PlatformSession } from "../../../src/api-client";
+import { useAdminTheme } from "./admin-theme";
 
 type AdminNavItem = { href: string; label: string; icon: LucideIcon };
 
@@ -99,6 +102,7 @@ function resolveActiveHref(pathname: string): string {
  */
 export function AdminShell({ children, active }: { children: ReactNode; active?: string }) {
   void active;
+  const { theme, toggle } = useAdminTheme();
   const [collapsed, setCollapsed] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [session, setSession] = useState<PlatformSession | null>(null);
@@ -215,6 +219,16 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
             <span className="admin-breadcrumb">{activeLabel}</span>
           </div>
           <div className="admin-topbar__actions">
+            <button
+              className="admin-theme-toggle"
+              type="button"
+              onClick={toggle}
+              aria-label={theme === "light" ? "切换到暗色模式" : "切换到明亮模式"}
+              title={theme === "light" ? "切换到暗色模式" : "切换到明亮模式"}
+            >
+              {theme === "light" ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
+              <span>{theme === "light" ? "暗色" : "明亮"}</span>
+            </button>
             <span className={`admin-live-dot ${isHealthy === false ? "is-degraded" : ""}`} role="status">
               <Activity size={12} aria-hidden="true" />
               {isHealthy === null ? "检查中" : isHealthy ? "运行正常" : "连接异常"}

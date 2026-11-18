@@ -11,7 +11,7 @@ test("提示词润色后台可恢复课堂推荐样本", async () => {
   assert.match(page, /恢复默认/);
   assert.match(page, /resetPromptPolishPolicy/);
   assert.match(client, /policies\/\$\{capability\}\/reset/);
-  assert.match(page, /AdminPageLayout/);
+  assert.match(page, /AdminSection/);
   assert.match(page, /aria-label=\{`\$\{policy\.name\}提示词模板`\}/);
   assert.match(page, /rows=\{12\}/);
 });

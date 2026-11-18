@@ -2,8 +2,9 @@
 
 import { FormEvent, useEffect, useState } from "react";
 
-import { AdminPageLayout, AdminSection } from "../admin-page-layout";
-import { Pagination, PromptDialog, useAdminToast } from "../admin-ui-kit";
+import { AdminSection } from "../admin-page-layout";
+import { DataTable, type DataTableColumn } from "../data-table";
+import { PromptDialog, useAdminToast } from "../admin-ui-kit";
 import {
   currentSession,
   grantStudentCredits,
@@ -18,7 +19,6 @@ import {
 } from "../../../../src/api-client";
 
 export function AccountBatchPanel() {
-  const [listPage, setListPage] = useState(1);
   const [prefix, setPrefix] = useState("student");
   const [count, setCount] = useState(30);
   const [initialCredits, setInitialCredits] = useState(100);
@@ -137,75 +137,116 @@ export function AccountBatchPanel() {
     }
   }
 
-  const PAGE_SIZE = 20;
-  const pageCount = Math.max(1, Math.ceil(managed.length / PAGE_SIZE));
-  const currentPage = Math.min(listPage, pageCount);
-  const pagedManaged = managed.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const columns: Array<DataTableColumn<ManagedStudent>> = [
+    { key: "username", header: "学生账号", size: "minmax(0,1fr)", render: (row) => row.username },
+    {
+      key: "classStatus",
+      header: "班级 / 状态",
+      size: "minmax(0,1.3fr)",
+      render: (row) => <>{row.classId ?? "未分班"} · {row.enabled ? "已启用" : "已停用"}{row.expired ? " · 已过期" : row.expiresAt ? ` · 至 ${new Date(row.expiresAt).toLocaleString("zh-CN", { hour12: false })}` : " · 永久"}</>,
+    },
+    {
+      key: "userId",
+      header: "账号 ID",
+      size: "minmax(0,1.1fr)",
+      render: (row) => <>{row.userId}<small> · 余额 {row.creditBalance ?? "未设置"} 积分</small></>,
+    },
+    {
+      key: "actions",
+      header: "操作",
+      size: "minmax(0,1.8fr)",
+      render: (row) => (
+        <>
+          <button type="button" onClick={() => void showCreditDetail(row)}>积分明细</button>
+          <button type="button" onClick={() => void toggle(row)}>{row.enabled ? "停用" : "启用"}</button>
+          <button type="button" onClick={() => void setPasswordTarget(row)}>重置密码</button>
+          <button type="button" onClick={() => void setExpiryTarget(row)}>设置有效期</button>
+          <button type="button" onClick={() => void setCreditTarget(row)}>增加积分</button>
+        </>
+      ),
+    },
+  ];
 
   return (
-    <AdminPageLayout eyebrow="STUDENT ACCOUNT DISTRIBUTION" title="学生账号分发" description="按班级和数量批量生成学生账号，分配班级并安全导出初始凭据。" actions={<a className="admin-button--quiet" href="/admin/users">管理老师账号</a>}>
-        <AdminSection title="按规则生成账号" description="当前版本按班级、数量和账号前缀生成账号；生成后可下载本批次凭据并单独处理账号。">
-          <form className="settings-form" onSubmit={submit}>
-            <label>账号前缀<input value={prefix} onChange={(event) => setPrefix(event.target.value)} required /></label>
-            <label>生成数量<input type="number" min="1" max="200" value={count} onChange={(event) => setCount(Number(event.target.value))} required /></label>
-            <label>班级编号<input value={classId} onChange={(event) => setClassId(event.target.value)} required /></label>
-            <label>统一初始密码<input type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-            <label>初始 AI 额度（可选）<input type="number" min="0" max="1000000" value={initialCredits} onChange={(event) => setInitialCredits(Number(event.target.value))} required /><small>仅在平台启用 AI 创作时使用；不影响账号登录和内容分发。</small></label>
-            <label>统一截止时间（可选）<input type="datetime-local" value={batchExpiry} onChange={(event) => setBatchExpiry(event.target.value)} /></label>
-            <button className="admin-primary-button" type="submit">生成并预览结果</button>
-          </form>
-          {students.length > 0 && <div className="admin-feedback"><strong>批次 {batchId}</strong> · {batchCreatedAt} · 已生成 {students.length} 个账号。初始密码只在本次生成结果中显示。<button type="button" onClick={downloadCredentials}>下载本批次凭据 CSV</button></div>}
-          {status && <div className="admin-feedback">{status}</div>}
-          <div className="settings-form admin-filter-form">
-            <label>搜索账号<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="账号或用户 ID" /></label>
-            <label>班级筛选<input value={filterClassId} onChange={(event) => setFilterClassId(event.target.value)} placeholder="例如 class-001" /></label>
-            <label>状态筛选<select value={filterState} onChange={(event) => setFilterState(event.target.value as typeof filterState)}><option value="all">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option><option value="expired">已过期</option></select></label>
-          </div>
-        </AdminSection>
-        <div className="account-health-strip"><article><small>当前结果</small><strong>{accountStats.total}</strong><span>个账号</span></article><article className="is-ready"><small>正常启用</small><strong>{accountStats.enabled}</strong><span>可正常进入平台</span></article><article className={accountStats.disabled ? "is-warning" : "is-ready"}><small>已停用</small><strong>{accountStats.disabled}</strong><span>需要重新启用或确认</span></article><article className={accountStats.expired ? "is-warning" : "is-ready"}><small>已过期</small><strong>{accountStats.expired}</strong><span>建议更新有效期</span></article></div>
-        <AdminSection title="学生账号目录" description={`${managed.length} 个账号匹配当前筛选条件。`}>          <div className="admin-log-table" data-cols="4">
-            <div className="admin-log-head"><span>学生账号</span><span>班级 / 状态</span><span>账号 ID</span><span>操作</span></div>
-            {pagedManaged.map((student) => <div key={student.username}><span>{student.username}</span><span>{student.classId ?? "未分班"} · {student.enabled ? "已启用" : "已停用"}{student.expired ? " · 已过期" : student.expiresAt ? ` · 至 ${new Date(student.expiresAt).toLocaleString("zh-CN", { hour12: false })}` : " · 永久"}</span><span>{student.userId}<small> · 余额 {student.creditBalance ?? "未设置"} 积分</small></span><span><button type="button" onClick={() => void showCreditDetail(student)}>积分明细</button><button type="button" onClick={() => void toggle(student)}>{student.enabled ? "停用" : "启用"}</button><button type="button" onClick={() => setPasswordTarget(student)}>重置密码</button><button type="button" onClick={() => setExpiryTarget(student)}>设置有效期</button><button type="button" onClick={() => setCreditTarget(student)}>增加积分</button></span></div>)}
-          </div>{managed.length > 0 && <Pagination page={currentPage} pageCount={pageCount} total={managed.length} pageSize={PAGE_SIZE} onPageChange={setListPage} />}
-        </AdminSection>
-        {creditDetail && <div className="admin-feedback"><strong>{creditDetail.username} 的积分明细：</strong> 总额度 {creditDetail.granted} · 已消耗 {creditDetail.spent} · 预占用 {creditDetail.reserved} · 剩余 {creditDetail.balance}<button type="button" onClick={() => setCreditDetail(null)}>关闭</button></div>}
-
-        <PromptDialog
-          open={passwordTarget !== null}
-          title={`重置 ${passwordTarget?.username ?? ""} 的密码`}
-          description="不少于 8 位。重置后该账号的原登录会话立即失效。"
-          label="新密码"
-          type="password"
-          confirmText="确认重置"
-          onSubmit={(value) => { if (passwordTarget) void resetPassword(passwordTarget, value); }}
-          onCancel={() => setPasswordTarget(null)}
+    <>
+      <AdminSection title="按规则生成账号" description="当前版本按班级、数量和账号前缀生成账号；生成后可下载本批次凭据并单独处理账号。">
+        <form className="settings-form" onSubmit={submit}>
+          <label>账号前缀<input value={prefix} onChange={(event) => setPrefix(event.target.value)} required /></label>
+          <label>生成数量<input type="number" min="1" max="200" value={count} onChange={(event) => setCount(Number(event.target.value))} required /></label>
+          <label>班级编号<input value={classId} onChange={(event) => setClassId(event.target.value)} required /></label>
+          <label>统一初始密码<input type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          <label>初始 AI 额度（可选）<input type="number" min="0" max="1000000" value={initialCredits} onChange={(event) => setInitialCredits(Number(event.target.value))} required /><small>仅在平台启用 AI 创作时使用；不影响账号登录和内容分发。</small></label>
+          <label>统一截止时间（可选）<input type="datetime-local" value={batchExpiry} onChange={(event) => setBatchExpiry(event.target.value)} /></label>
+          <button className="admin-primary-button" type="submit">生成并预览结果</button>
+        </form>
+        {students.length > 0 && <div className="admin-feedback"><strong>批次 {batchId}</strong> · {batchCreatedAt} · 已生成 {students.length} 个账号。初始密码只在本次生成结果中显示。<button type="button" onClick={downloadCredentials}>下载本批次凭据 CSV</button></div>}
+        {status && <div className="admin-feedback">{status}</div>}
+        <div className="settings-form admin-filter-form">
+          <label>搜索账号<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="账号或用户 ID" /></label>
+          <label>班级筛选<input value={filterClassId} onChange={(event) => setFilterClassId(event.target.value)} placeholder="例如 class-001" /></label>
+          <label>状态筛选<select value={filterState} onChange={(event) => setFilterState(event.target.value as typeof filterState)}><option value="all">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option><option value="expired">已过期</option></select></label>
+        </div>
+      </AdminSection>
+      <div className="admin-metrics">
+        <article><span>当前结果</span><strong>{accountStats.total}</strong><p>个账号</p></article>
+        <article><span>正常启用</span><strong>{accountStats.enabled}</strong><p><span className="admin-status--ok">可正常进入平台</span></p></article>
+        <article>
+          <span>已停用</span>
+          <strong>{accountStats.disabled}</strong>
+          <p>{accountStats.disabled ? <span className="admin-status--warn">需要重新启用或确认</span> : "无需处理"}</p>
+        </article>
+        <article>
+          <span>已过期</span>
+          <strong>{accountStats.expired}</strong>
+          <p>{accountStats.expired ? <span className="admin-status--warn">建议更新有效期</span> : "无需处理"}</p>
+        </article>
+      </div>
+      <AdminSection title="学生账号目录" description={`${managed.length} 个账号匹配当前筛选条件。`} toolbar={<a className="admin-button--quiet" href="/admin/users">管理老师账号</a>}>
+        <DataTable
+          rows={managed}
+          columns={columns}
+          rowKey={(row) => row.username}
+          rowActionsLabel="学生账号目录"
+          empty={<><strong>暂无学生账号</strong><span>调整筛选条件，或先生成一批账号。</span></>}
         />
+      </AdminSection>
+      {creditDetail && <div className="admin-feedback"><strong>{creditDetail.username} 的积分明细：</strong> 总额度 {creditDetail.granted} · 已消耗 {creditDetail.spent} · 预占用 {creditDetail.reserved} · 剩余 {creditDetail.balance}<button type="button" onClick={() => setCreditDetail(null)}>关闭</button></div>}
 
-        <PromptDialog
-          open={expiryTarget !== null}
-          title={`${expiryTarget?.username ?? ""} 的账号有效期`}
-          description="到期后该账号无法登录。留空表示永久有效。"
-          label="到期时间"
-          type="datetime-local"
-          defaultValue={expiryTarget?.expiresAt ? new Date(expiryTarget.expiresAt).toISOString().slice(0, 16) : ""}
-          confirmText="保存有效期"
-          onSubmit={(value) => { if (expiryTarget) void setExpiry(expiryTarget, value); }}
-          onCancel={() => setExpiryTarget(null)}
-        />
+      <PromptDialog
+        open={passwordTarget !== null}
+        title={`重置 ${passwordTarget?.username ?? ""} 的密码`}
+        description="不少于 8 位。重置后该账号的原登录会话立即失效。"
+        label="新密码"
+        type="password"
+        confirmText="确认重置"
+        onSubmit={(value) => { if (passwordTarget) void resetPassword(passwordTarget, value); }}
+        onCancel={() => setPasswordTarget(null)}
+      />
 
-        <PromptDialog
-          open={creditTarget !== null}
-          title={`为 ${creditTarget?.username ?? ""} 增加积分`}
-          description="积分会立即计入可用余额，并写入不可修改的流水。"
-          label="增加数量（1–1000000 的整数）"
-          type="number"
-          defaultValue="100"
-          confirmText="增加积分"
-          onSubmit={(value) => { if (creditTarget) void addCredits(creditTarget, value); }}
-          onCancel={() => setCreditTarget(null)}
-        />
-        {toast.node}
-      </AdminPageLayout>
-    
+      <PromptDialog
+        open={expiryTarget !== null}
+        title={`${expiryTarget?.username ?? ""} 的账号有效期`}
+        description="到期后该账号无法登录。留空表示永久有效。"
+        label="到期时间"
+        type="datetime-local"
+        defaultValue={expiryTarget?.expiresAt ? new Date(expiryTarget.expiresAt).toISOString().slice(0, 16) : ""}
+        confirmText="保存有效期"
+        onSubmit={(value) => { if (expiryTarget) void setExpiry(expiryTarget, value); }}
+        onCancel={() => setExpiryTarget(null)}
+      />
+
+      <PromptDialog
+        open={creditTarget !== null}
+        title={`为 ${creditTarget?.username ?? ""} 增加积分`}
+        description="积分会立即计入可用余额，并写入不可修改的流水。"
+        label="增加数量（1–1000000 的整数）"
+        type="number"
+        defaultValue="100"
+        confirmText="增加积分"
+        onSubmit={(value) => { if (creditTarget) void addCredits(creditTarget, value); }}
+        onCancel={() => setCreditTarget(null)}
+      />
+      {toast.node}
+    </>
   );
 }

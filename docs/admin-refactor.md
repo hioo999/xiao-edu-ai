@@ -134,9 +134,9 @@
 - 空态加虚线框，避免两行灰字看着像正文
 - 「保存任教关系」在 0 条时禁用，不再是点了才报错
 
-## 10 暗色模式（2026-11-18）
+## 10 暗色模式（2026-11-18，2026-11-19 改为手动开关）
 
-跟随系统 `prefers-color-scheme`，只覆盖 `--adm-*` token，组件不写第二套样式：
+2026-11-19 起**默认明亮，不再跟随系统**。切换方式见第 12 节；下面列出的暗色 token 取值保持不变，触发条件从 `@media (prefers-color-scheme: dark)` 改为 `:root[data-admin-theme="dark"]`。只覆盖 `--adm-*` token，组件不写第二套样式：
 
 | token | 暗色值 |
 | --- | --- |
@@ -163,3 +163,54 @@
 - `≤560px` 字段单列、下拉+按钮允许换行、能力卡单列
 
 复验 1440 / 1200 / 1024 / 768 / 390 五档 × 11 页，全部 `scrollWidth - innerWidth ≤ 1`。
+
+## 12 主题开关：默认明亮（2026-11-19）
+
+原来暗色跟随系统，用户机器是暗色时后台一进来就是黑的。现在改成显式选择：
+
+- `components/admin-theme.tsx`：模块级 store + `useSyncExternalStore`，默认 `light`，选择写 `localStorage["admin-theme"]`；`AdminThemeProvider` 挂在 `app/admin/layout.tsx` 上，把 `<html data-admin-theme="light|dark">` 写进去，登录页和会话检查页也吃到同一份设置。
+- 顶栏开关 `admin-theme-toggle`：亮色时显示「暗色 / 月亮」，暗色时显示「明亮 / 太阳」；有 `aria-label` 与 `title`，≤560px 只留图标。
+- `admin-ui.css` 第 15 节把暗色规则从 `@media (prefers-color-scheme: dark)` 换成 `:root[data-admin-theme="dark"]`，并补 `color-scheme: dark` 覆盖，避免原生滚动条/输入框仍是亮色。
+- 清理属性放在 Provider 卸载时（`delete document.documentElement.dataset.adminTheme`），离开 `/admin` 段不会给学生端留暗色标记。
+- 测试：`tests/admin-ui.test.ts` 断言默认 light、显式开关、无 `@media (prefers-color-scheme: dark)`。
+
+## 13 下一批待办（2026-11-19 审计）
+
+路由层、导航层、设计 token 层已经收口，剩下的都集中在「合并进 tab 但没重写的旧面板」：
+
+| 优先级 | 位置 | 现状 | 建议 |
+| --- | --- | --- | --- |
+| P0 | `providers/page.tsx:327-329` 的 quota / jobs / runtime | 三个 tab 整页嵌 `QuotasPanel` / `JobsPanel` / `OperationsPanel`，靠 `.admin-embedded` 隐藏二级页头（CSS 1693-1706） | 拆掉嵌套 `AdminPageLayout`，改写为 `AdminSection` + `DataTable` + `Drawer` |
+| P0 | `showcase/page.tsx:203` 的 import | `AssetsImportPanel` 仍全量使用 `assets/assets.module.css`（`styles.thumb` / `statsBar` / `batchBar` / `jobBar` / `workCell` 等） | 迁到 `admin-ui.css` token，删 CSS Module，顺带验暗色 |
+| P0 | `quotas-panel.tsx:49,281,374,378,387` | 内联写死 `#1f8a4c` / `#475569` / `#94a3b8` | 改 `var(--adm-green)` / `var(--adm-label-2)` 等语义色 |
+| P1 | `moderation/page.tsx:65` 的 audit | 嵌 `AuditPanel`，虽已用 `DataTable`，仍是嵌套页头 | 去嵌套，并入父页骨架 |
+| P1 | `users/page.tsx:197` 的 batch、`settings/page.tsx:72` 的 prompts | 分别嵌 `OrganizationsPanel` / `PromptPanel`（即 polish-panel），后者用 `polish-policy-card` 自定义类 | 统一到 `admin-field-grid` / `admin-form-panel` |
+| P1 | `jobs-panel.tsx` | `job-status-strip` 自定义指标条 + 无 `DataTable` 的任务列表 | 改 `admin-metrics` + `DataTable` |
+| P2 | 测试 | 166 条静态断言全过，但无主题切换/暗色的可视化回归 | 补 Playwright：亮暗各截 11 页，扫浅底块与横向溢出 |
+
+旧路径（`assets` / `audit` / `jobs` / `operations` / `organizations` / `polish` / `quotas`）已确认全是 `redirect()`，不需要再动。
+
+补审计发现的四处「不是样式、是功能」问题，优先级高于上表 P1：
+
+| 优先级 | 位置 | 问题 |
+| --- | --- | --- |
+| P0 | `classrooms/page.tsx:36,118,309-315` | 星期复选框用 `index`（0=周一），初值与回显却用 `[1,2,3,4,5]`（后端 0~6 的 Python weekday）。结果默认勾中「周二～周六」，周一漏排；保存值也错位。 |
+| P0 | `e2e/admin-teacher-flows.spec.ts:21-34` | 三条断言已失效：`账号目录`/`安全审核` 不再是 h1，`/admin/operations` 已 302 到 `providers?tab=runtime`，标题「系统运维」还被 `.admin-embedded` 隐藏。E2E 套件实际会红。 |
+| P1 | `moderation/page.tsx:45-53` | `catch { setTestResult("已拦截：内容命中安全策略。") }`——网络错误/服务异常一律伪装成「命中策略」，误判。应区分请求失败与真实决策。 |
+| P1 | `operations-panel.tsx:61`、`quotas-panel.tsx:436` 等 | `log-success` / `log-warning` 类名在 `admin-ui.css` 里没有定义，状态色实际靠浏览器默认，明/暗两套都不可控。统一改 `admin-status--ok/warn` 或补 token 规则。 |
+
+第 10 节「跟随系统」与第 12 节「默认明亮」的文档冲突已在本次一并改正。
+
+### 13.1 同批完工记录（2026-11-19）
+
+上表与四条功能问题已全部处理：
+
+- 两条 P0 功能：`classrooms/page.tsx` 星期统一 0=周一（默认 `[0,1,2,3,4]`）；E2E 改指 `账号管理` / `内容安全` / `providers?tab=runtime` + `运行保障` / `保存资料`，并新增 4 条静态断言防回退。
+- 七个面板全部去掉 `AdminPageLayout`，改成父页 `.admin-embedded` 网格里的 `AdminSection`；`.admin-embedded` 自己承担 16px 间距，不再靠隐藏二级页头。
+- `assets.module.css` 已从 `assets-panel.tsx` 移除，缩略图/统计条/批量条/任务条/作品表全走 token；`assets` 目录里的旧 CSS Module 只剩文件，不再被引用。
+- `jobs` / `operations` / `organizations` / `polish` / `audit` / `quotas` 的 div 表格全进 `DataTable`（含分页、空态、ARIA）；`job-status-strip` / `account-health-strip` 改 `admin-metrics`，`polish-policy-*` 改 `admin-form-panel` / `admin-field-grid`。
+- 额度页硬编码色全换语义 token；`log-success` / `log-warning` 补成 `--adm-green` / `--adm-orange` 的规则；内容安全检测失败改为显示真实错误，不再伪装成「命中策略」。
+- 账号页「批量启用 / 批量停用 / 批量设置有效期」从「选中后才出现」改成常驻 toolbar、未选中时 disabled，避免按钮闪烁，E2E 也能直接找到。
+- 验证：`tsc --noEmit` 干净；前端测试 **169/169**；真实 Chrome 跑 `e2e/admin-teacher-flows.spec.ts` **9/9**；生产构建通过。
+- 浏览器复核：初始 `data-admin-theme=light`、背景 `rgb(242,242,247)`；切暗后 `dark` / `rgb(0,0,0)`，刷新仍为 dark，再切回 light；8 条后台路由 × 1440/1024/390 三档 `scrollWidth - innerWidth` 全部 ≤1。本地无 API 时的 255 条 CORS 报错属预期（E2E 已 mock 接口），非前端异常。
+- 中途发现并修掉一处新溢出：作品导入页筛选组在 1024/390 把页面撑宽 165/215px，原因是 `.admin-toolbar-group` 强制 `nowrap`；内嵌面板改为可换行并限定 `min-width:0` 后归零。

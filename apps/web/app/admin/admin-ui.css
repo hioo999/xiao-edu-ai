@@ -390,6 +390,46 @@
   border-color: var(--adm-red);
 }
 
+/* 主题开关：默认明亮，点一下切暗；窄屏只留图标 */
+.admin-theme-toggle {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border: 1px solid var(--adm-sep);
+  border-radius: var(--adm-r-sm);
+  color: var(--adm-label-2);
+  background: var(--adm-surface);
+  font: inherit;
+  font-size: var(--adm-fs-caption1);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.admin-theme-toggle:hover {
+  color: var(--adm-blue);
+  border-color: var(--adm-blue);
+  background: var(--adm-blue-tint);
+}
+
+.admin-theme-toggle:focus-visible {
+  outline: 3px solid var(--adm-blue-ring);
+  outline-offset: 1px;
+}
+
+@media (max-width: 560px) {
+  .admin-theme-toggle {
+    width: 28px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .admin-theme-toggle span {
+    display: none;
+  }
+}
+
 .admin-content {
   flex: 1 1 auto;
   min-width: 0;
@@ -1261,6 +1301,21 @@
   background: var(--adm-red-tint);
 }
 
+/* 表格内状态文字：统一走语义 token，暗色下不靠浏览器默认色 */
+.admin-status--ok,
+.log-success {
+  color: var(--adm-green);
+}
+
+.admin-status--warn,
+.log-warning {
+  color: var(--adm-orange);
+}
+
+.admin-status--danger {
+  color: var(--adm-red);
+}
+
 .admin-empty-action {
   display: grid;
   gap: 8px;
@@ -1650,7 +1705,45 @@
   cursor: not-allowed;
 }
 
-/* 被合并进 tab 的页面：隐藏它们自己的页头，避免二级标题重复 */
+/* 被合并进 tab 的面板：不再带 AdminPageLayout，容器自己承担纵向间距 */
+.admin-embedded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+/* 内嵌面板的筛选组可能很长，必须允许换行，否则窄屏把整页撑宽 */
+.admin-embedded .admin-section__header {
+  flex-wrap: wrap;
+}
+
+.admin-embedded .admin-section__header > div:first-child {
+  min-width: 0;
+}
+
+.admin-embedded .admin-section__toolbar {
+  flex: 1 1 320px;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.admin-embedded .admin-section__toolbar > .admin-toolbar-group {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.admin-embedded .admin-toolbar__select {
+  max-width: 100%;
+}
+
+@media (max-width: 560px) {
+  .admin-embedded .admin-section__toolbar {
+    justify-content: flex-start;
+  }
+}
+
+/* 仍带旧页头的面板：隐藏它们自己的页头，避免二级标题重复 */
 .admin-embedded .admin-page-layout__header,
 .admin-embedded .model-hub__heading {
   display: none;
@@ -2851,80 +2944,86 @@
 }
 
 /* ============================================================
-   15. 暗色模式
-   跟随系统设置。只改 token，组件不写第二套样式；
+   15. 主题模式
+   默认明亮，不跟随系统。顶栏开关写 <html data-admin-theme>，
+   localStorage 记住选择；只改 token，组件不写第二套样式。
    少量亮色写死的地方（登录页插画、遮罩）在这里单独收口。
    ============================================================ */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --adm-blue: #0a84ff;
-    --adm-blue-hover: #409cff;
-    --adm-blue-tint: rgba(10, 132, 255, 0.16);
-    --adm-blue-ring: rgba(10, 132, 255, 0.42);
-    --adm-green: #30d158;
-    --adm-green-tint: rgba(48, 209, 88, 0.18);
-    --adm-orange: #ff9f0a;
-    --adm-orange-tint: rgba(255, 159, 10, 0.18);
-    --adm-red: #ff453a;
-    --adm-red-tint: rgba(255, 69, 58, 0.18);
+:root[data-admin-theme="dark"] {
+  --adm-blue: #0a84ff;
+  --adm-blue-hover: #409cff;
+  --adm-blue-tint: rgba(10, 132, 255, 0.16);
+  --adm-blue-ring: rgba(10, 132, 255, 0.42);
+  --adm-green: #30d158;
+  --adm-green-tint: rgba(48, 209, 88, 0.18);
+  --adm-orange: #ff9f0a;
+  --adm-orange-tint: rgba(255, 159, 10, 0.18);
+  --adm-red: #ff453a;
+  --adm-red-tint: rgba(255, 69, 58, 0.18);
 
-    --adm-label: #ffffff;
-    --adm-label-2: rgba(235, 235, 245, 0.6);
-    --adm-label-3: rgba(235, 235, 245, 0.42);
-    --adm-gray: #8e8e93;
-    --adm-gray-2: #636366;
-    --adm-gray-3: #48484a;
-    --adm-gray-4: #3a3a3c;
-    --adm-gray-5: #2c2c2e;
-    --adm-gray-6: #2c2c2e;
+  --adm-label: #ffffff;
+  --adm-label-2: rgba(235, 235, 245, 0.6);
+  --adm-label-3: rgba(235, 235, 245, 0.42);
+  --adm-gray: #8e8e93;
+  --adm-gray-2: #636366;
+  --adm-gray-3: #48484a;
+  --adm-gray-4: #3a3a3c;
+  --adm-gray-5: #2c2c2e;
+  --adm-gray-6: #2c2c2e;
 
-    --adm-bg: #000000;
-    --adm-surface: #1c1c1e;
-    --adm-surface-2: #242426;
-    --adm-sep: rgba(84, 84, 88, 0.6);
-    --adm-sep-strong: #38383a;
-    --adm-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
-    --adm-shadow-2: 0 8px 28px rgba(0, 0, 0, 0.6);
-  }
+  --adm-bg: #000000;
+  --adm-surface: #1c1c1e;
+  --adm-surface-2: #242426;
+  --adm-sep: rgba(84, 84, 88, 0.6);
+  --adm-sep-strong: #38383a;
+  --adm-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --adm-shadow-2: 0 8px 28px rgba(0, 0, 0, 0.6);
+}
 
-  /* 侧栏与顶栏比页面底略高一层，避免纯黑糊成一片 */
-  .admin-sidebar {
-    background: #161618;
-  }
+:root[data-admin-theme="dark"] .admin-shell,
+:root[data-admin-theme="dark"] .admin-session-check,
+:root[data-admin-theme="dark"] .admin-signin,
+:root[data-admin-theme="dark"] .auth-page--admin {
+  color-scheme: dark;
+}
 
-  /* 分组标题在纯黑上按 0.42 算只有 3.7:1，单独提到 0.55 */
-  .admin-nav-group > p {
-    color: rgba(235, 235, 245, 0.55);
-  }
+/* 侧栏与顶栏比页面底略高一层，避免纯黑糊成一片 */
+:root[data-admin-theme="dark"] .admin-sidebar {
+  background: #161618;
+}
 
-  .admin-topbar {
-    background: rgba(22, 22, 24, 0.86);
-    backdrop-filter: saturate(180%) blur(20px);
-  }
+/* 分组标题在纯黑上按 0.42 算只有 3.7:1，单独提到 0.55 */
+:root[data-admin-theme="dark"] .admin-nav-group > p {
+  color: rgba(235, 235, 245, 0.55);
+}
 
-  .admin-confirm,
-  .admin-drawer-scrim,
-  .admin-scrim {
-    background: rgba(0, 0, 0, 0.6);
-  }
+:root[data-admin-theme="dark"] .admin-topbar {
+  background: rgba(22, 22, 24, 0.86);
+  backdrop-filter: saturate(180%) blur(20px);
+}
 
-  /* 登录页：插画底与卡片阴影换暗色版本 */
-  .auth-page--admin .auth-illustration {
-    background: linear-gradient(165deg, #0d1726 0%, #111113 58%, #0a0a0c 100%);
-  }
+:root[data-admin-theme="dark"] .admin-confirm,
+:root[data-admin-theme="dark"] .admin-drawer-scrim,
+:root[data-admin-theme="dark"] .admin-scrim {
+  background: rgba(0, 0, 0, 0.6);
+}
 
-  .auth-page--admin .auth-illustration__sky {
-    background: radial-gradient(circle at 72% 12%, rgba(255, 255, 255, 0.06) 0 3%, transparent 13%),
-      radial-gradient(circle at 15% 78%, rgba(255, 255, 255, 0.05) 0 7%, transparent 20%);
-  }
+/* 登录页：插画底与卡片阴影换暗色版本 */
+:root[data-admin-theme="dark"] .auth-page--admin .auth-illustration {
+  background: linear-gradient(165deg, #0d1726 0%, #111113 58%, #0a0a0c 100%);
+}
 
-  .auth-page--admin .auth-illustration__chips span {
-    border-color: var(--adm-sep);
-    background: rgba(28, 28, 30, 0.86);
-  }
+:root[data-admin-theme="dark"] .auth-page--admin .auth-illustration__sky {
+  background: radial-gradient(circle at 72% 12%, rgba(255, 255, 255, 0.06) 0 3%, transparent 13%),
+    radial-gradient(circle at 15% 78%, rgba(255, 255, 255, 0.05) 0 7%, transparent 20%);
+}
 
-  .auth-page--admin .auth-card {
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
-  }
+:root[data-admin-theme="dark"] .auth-page--admin .auth-illustration__chips span {
+  border-color: var(--adm-sep);
+  background: rgba(28, 28, 30, 0.86);
+}
+
+:root[data-admin-theme="dark"] .auth-page--admin .auth-card {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
 }

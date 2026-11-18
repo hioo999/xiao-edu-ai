@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { AdminPageLayout, AdminSection } from "../admin-page-layout";
+import { AdminSection } from "../admin-page-layout";
 import { DataTable, type DataTableColumn } from "../data-table";
 import { AuditRecord, currentSession, exportAuditRecords, listAuditRecords, platformReadiness } from "../../../../src/api-client";
 
@@ -73,12 +73,7 @@ export function AuditPanel() {
   ];
 
   return (
-    <AdminPageLayout
-      eyebrow="SECURITY & OPERATIONS"
-      title="内容安全"
-      description="查看平台存储状态、管理员操作记录与备份保护策略。"
-      actions={<button className="admin-primary-button" type="button" onClick={() => void exportRecords()}>导出 CSV</button>}
-    >
+    <>
       <AdminSection
         title="运行保障"
         description="SQLite、课件与生成作品共用持久化数据卷。"
@@ -87,7 +82,11 @@ export function AuditPanel() {
         <div className="settings-note">{status}</div>
       </AdminSection>
 
-      <AdminSection title="管理员操作记录" description={`${records.length} 条记录。模型配置、权限和关键资源修改都会显示在这里。`}>
+      <AdminSection
+        title="管理员操作记录"
+        description={`${records.length} 条记录。模型配置、权限和关键资源修改都会显示在这里。`}
+        toolbar={<button className="admin-primary-button" type="button" onClick={() => void exportRecords()}>导出 CSV</button>}
+      >
         {recordsError && (
           <div className="admin-feedback admin-feedback--danger" role="alert">
             读取失败：{recordsError}
@@ -104,6 +103,6 @@ export function AuditPanel() {
           empty={<><strong>暂无记录</strong><span>管理员改动模型配置、权限或资源后会出现在这里。</span></>}
         />
       </AdminSection>
-    </AdminPageLayout>
+    </>
   );
 }

@@ -19,6 +19,7 @@ import {
 import { ClassroomMembersPanel } from "./members-panel";
 
 const STATE_LABEL: Record<ManagedClassroom["state"], string> = { open: "开放中", paused: "已暂停", closed: "已结束" };
+/** 与后端 Python weekday() 一致：0=周一 … 6=周日，勾选框 index 直接作为值。 */
 const WEEKDAY_LABELS = ["一", "二", "三", "四", "五", "六", "日"];
 
 export default function ClassroomsPage() {
@@ -33,7 +34,7 @@ export default function ClassroomsPage() {
   const [scheduleTarget, setScheduleTarget] = useState<string | null>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
   const [startTime, setStartTime] = useState("14:00");
   const [endTime, setEndTime] = useState("18:00");
   const [savingSchedule, setSavingSchedule] = useState(false);
@@ -115,7 +116,7 @@ export default function ClassroomsPage() {
       const schedule = detail.schedule;
       setStartDate(schedule?.startDate ?? "");
       setEndDate(schedule?.endDate ?? "");
-      setWeekdays(schedule?.weekdays ?? [1, 2, 3, 4, 5]);
+      setWeekdays(schedule?.weekdays ?? [0, 1, 2, 3, 4]);
       setStartTime(schedule?.dailyWindows[0]?.start ?? "14:00");
       setEndTime(schedule?.dailyWindows[0]?.end ?? "18:00");
       setScheduleTarget(classroom.classId);

@@ -228,23 +228,23 @@ export default function UsersAdminPage() {
           <AdminSection
             title="账号目录"
             description={`${filtered.length} 个账号匹配当前条件`}
-            toolbar={<div className="admin-toolbar-group">
-              <select className="admin-toolbar__select" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value as "all" | "student" | "staff")} aria-label="按角色筛选">
-                <option value="all">全部角色</option>
-                <option value="student">学生</option>
-                <option value="staff">老师</option>
-              </select>
-              <input className="admin-toolbar__select" style={{ minWidth: 180 }} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索账号、ID 或班级" aria-label="搜索账号" />
-            </div>}
-          >
-            {selected.length > 0 && (
-              <div className="admin-heading-actions" style={{ marginBottom: 10 }}>
-                <span style={{ color: "var(--adm-label-2)", fontSize: 12 }}>已选 {selected.length} 项</span>
-                <button className="admin-secondary-button" type="button" onClick={() => void bulkSetEnabled(true)}>批量启用</button>
-                <button className="admin-secondary-button" type="button" onClick={() => setConfirmDisable(true)}>批量停用</button>
-                <button className="admin-secondary-button" type="button" onClick={() => setExpiryDraft("")}>批量设置有效期</button>
+            toolbar={<>
+              <div className="admin-toolbar-group">
+                <select className="admin-toolbar__select" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value as "all" | "student" | "staff")} aria-label="按角色筛选">
+                  <option value="all">全部角色</option>
+                  <option value="student">学生</option>
+                  <option value="staff">老师</option>
+                </select>
+                <input className="admin-toolbar__select" style={{ minWidth: 180 }} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索账号、ID 或班级" aria-label="搜索账号" />
               </div>
-            )}
+              <div className="admin-inline-actions">
+                {selected.length > 0 && <span style={{ color: "var(--adm-label-2)", fontSize: 12 }}>已选 {selected.length} 项</span>}
+                <button className="admin-secondary-button" type="button" disabled={selected.length === 0} onClick={() => void bulkSetEnabled(true)}>批量启用</button>
+                <button className="admin-secondary-button" type="button" disabled={selected.length === 0} onClick={() => setConfirmDisable(true)}>批量停用</button>
+                <button className="admin-secondary-button" type="button" disabled={selected.length === 0} onClick={() => setExpiryDraft("")}>批量设置有效期</button>
+              </div>
+            </>}
+          >
             <DataTable
               rows={filtered}
               columns={columns}
