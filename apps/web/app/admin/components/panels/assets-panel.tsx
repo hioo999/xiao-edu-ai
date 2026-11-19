@@ -42,6 +42,9 @@ const COVER_SOURCE_LABELS: Record<string, string> = { none: "无封面", manual:
 const TITLE_SOURCE_LABELS: Record<string, string> = { legacy: "历史标题", manual: "人工命名", filename_clean: "文件名规范化", fallback: "自动兜底" };
 /** 一张 AI 生图的成本估算，仅用于批量操作前的确认弹窗。 */
 const COVER_COST_YUAN = 0.2;
+
+/** 回收站单批取多少件。接口上限 500，取 200 兼顾首屏与翻页次数。 */
+const TRASH_PAGE = 200;
 const KIND_ICONS: Record<string, string> = { webpage: "⌘", image: "◉", music: "♫", video: "▶", document: "▤", text: "✎" };
 
 function workOriginLabel(work: CreativeWork): string {
@@ -124,17 +127,27 @@ export function AssetsImportPanel() {
   const [publishUrls, setPublishUrls] = useState<Record<string, string>>({});
   const [trashed, setTrashed] = useState<CreativeWork[]>([]);
   const [retentionDays, setRetentionDays] = useState(30);
+  /** 回收站按批取；上一批取满说明还有更早删的件。 */
+  const [trashHasMore, setTrashHasMore] = useState(false);
+  const [trashLoading, setTrashLoading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [lastUploaded, setLastUploaded] = useState<{ assetId: string; title: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const confirm = useConfirm();
 
-  const refreshTrash = async () => {
+  /** ``append = true`` 时接着往后取，用于「加载更多」；否则从头取。 */
+  const refreshTrash = async (append = false) => {
     const session = currentSession();
     if (!session) return;
-    const trash = await listTrashedWorks(session.accessToken);
-    setTrashed(trash.works);
-    setRetentionDays(trash.retentionDays);
+    if (append) setTrashLoading(true);
+    try {
+      const trash = await listTrashedWorks(session.accessToken, { offset: append ? trashed.length : 0, limit: TRASH_PAGE });
+      setTrashed((current) => append ? [...current, ...trash.works] : trash.works);
+      setRetentionDays(trash.retentionDays);
+      setTrashHasMore(trash.works.length >= TRASH_PAGE);
+    } finally {
+      if (append) setTrashLoading(false);
+    }
   };
 
   const refreshStats = async () => {
@@ -582,7 +595,7 @@ export function AssetsImportPanel() {
         <p className="admin-section__note">当前筛选出 {visibleWorks.length} 件 / 共 {works.length} 件。缩略图与展厅使用同一套封面回退规则，这里看到的就是访客看到的。</p>
       </AdminSection>
 
-      <AdminSection title="回收站" description={`已删除的作品会在这里保留 ${retentionDays} 天，期间可以随时恢复；超过保留期后建议彻底删除。${trashed.length >= 200 ? "回收站一次最多显示 200 件，更早的删除记录需要先在作品库按编号核对。" : ""}`}>
+      <AdminSection title="回收站" description={`已删除的作品会在这里保留 ${retentionDays} 天，期间可以随时恢复；超过保留期后建议彻底删除。${trashHasMore ? `已加载最近 ${trashed.length} 件，更早删的还在后面。` : ""}`}>
         <DataTable
           rows={trashed}
           columns={trashColumns}
@@ -591,6 +604,14 @@ export function AssetsImportPanel() {
           rowActionsLabel="回收站"
           empty={<><strong>回收站是空的</strong><Link href="/admin/showcase">去作品管理 →</Link></>}
         />
+        {trashHasMore && (
+          <div className="admin-inline-actions" style={{ marginTop: 10 }}>
+            <button className="admin-secondary-button" type="button" disabled={trashLoading} onClick={() => void refreshTrash(true)}>
+              {trashLoading ? "读取中…" : "加载更多已删除作品"}
+            </button>
+            <small style={{ color: "var(--adm-label-2)" }}>回收站按删除时间倒序，30 天后由后台任务清理。</small>
+          </div>
+        )}
       </AdminSection>
       {confirm.node}
     </>

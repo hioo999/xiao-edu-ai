@@ -361,10 +361,16 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
     # FastAPI matches routes in registration order, otherwise "trash" would be
     # swallowed as an asset id.
     @router.get("/trash")
-    def list_trashed_assets(session: SessionContext = Depends(require_role(session_dependency, "organization_admin", "platform_admin"))) -> dict[str, object]:
+    def list_trashed_assets(
+        limit: int = Query(default=200, ge=1, le=500),
+        offset: int = Query(default=0, ge=0),
+        session: SessionContext = Depends(require_role(session_dependency, "organization_admin", "platform_admin")),
+    ) -> dict[str, object]:
         return {
-            "works": [trash_payload(asset) for asset in catalog.list_deleted(session.organization_id, limit=200)],
+            "works": [trash_payload(asset) for asset in catalog.list_deleted(session.organization_id, limit=limit, offset=offset)],
             "retentionDays": TRASH_RETENTION_DAYS,
+            "offset": offset,
+            "limit": limit,
         }
 
     # NOTE: ``/works/enrichment/*`` 必须注册在 ``/works/{asset_id}`` 之前，

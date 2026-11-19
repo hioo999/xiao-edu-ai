@@ -25,11 +25,34 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { changePassword, checkPlatformHealth, clearSession, currentSession, PlatformSession, signOut } from "../../../src/api-client";
+import {
+  changePassword,
+  checkPlatformHealth,
+  clearSession,
+  currentSession,
+  listCourseReviewQueue,
+  listReviewWorks,
+  PlatformSession,
+  signOut,
+} from "../../../src/api-client";
 import { Drawer } from "./admin-ui-kit";
 import { useAdminTheme } from "./admin-theme";
 
 type AdminNavItem = { href: string; label: string; icon: LucideIcon };
+
+type AdminBadges = { works: number; courses: number };
+
+/**
+ * 导航项对应的待办数。
+ *
+ * 待审课程与待处理作品都藏在页面内部，管理员不点进去就不知道有活等着；
+ * 攒够一批才想起来处理，学生那边就一直看不到新作品。
+ */
+function navBadgeCount(badges: AdminBadges, href: string): number {
+  if (href === "/admin/showcase") return badges.works;
+  if (href === "/admin/courses") return badges.courses;
+  return 0;
+}
 
 /**
  * 后台导航：5 组 10 项。
@@ -117,6 +140,7 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
   const [passwordError, setPasswordError] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordDone, setPasswordDone] = useState(false);
+  const [badges, setBadges] = useState<AdminBadges>({ works: 0, courses: 0 });
   const pathname = usePathname();
   const router = useRouter();
 
@@ -134,6 +158,33 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
   useEffect(() => {
     void checkPlatformHealth().then(setIsHealthy);
   }, []);
+
+  /**
+   * 侧栏待办角标。
+   *
+   * 两个队列接口本来就全量返回，直接取长度，不再加计数端点 —— 为了两个数字
+   * 多开一条后端路由并不划算。切页时刷一次，另加 60 秒轮询兜底：
+   * 审核完停在原页不动，角标也会自己减下来。
+   */
+  useEffect(() => {
+    if (!session) return;
+    const token = session.accessToken;
+    let cancelled = false;
+    const sync = async () => {
+      const [works, courses] = await Promise.all([
+        listReviewWorks(token).then((items) => items.filter((work) => work.reviewState === "pending").length).catch(() => 0),
+        // 机构管理员之外的角色没有课程审核权限，403 就当作 0，不弹错。
+        listCourseReviewQueue(token).then((items) => items.length).catch(() => 0),
+      ]);
+      if (!cancelled) setBadges({ works, courses });
+    };
+    void sync();
+    const timer = window.setInterval(() => void sync(), 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [pathname, session]);
 
   useEffect(() => {
     setNavOpen(false);
@@ -225,16 +276,24 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeHref === item.href;
+                const badge = navBadgeCount(badges, item.href);
                 return (
                   <Link
                     className={isActive ? "is-active" : ""}
                     href={item.href}
                     key={item.href}
-                    title={item.label}
+                    title={badge > 0 ? `${item.label}（${badge} 项待办）` : item.label}
                     aria-current={isActive ? "page" : undefined}
                   >
                     <i><Icon size={17} strokeWidth={1.9} aria-hidden="true" /></i>
-                    {!collapsed && <span><b>{item.label}</b></span>}
+                    {!collapsed && (
+                      <span>
+                        <b>{item.label}</b>
+                        {badge > 0 && <em className="admin-nav-badge" aria-label={`${badge} 项待办`}>{badge > 99 ? "99+" : badge}</em>}
+                      </span>
+                    )}
+                    {/* 收起态只剩图标，用一个小圆点提示「这里有待办」，点开侧栏才看数字。 */}
+                    {collapsed && badge > 0 && <em className="admin-nav-dot" aria-hidden="true" />}
                   </Link>
                 );
               })}

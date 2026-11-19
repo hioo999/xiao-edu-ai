@@ -109,6 +109,18 @@ const presets: Record<Capability, ProviderPreset[]> = {
 };
 
 const emptyDraft = (capability: Capability, slot: number): ProviderDraft => ({ providerId: `${capability}-${slot}`, providerKind: "", modelId: "", apiKey: "", baseUrl: "", enabled: true, modelCatalog: [] });
+
+/** 调用记录单批条数；接口上限 500，取 100 与后端默认一致。 */
+const CALL_PAGE = 100;
+
+/**
+ * 调用记录的稳定标识。
+ *
+ * 表里没有主键，用这四个字段拼 —— 同一次调用能区分开，也够给 DataTable 当 rowKey。
+ */
+function callKey(call: ModelCallRecord): string {
+  return `${call.created_at}-${call.provider_id}-${call.capability}-${call.outcome}`;
+}
 const draftForPreset = (capability: Capability, slot: number, presetIndex = 0): ProviderDraft => {
   const preset = presets[capability][presetIndex];
   return { ...emptyDraft(capability, slot), providerKind: preset.providerKind, modelId: preset.modelId, baseUrl: preset.baseUrl, modelCatalog: preset.modelId ? [preset.modelId] : [] };
@@ -125,6 +137,9 @@ export default function ProvidersAdminPage() {
   const [selectedPreset, setSelectedPreset] = useState(0);
   const [providers, setProviders] = useState<ProviderSummary[]>([]);
   const [calls, setCalls] = useState<ModelCallRecord[]>([]);
+  /** 调用记录一批取多少；上一批取满说明后面还有更早的。 */
+  const [callsHasMore, setCallsHasMore] = useState(false);
+  const [callsLoading, setCallsLoading] = useState(false);
   const [availableModels, setAvailableModels] = useState<AvailableProviderModel[]>([]);
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [isQuickConfiguring, setIsQuickConfiguring] = useState(false);
@@ -158,9 +173,34 @@ export default function ProvidersAdminPage() {
   const refresh = async () => {
     const session = currentSession();
     if (!session) return;
-    const [nextProviders, nextCalls] = await Promise.all([listProviders(session.accessToken), listModelCalls(session.accessToken)]);
+    const [nextProviders, nextCalls] = await Promise.all([listProviders(session.accessToken), listModelCalls(session.accessToken, { limit: CALL_PAGE })]);
     setProviders(nextProviders);
     setCalls(nextCalls);
+    setCallsHasMore(nextCalls.length >= CALL_PAGE);
+  };
+
+  /**
+   * 往后取更多调用记录。
+   *
+   * 调用表一直在写，offset 会随新记录漂移，所以按关键字段去重 ——
+   * 既避免重复行，也避免 DataTable 的 rowKey 撞车。
+   */
+  const loadMoreCalls = async () => {
+    const session = currentSession();
+    if (!session || callsLoading) return;
+    setCallsLoading(true);
+    try {
+      const batch = await listModelCalls(session.accessToken, { offset: calls.length, limit: CALL_PAGE });
+      setCalls((current) => {
+        const seen = new Set(current.map(callKey));
+        return [...current, ...batch.filter((call) => !seen.has(callKey(call)))];
+      });
+      setCallsHasMore(batch.length >= CALL_PAGE);
+    } catch {
+      setListError("读取更多调用记录失败，请稍后重试。");
+    } finally {
+      setCallsLoading(false);
+    }
   };
 
   const loadList = async () => {
@@ -501,13 +541,21 @@ export default function ProvidersAdminPage() {
             <DataTable
               rows={calls}
               columns={callColumns}
-              rowKey={(call) => `${call.created_at}-${call.provider_id}-${call.capability}-${call.outcome}`}
+              rowKey={callKey}
               loading={listLoading}
               loadingText="正在读取调用记录…"
               pageSize={20}
               empty={<><strong>暂无真实调用记录</strong><span>配置供应商并产生调用后会在这里出现。</span></>}
               rowActionsLabel="模型调用记录"
             />
+            {callsHasMore && (
+              <div className="admin-inline-actions" style={{ marginTop: 10 }}>
+                <button className="admin-secondary-button" type="button" disabled={callsLoading} onClick={() => void loadMoreCalls()}>
+                  {callsLoading ? "读取中…" : "加载更早的调用"}
+                </button>
+                <small style={{ color: "var(--adm-label-2)" }}>已加载最近 {calls.length} 条，上面的成功率也只按这批算。</small>
+              </div>
+            )}
           </AdminSection>
         </div>
       </>}

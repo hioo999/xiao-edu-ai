@@ -269,6 +269,45 @@
   opacity: 0.75;
 }
 
+/* 待办角标：暖陶土底 + 白字，只表示「有活等着」。红色留给出错，别混用。 */
+.admin-nav a {
+  position: relative;
+}
+
+.admin-nav-badge {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--adm-orange);
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 选中的白色胶囊会把陶土底压得发闷，选中项改用主色。 */
+.admin-nav a.is-active .admin-nav-badge {
+  background: var(--adm-blue);
+}
+
+/* 收起态只剩图标，用一点代替数字。 */
+.admin-nav-dot {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--adm-orange);
+}
+
 .admin-shell--collapsed .admin-nav a {
   justify-content: center;
   padding-inline: 0;
@@ -3179,6 +3218,15 @@
 :root[data-admin-theme="dark"] .admin-signin,
 :root[data-admin-theme="dark"] .auth-page--admin {
   color-scheme: dark;
+}
+
+/* 暗色下陶土与主色都被提亮，白字压不住，角标翻成深字 */
+:root[data-admin-theme="dark"] .admin-nav-badge {
+  color: #1b211e;
+}
+
+:root[data-admin-theme="dark"] .admin-nav a.is-active .admin-nav-badge {
+  color: #10201a;
 }
 
 /* 暗色底：深海到墨绿，暖光收在右下角 */

@@ -275,3 +275,25 @@ def test_legacy_rows_without_trash_columns_stay_readable(tmp_path: Path, monkeyp
     assert legacy.list_deleted("org-001") == []
     assert [item.asset_id for item in legacy.list_for_owner("student-001", "org-001")] == ["asset-legacy"]
     assert client.get("/works/trash", headers=headers["admin"]).json()["works"] == []
+
+
+def test_trash_listing_pages_forward_so_older_deletions_are_reachable(tmp_path: Path, monkeypatch) -> None:
+    """回收站原先把 200 件硬截断，更早删的谁都看不到。翻页必须真的往后走。"""
+    client, catalog, _links, headers = build(tmp_path, monkeypatch)
+    works = [approved_work(catalog, title=f"作品 {index}") for index in range(3)]
+    for work in works:
+        client.delete(f"/works/{work.asset_id}", headers=headers["admin"])
+
+    first = client.get("/works/trash?limit=2&offset=0", headers=headers["admin"]).json()
+    second = client.get("/works/trash?limit=2&offset=2", headers=headers["admin"]).json()
+    beyond = client.get("/works/trash?limit=2&offset=9", headers=headers["admin"]).json()
+
+    assert (first["offset"], first["limit"]) == (0, 2)
+    assert len(first["works"]) == 2
+    assert len(second["works"]) == 1
+    page_ids = [row["assetId"] for row in first["works"]]
+    next_ids = [row["assetId"] for row in second["works"]]
+    # 两页不能重样，合起来正好是全部三件。
+    assert not set(page_ids) & set(next_ids)
+    assert set(page_ids) | set(next_ids) == {work.asset_id for work in works}
+    assert beyond["works"] == []

@@ -539,12 +539,16 @@ class CreativeAssetCatalog:
         self._sync_from_storage()
         return sorted((asset for asset in self._assets.values() if not asset.deleted_at), key=lambda asset: asset.asset_id)
 
-    def list_deleted(self, organization_id: str, *, limit: int = 100) -> list[CreativeAsset]:
-        """Trash listing of one organization, most recently deleted first."""
+    def list_deleted(self, organization_id: str, *, limit: int = 100, offset: int = 0) -> list[CreativeAsset]:
+        """Trash listing of one organization, most recently deleted first.
+
+        排序键是 ``(deleted_at, asset_id)``，同一秒删除的多件也有稳定次序，翻页不会漏。
+        """
         self._sync_from_storage()
         assets = [asset for asset in self._assets.values() if asset.organization_id == organization_id and asset.deleted_at]
         assets.sort(key=lambda asset: (asset.deleted_at, asset.asset_id), reverse=True)
-        return assets[:max(0, limit)]
+        start = max(0, offset)
+        return assets[start:start + max(0, limit)]
 
     def list_expired(self, organization_id: str, before: str, *, limit: int = 1000) -> list[CreativeAsset]:
         """Trashed works whose ``deleted_at`` is at or before ``before`` (ISO-8601)."""

@@ -158,3 +158,39 @@ test("tab query hook does not depend on a fresh array identity", async () => {
   assert.match(source, /\[allowedKey, fallback, requested\]/);
   assert.doesNotMatch(source, /\[allowed, apply, fallback, requested\]/);
 });
+
+/**
+ * 审核入口藏在页面里，侧栏不给数字的话，待审作品和待审课程会一直攒着。
+ * 同时锁住「回收站与调用日志不再硬截断」这两处上一轮遗留的同类问题。
+ */
+test("sidebar badges surface pending reviews and refresh on their own", async () => {
+  const shell = await readFile(new URL(SHELL, import.meta.url), "utf8");
+  assert.match(shell, /listReviewWorks/);
+  assert.match(shell, /listCourseReviewQueue/);
+  // 口径必须是「待处理」，不能把已发布的也算进去。
+  assert.match(shell, /reviewState === "pending"/);
+  assert.match(shell, /admin-nav-badge/);
+  // 收起态只剩图标，用小圆点兜住。
+  assert.match(shell, /admin-nav-dot/);
+  // 审核完停在原页不动时，角标要能自己降下来。
+  assert.match(shell, /60_000/);
+});
+
+test("trash and model call logs page forward instead of stopping at one batch", async () => {
+  const client = await readFile(new URL(API_CLIENT, import.meta.url), "utf8");
+  assert.match(client, /listTrashedWorks\(accessToken: string, filters: \{ offset\?: number; limit\?: number \}/);
+  assert.match(client, /limit: String\(filters.limit \?\? 200\)/);
+  assert.match(client, /filters: \{ offset\?: number; limit\?: number; providerId\?/);
+
+  const assets = await readFile(new URL(ASSETS_PANEL, import.meta.url), "utf8");
+  assert.match(assets, /const TRASH_PAGE = 200/);
+  assert.match(assets, /加载更多已删除作品/);
+  // 旧文案把 200 说成「一次最多显示」，现在能翻了。
+  assert.doesNotMatch(assets, /回收站一次最多显示 200 件/);
+
+  const providers = await readFile(new URL(PROVIDERS_PAGE, import.meta.url), "utf8");
+  assert.match(providers, /const CALL_PAGE = 100/);
+  assert.match(providers, /加载更早的调用/);
+  // 追加时按关键字段去重，否则新记录写入会让 offset 漂移出重复行。
+  assert.match(providers, /function callKey/);
+});

@@ -8,7 +8,8 @@ test("api client exposes the work trash, restore and purge endpoints", async () 
   assert.match(source, /listTrashedWorks/);
   assert.match(source, /restoreWork/);
   assert.match(source, /purgeWork/);
-  assert.match(source, /"\/works\/trash"/);
+  // 回收站支持 limit/offset 后路径带上了查询串，不再是一个裸字面量。
+  assert.match(source, /\/works\/trash\?\$\{query\.toString\(\)\}/);
   assert.match(source, /\/restore`/);
   assert.match(source, /\/purge`/);
   assert.match(source, /deletedAt\?: string/);
