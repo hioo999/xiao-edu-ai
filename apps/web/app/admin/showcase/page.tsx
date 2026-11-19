@@ -6,6 +6,7 @@ import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { ConfirmDialog, Drawer, Tabs, useAdminToast } from "../components/admin-ui-kit";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { AssetsImportPanel } from "../components/panels/assets-panel";
+import { useQueryValue, useTabFromQuery } from "../components/use-query-tab";
 import { batchReviewWorks, CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, getOrganizationSettings, OrganizationSettings, resubmitWork, reviewWork, saveOrganizationSettings, updateWorkMetadata, uploadWorkMedia } from "../../../src/api-client";
 import { listReviewWorks } from "../../../src/api-client";
 
@@ -14,10 +15,7 @@ const stateLabels: Record<string, string> = { approved: "已发布", pending: "�
 
 export default function ShowcaseAdminPage() {
   const [tab, setTab] = useState<"library" | "import">("library");
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    if (requested && ["library", "import"].includes(requested)) setTab(requested as "library" | "import");
-  }, []);
+  useTabFromQuery<"library" | "import">(["library", "import"] as const, setTab, "library");
   const [works, setWorks] = useState<CreativeWork[]>([]);
   /** ``null`` = 还没读到，规则表单不渲染，避免把硬编码默认值保存回线上。 */
   const [settings, setSettings] = useState<OrganizationSettings | null>(null);
@@ -59,17 +57,18 @@ export default function ShowcaseAdminPage() {
     } catch { setStatus("暂时无法读取展示配置，规则暂不可编辑。"); }
   }
 
+  const editAssetIdParam = useQueryValue("edit");
+
   useEffect(() => {
     const session = currentSession();
     if (!session) return;
-    const editAssetId = new URLSearchParams(window.location.search).get("edit");
     void loadWorks().then((nextWorks) => {
-      const target = editAssetId ? nextWorks.find((work) => work.assetId === editAssetId) : null;
+      const target = editAssetIdParam ? nextWorks.find((work) => work.assetId === editAssetIdParam) : null;
       if (target) setEditing(target);
-      else if (editAssetId) setStatus(`未找到编号 ${editAssetId} 的作品，请从列表中选择「编辑资料」。`);
+      else if (editAssetIdParam) setStatus(`未找到编号 ${editAssetIdParam} 的作品，请从列表中选择「编辑资料」。`);
     });
     void loadSettings();
-  }, []);
+  }, [editAssetIdParam]);
 
   async function saveRules() {
     const session = currentSession();

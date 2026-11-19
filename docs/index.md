@@ -31,6 +31,7 @@
 
 - `architecture/` —— `threat-model.md`（威胁模型）、`license-inventory.md`（依赖许可清单）
 - `operations/` —— 发布检查表、腾讯云与日志、媒体供应商契约、MCP 运行说明、AgentScope 运行说明、未成年人隐私、**备份与加密钥匙（`backup-and-keys.md`，含密级要求与首次演练检查表）**
+- `audits/` —— **功能可用性审查（`2026-11-20-functional-gap-audit.md`，按「用户能不能拿到结果」分级，含实测证据与修复顺序）**；`2026-11-06-p2-2-findings.md` 为历史发现记录
 - `research/`、`agents/`、`superpowers/` —— 调研与智能体运营笔记
 
 ## 五、已知范围调整（2026-11-05）

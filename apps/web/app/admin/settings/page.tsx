@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
+import { useTabFromQuery } from "../components/use-query-tab";
 import { ConfirmDialog, Tabs, useAdminToast } from "../components/admin-ui-kit";
 import { PromptPanel } from "../components/panels/polish-panel";
 import { currentSession, getOrganizationSettings, OrganizationSettings, revokeOrganizationSessions, saveOrganizationSettings } from "../../../src/api-client";
@@ -16,10 +17,8 @@ import { currentSession, getOrganizationSettings, OrganizationSettings, revokeOr
  */
 export default function SettingsPage() {
   const [tab, setTab] = useState<"basic" | "prompts">("basic");
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    if (requested && ["basic", "prompts"].includes(requested)) setTab(requested as "basic" | "prompts");
-  }, []);
+  // 同路径只改 query 时页面不会重挂载，必须订阅 searchParams。
+  useTabFromQuery<"basic" | "prompts">(["basic", "prompts"] as const, setTab, "basic");
   const [settings, setSettings] = useState<OrganizationSettings | null>(null);
   const [status, setStatus] = useState("");
   const [revoking, setRevoking] = useState(false);

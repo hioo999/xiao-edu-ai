@@ -6,6 +6,7 @@ import { StaffLifecyclePanel } from "./staff-lifecycle-panel";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { ConfirmDialog, Drawer, Tabs, useAdminToast } from "../components/admin-ui-kit";
 import { DataTable, type DataTableColumn } from "../components/data-table";
+import { useTabFromQuery } from "../components/use-query-tab";
 import { AccountBatchPanel } from "../components/panels/organizations-panel";
 import {
   createStaff,
@@ -28,10 +29,7 @@ const STUDENT_PAGE = 200;
 
 export default function UsersAdminPage() {
   const [tab, setTab] = useState<"directory" | "batch">("directory");
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    if (requested && ["directory", "batch"].includes(requested)) setTab(requested as "directory" | "batch");
-  }, []);
+  useTabFromQuery<"directory" | "batch">(["directory", "batch"] as const, setTab, "directory");
   const [students, setStudents] = useState<ManagedStudent[]>([]);
   const [staff, setStaff] = useState<ManagedStaff[]>([]);
   const [expiringStaff, setExpiringStaff] = useState<ExpiringStaff[]>([]);

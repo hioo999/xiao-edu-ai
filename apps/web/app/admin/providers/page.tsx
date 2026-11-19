@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { Tabs } from "../components/admin-ui-kit";
+import { useTabFromQuery } from "../components/use-query-tab";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { JobsPanel } from "../components/panels/jobs-panel";
 import { OperationsPanel } from "../components/panels/operations-panel";
@@ -116,10 +117,7 @@ const roleLabels = ["主模型", "备用模型", "兜底模型"];
 
 export default function ProvidersAdminPage() {
   const [tab, setTab] = useState<"suppliers" | "quota" | "jobs" | "runtime">("suppliers");
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    if (requested && ["suppliers", "quota", "jobs", "runtime"].includes(requested)) setTab(requested as "suppliers" | "quota" | "jobs" | "runtime");
-  }, []);
+  useTabFromQuery<"suppliers" | "quota" | "jobs" | "runtime">(["suppliers", "quota", "jobs", "runtime"] as const, setTab, "suppliers");
   const [capability, setCapability] = useState<Capability>("text");
   const [selectedSlot, setSelectedSlot] = useState(0);
   const [mode, setMode] = useState<ConfigurationMode>("preset");

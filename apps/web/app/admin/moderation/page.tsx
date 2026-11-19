@@ -4,15 +4,13 @@ import { useEffect, useState } from "react";
 
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { Tabs } from "../components/admin-ui-kit";
+import { useTabFromQuery } from "../components/use-query-tab";
 import { AuditPanel } from "../components/panels/audit-panel";
 import { checkModerationContent, currentSession, getModerationPolicy, saveModerationPolicy } from "../../../src/api-client";
 
 export default function ModerationAdminPage() {
   const [tab, setTab] = useState<"policy" | "audit">("policy");
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    if (requested && ["policy", "audit"].includes(requested)) setTab(requested as "policy" | "audit");
-  }, []);
+  useTabFromQuery<"policy" | "audit">(["policy", "audit"] as const, setTab, "policy");
   /**
    * ``null`` = 策略还没读到。原先 ``enabled`` 初值是 true、``terms`` 是空串，
    * 读取失败时点「保存策略」等于把审核开着但黑名单清空——静默放行。

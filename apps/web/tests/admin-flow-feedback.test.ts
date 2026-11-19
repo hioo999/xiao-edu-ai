@@ -26,8 +26,9 @@ test("admin assets upload keeps the success copy but reports upload failures exp
 
 test("showcase metadata editor reads ?edit= to open the just-uploaded work", async () => {
   const source = await readFile(new URL(SHOWCASE_PAGE, import.meta.url), "utf8");
-  assert.match(source, /new URLSearchParams\(window\.location\.search\)\.get\("edit"\)/);
-  assert.match(source, /nextWorks\.find\(\(work\) => work\.assetId === editAssetId\)/);
+  // 外壳常驻后同路径只改 query 不会重挂载，必须订阅 searchParams 而不是挂载时读一次。
+  assert.match(source, /useQueryValue\("edit"\)/);
+  assert.match(source, /nextWorks\.find\(\(work\) => work\.assetId === editAssetIdParam\)/);
   assert.match(source, /setEditing\(target\)/);
   // 编号找不到时不能静默失败，要回落成可读提示。
   assert.match(source, /未找到编号/);
