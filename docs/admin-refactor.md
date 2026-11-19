@@ -214,3 +214,58 @@
 - 验证：`tsc --noEmit` 干净；前端测试 **169/169**；真实 Chrome 跑 `e2e/admin-teacher-flows.spec.ts` **9/9**；生产构建通过。
 - 浏览器复核：初始 `data-admin-theme=light`、背景 `rgb(242,242,247)`；切暗后 `dark` / `rgb(0,0,0)`，刷新仍为 dark，再切回 light；8 条后台路由 × 1440/1024/390 三档 `scrollWidth - innerWidth` 全部 ≤1。本地无 API 时的 255 条 CORS 报错属预期（E2E 已 mock 接口），非前端异常。
 - 中途发现并修掉一处新溢出：作品导入页筛选组在 1024/390 把页面撑宽 165/215px，原因是 `.admin-toolbar-group` 强制 `nowrap`；内嵌面板改为可换行并限定 `min-width:0` 后归零。
+
+## 14 玻璃皮肤（2026-11-19 定稿）
+
+参考图给的是「浅蓝天空 + 暖米 + 森林绿 + 玻璃卡片」的金融仪表盘语言。落地时只换皮肤，不动结构：5 组 10 项导航、路由、业务流程、组件 API 全部保持原样。
+
+### 14.1 token 层改了什么
+
+`admin-ui.css` 顶部 `:root` 是唯一来源，本轮换值不换名（上万处选择器继续用 `--adm-blue` 等旧名）：
+
+| 变量 | 旧值 | 新值 | 用途 |
+| --- | --- | --- | --- |
+| `--adm-blue` | `#007AFF` | `#1F4D3A` | 主 CTA、选中态、链接、focus ring（变量名沿用，值改森林绿） |
+| `--adm-blue-hover` | `#0066D6` | `#163A2B` | 主按钮悬停 |
+| `--adm-green` | `#248A3D` | `#2F6A50` | 成功/在线 |
+| `--adm-orange` | `#B25000` | `#A2603F` | 警告（暖陶土） |
+| `--adm-red` | `#D70015` | `#B4453F` | 危险/停用（砖红） |
+| `--adm-label` | `#000000` | `#1C2A24` | 正文（带绿的近黑，不用纯黑） |
+| `--adm-surface` | `#FFFFFF` | `rgba(255,255,255,.76)` | 卡片/控件底（半透，才有玻璃感） |
+| `--adm-r-lg / xl` | 12 / 16 | 18 / 22 | 卡片与浮层圆角 |
+| `--adm-gutter` | — | `18px` | 外壳留白，外壳、侧栏、顶栏共用 |
+
+新增玻璃三件套与底色：`--adm-glass`（面）、`--adm-glass-stroke`（白边）、`--adm-glass-blur`（糊）、`--adm-glass-shadow(-sm)`、`--adm-sky`（天空→雾→暖米的固定渐变）。
+
+### 14.2 外壳布局
+
+- `.admin-shell`：`padding: var(--adm-gutter)` + `gap`，底色是**固定**（`background-attachment: fixed`）的天空渐变 + 三层 radial 光。不写 `background-size: cover`——多图层 cover 会把 radial 的像素尺寸拉变形。
+- `.admin-sidebar`：`position: sticky; top: gutter; height: calc(100dvh - gutter*2)`，整列玻璃圆角卡；≤900px 转抽屉时改 `border-radius: 0 22px 22px 0`、`height: 100dvh`。
+- `.admin-topbar`：玻璃胶囊，`top: gutter` 吸顶；上方那条 gutter 缝隙用 `::before`（同款 backdrop-filter + mask 渐变）盖住，避免内容从缝里穿出来。
+- `.admin-content`：`padding: 2px 6px 24px`（外壳已经承担留白，这里只做微调）。
+- `.admin-main` 用 `gap` 隔开顶栏与内容，不再靠内容 padding-top。
+
+### 14.3 组件映射
+
+| 组件 | 做法 |
+| --- | --- |
+| 导航项 | 透明 → 悬停半透明白 → 选中「白色实心胶囊 + 森林绿字 + 轻投影」 |
+| 卡片 `.admin-section` / `.admin-panel` / `.admin-metrics article` | `--adm-glass` + 白边 + `blur(16px)` |
+| 表格 `.admin-log-table` | 表体 `rgba(255,255,255,.52)`、表头 `.4`、行悬停 `.55`；**表格保持接近不透明，长文本可读优先** |
+| 按钮 | 主按钮 `linear-gradient(150deg,#2B5C45,#1F4D3A)` + 绿投影；次按钮半透明白 + 白边 |
+| Tabs | 从下划线 tab 改成玻璃分段控件，选中是实心绿药丸 |
+| 抽屉 / 确认框 / Toast | 高不透明度玻璃（.92~.96），必须盖住背景内容，不做过度透明 |
+| 输入框 | `rgba(255,255,255,.72)` + `rgba(60,80,70,.16)` 描边 + 12px 圆角 |
+| 登录页 | 品牌方块与 CTA 跟随森林绿，右栏补两层柔光，卡片改玻璃白 |
+
+### 14.4 暗色
+
+暗色不是第二套样式，只是把同一批 token 翻一遍：玻璃换深色渐变（`rgba(44,52,48,.9)`）、底色换深海到墨绿的 `--adm-sky`。**亮色专属的白色半透明（按钮底、表格底、tab 轨道、输入框）在 `:root[data-admin-theme="dark"]` 末尾逐块覆盖**，因为它们是字面量而非 token。
+
+### 14.5 验证口径
+
+- `tsc --noEmit` 干净；前端测试 169/169；`e2e/admin-teacher-flows.spec.ts` 9/9（冷启动首次会因 dev 编译 30s 超时，热跑通过）。
+- 溢出：11 条后台路由 × 1440/1024/768/390 四档，`scrollWidth - innerWidth` 全部 ≤1。
+- 主题：默认 `light`、切暗、刷新保持、再切回；`backdrop-filter` 实际生效（`saturate(1.8) blur(18px)`）。
+- 本地预览走真实数据：本地 API + `next dev`，浏览器跨域靠 Playwright `route.fetch` 补 CORS 头（等价线上 nginx `/api` 反代），不是 mock 假数据。
+- 依赖 `backdrop-filter`：Safari 需 `-webkit-` 前缀（已写）；不支持时降级为半透明纯色，仍是可读的浅底。

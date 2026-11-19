@@ -1,41 +1,59 @@
 /*
- * 星芽后台设计系统 — Apple HIG 语义
+ * 星芽后台设计系统 — 玻璃拟态（森林绿 + 天空暖米底）
  *
  * 唯一来源：所有后台页面只允许从这里取色、字号、间距、圆角。
  * 禁止在页面内写死颜色值，禁止用 !important 覆盖本文件。
  *
- * 色彩取自 Apple Human Interface Guidelines 的 system colors（Light）：
- * systemBlue #007AFF / systemGreen #34C759 / systemOrange #FF9500 / systemRed #FF3B30
- * label 三级灰阶 + systemGray1-6 + separator。
+ * 皮肤约定（2026-11-19 定稿）：
+ * 1. 主色是森林绿 #1F4D3A，只用于主 CTA、选中态、强调数字；页面里不再出现蓝色。
+ * 2. 容器用玻璃：半透明白 + backdrop-filter，底色是固定的天空→暖米渐变。
+ * 3. 正文与表格必须落在足够实的表面上，模糊层只做氛围，不能压住文字对比度。
+ * 4. 变量名沿用 --adm-blue / --adm-surface 等历史命名，只换值 —— 避免改动上千处选择器。
  */
 
 :root {
-  --adm-blue: #007aff;
-  --adm-blue-hover: #0066d6;
-  --adm-blue-tint: rgba(0, 122, 255, 0.1);
-  --adm-blue-ring: rgba(0, 122, 255, 0.3);
-  --adm-green: #248a3d;
-  --adm-green-tint: rgba(52, 199, 89, 0.14);
-  --adm-orange: #b25000;
-  --adm-orange-tint: rgba(255, 149, 0, 0.16);
-  --adm-red: #d70015;
-  --adm-red-tint: rgba(255, 59, 48, 0.12);
+  /* 主色：森林绿 */
+  --adm-blue: #1f4d3a;
+  --adm-blue-hover: #163a2b;
+  --adm-blue-tint: rgba(31, 77, 58, 0.09);
+  --adm-blue-ring: rgba(31, 77, 58, 0.24);
+  /* 状态色：鼠尾草绿 / 暖陶土 / 砖红，避开荧光 */
+  --adm-green: #2f6a50;
+  --adm-green-tint: rgba(82, 143, 110, 0.14);
+  --adm-orange: #a2603f;
+  --adm-orange-tint: rgba(201, 138, 95, 0.17);
+  --adm-red: #b4453f;
+  --adm-red-tint: rgba(180, 69, 63, 0.12);
 
-  --adm-label: #000000;
-  --adm-label-2: rgba(60, 60, 67, 0.6);
-  --adm-label-3: rgba(60, 60, 67, 0.3);
-  --adm-gray: #8e8e93;
-  --adm-gray-2: #aeaeb2;
-  --adm-gray-3: #c7c7cc;
-  --adm-gray-4: #d1d1d6;
-  --adm-gray-5: #e5e5ea;
-  --adm-gray-6: #f2f2f7;
+  /* 文字：带绿的近黑，不用纯黑，避免和暖底打架 */
+  --adm-label: #1c2a24;
+  --adm-label-2: #5d6d64;
+  --adm-label-3: #77857c;
+  --adm-gray: #8d9a92;
+  --adm-gray-2: #a6b1aa;
+  --adm-gray-3: #c2ccc4;
+  --adm-gray-4: #d3dbd3;
+  --adm-gray-5: #e4e9e2;
+  --adm-gray-6: #eef1ec;
 
-  --adm-bg: #f2f2f7;
-  --adm-surface: #ffffff;
-  --adm-surface-2: #f9f9fb;
-  --adm-sep: rgba(60, 60, 67, 0.16);
-  --adm-sep-strong: #c6c6c8;
+  --adm-bg: #eef2f0;
+  /* 表面：略透，叠在渐变上才有玻璃感；表格会再加实一层 */
+  --adm-surface: rgba(255, 255, 255, 0.76);
+  --adm-surface-2: rgba(255, 255, 255, 0.5);
+  --adm-sep: rgba(60, 80, 70, 0.12);
+  --adm-sep-strong: rgba(60, 80, 70, 0.22);
+
+  /* 玻璃三件套：面、边、糊 */
+  --adm-glass: linear-gradient(145deg, rgba(255, 255, 255, 0.7), rgba(255, 252, 246, 0.34));
+  --adm-glass-flat: rgba(255, 255, 255, 0.54);
+  --adm-glass-stroke: rgba(255, 255, 255, 0.72);
+  --adm-glass-blur: saturate(150%) blur(20px);
+  --adm-glass-shadow: 0 18px 44px rgba(36, 61, 52, 0.1);
+  --adm-glass-shadow-sm: 0 6px 18px rgba(36, 61, 52, 0.07);
+  /* 页面底：天空 → 雾 → 暖米，固定不随滚动 */
+  --adm-sky: linear-gradient(158deg, #aed3ef 0%, #cbe3f2 16%, #dcebe9 34%, #eef1e9 54%, #f7f1e5 76%, #f0e5d8 100%);
+  --adm-sage: #a9c4b2;
+  --adm-warm: #c98a5f;
 
   --adm-fs-caption2: 11px;
   --adm-fs-caption1: 12px;
@@ -45,16 +63,19 @@
   --adm-fs-title3: 20px;
   --adm-fs-title2: 24px;
 
-  --adm-r-sm: 6px;
-  --adm-r-md: 10px;
-  --adm-r-lg: 12px;
-  --adm-r-xl: 16px;
+  --adm-r-sm: 8px;
+  --adm-r-md: 12px;
+  --adm-r-lg: 18px;
+  --adm-r-xl: 22px;
 
   --adm-sidebar: 248px;
   --adm-sidebar-collapsed: 68px;
   --adm-topbar: 60px;
-  --adm-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --adm-shadow-2: 0 8px 28px rgba(0, 0, 0, 0.1);
+  --adm-shadow-1: 0 2px 8px rgba(36, 61, 52, 0.06);
+  --adm-shadow-2: 0 20px 48px rgba(36, 61, 52, 0.16);
+
+  /* 外壳留白：让侧栏、顶栏、内容都浮在渐变上 */
+  --adm-gutter: 18px;
 
   --adm-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
     "Helvetica Neue", "Microsoft YaHei", sans-serif;
@@ -76,9 +97,18 @@
 .admin-shell {
   display: flex;
   align-items: flex-start;
+  gap: var(--adm-gutter);
   min-height: 100dvh;
+  padding: var(--adm-gutter);
   color: var(--adm-label);
-  background: var(--adm-bg);
+  background-color: #e6eef2;
+  background-image:
+    radial-gradient(760px 420px at 84% -14%, rgba(255, 255, 255, 0.72), transparent 66%),
+    radial-gradient(900px 560px at 2% 0%, rgba(158, 202, 234, 0.68), transparent 70%),
+    radial-gradient(820px 480px at 98% 52%, rgba(244, 216, 188, 0.5), transparent 70%),
+    var(--adm-sky);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 
 .admin-shell *,
@@ -87,19 +117,23 @@
   box-sizing: border-box;
 }
 
-/* 侧栏：sticky 撑满视口，长页面滚动时不脱节 */
+/* 侧栏：整列玻璃，随视口高度拉满；长页面滚动时跟着走 */
 .admin-sidebar {
   position: sticky;
-  top: 0;
+  top: var(--adm-gutter);
   z-index: 30;
   display: flex;
   width: var(--adm-sidebar);
-  height: 100dvh;
+  height: calc(100dvh - var(--adm-gutter) * 2);
   flex: 0 0 var(--adm-sidebar);
   flex-direction: column;
-  padding: 14px 10px 12px;
-  border-right: 1px solid var(--adm-sep);
-  background: var(--adm-surface);
+  padding: 16px 12px 12px;
+  border: 1px solid var(--adm-glass-stroke);
+  border-radius: var(--adm-r-xl);
+  background: var(--adm-glass);
+  box-shadow: var(--adm-glass-shadow);
+  -webkit-backdrop-filter: var(--adm-glass-blur);
+  backdrop-filter: var(--adm-glass-blur);
   overflow-y: auto;
   transition: width 0.22s ease, flex-basis 0.22s ease, transform 0.24s ease;
 }
@@ -121,13 +155,14 @@
 
 .admin-brand > span {
   display: grid;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 11px;
   color: #fff;
-  background: var(--adm-blue);
+  background: linear-gradient(145deg, #2f6a50, #1f4d3a);
+  box-shadow: 0 6px 16px rgba(31, 77, 58, 0.28);
 }
 
 .admin-brand strong {
@@ -161,11 +196,11 @@
 
 .admin-nav-group > p {
   margin: 0;
-  padding: 0 10px 5px;
-  color: var(--adm-label-3);
+  padding: 0 10px 6px;
+  color: var(--adm-label-2);
   font-size: var(--adm-fs-caption2);
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
 }
 
 .admin-nav a {
@@ -174,21 +209,26 @@
   align-items: center;
   gap: 9px;
   padding: 6px 10px;
-  border-radius: var(--adm-r-sm);
-  color: var(--adm-label);
+  border: 1px solid transparent;
+  border-radius: var(--adm-r-md);
+  color: var(--adm-label-2);
   font-size: var(--adm-fs-footnote);
   line-height: 1.35;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .admin-nav a:hover {
-  background: var(--adm-gray-6);
+  color: var(--adm-label);
+  background: rgba(255, 255, 255, 0.46);
 }
 
+/* 选中态：一枚贴在玻璃上的实心白胶囊，文字转森林绿 */
 .admin-nav a.is-active {
   color: var(--adm-blue);
-  background: var(--adm-blue-tint);
-  font-weight: 500;
+  border-color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: var(--adm-glass-shadow-sm);
+  font-weight: 600;
 }
 
 .admin-nav a i {
@@ -247,10 +287,10 @@
   justify-content: center;
   gap: 6px;
   margin-top: 6px;
-  border: 1px solid var(--adm-sep);
-  border-radius: var(--adm-r-sm);
+  border: 1px solid rgba(60, 80, 70, 0.1);
+  border-radius: var(--adm-r-md);
   color: var(--adm-label-2);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.4);
   font: inherit;
   font-size: var(--adm-fs-caption1);
   cursor: pointer;
@@ -259,31 +299,49 @@
 
 .admin-collapse:hover {
   color: var(--adm-label);
-  background: var(--adm-gray-6);
+  background: rgba(255, 255, 255, 0.72);
 }
 
-/* 主区域 */
+/* 主区域：顶栏与内容各是一块，靠 gap 隔开 */
 .admin-main {
   display: flex;
   min-width: 0;
   flex: 1 1 auto;
   flex-direction: column;
+  gap: var(--adm-gutter);
 }
 
 .admin-topbar {
   position: sticky;
-  top: 0;
+  top: var(--adm-gutter);
   z-index: 20;
   display: flex;
   min-height: var(--adm-topbar);
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--adm-sep);
-  background: rgba(255, 255, 255, 0.82);
+  padding: 0 14px 0 20px;
+  border: 1px solid var(--adm-glass-stroke);
+  border-radius: var(--adm-r-xl);
+  background: var(--adm-glass-flat);
+  box-shadow: var(--adm-glass-shadow-sm);
   -webkit-backdrop-filter: saturate(180%) blur(18px);
   backdrop-filter: saturate(180%) blur(18px);
+}
+
+/* 顶栏吸在离顶部一个 gutter 的位置，上方那条缝用同样的糊盖住，避免内容从缝里穿出来 */
+.admin-topbar::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--adm-gutter);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+  mask-image: linear-gradient(to bottom, transparent, #000 70%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 70%);
+  pointer-events: none;
 }
 
 .admin-topbar__title {
@@ -322,13 +380,14 @@
 
 .admin-live-dot {
   display: inline-flex;
-  height: 26px;
+  height: 28px;
   align-items: center;
-  gap: 5px;
-  padding: 0 10px;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 999px;
   color: var(--adm-green);
-  background: var(--adm-green-tint);
+  background: rgba(255, 255, 255, 0.55);
   font-size: var(--adm-fs-caption1);
   font-weight: 500;
   white-space: nowrap;
@@ -339,12 +398,18 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: currentColor;
+  background: #4f9a72;
+  box-shadow: 0 0 0 3px rgba(79, 154, 114, 0.16);
 }
 
 .admin-live-dot.is-degraded {
   color: var(--adm-red);
   background: var(--adm-red-tint);
+}
+
+.admin-live-dot.is-degraded::before {
+  background: currentColor;
+  box-shadow: 0 0 0 3px rgba(180, 69, 63, 0.16);
 }
 
 .admin-user-label {
@@ -358,13 +423,13 @@
 
 .admin-avatar {
   display: grid;
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
   place-items: center;
   border-radius: 50%;
   color: #fff;
-  background: var(--adm-gray);
+  background: linear-gradient(145deg, #5b8a72, #2c5a44);
   font-size: var(--adm-fs-caption1);
   font-weight: 600;
 }
@@ -374,20 +439,21 @@
   height: 28px;
   align-items: center;
   gap: 5px;
-  padding: 0 10px;
-  border: 1px solid var(--adm-sep);
-  border-radius: var(--adm-r-sm);
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 999px;
   color: var(--adm-label-2);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.55);
   font: inherit;
   font-size: var(--adm-fs-caption1);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 .admin-logout:hover {
   color: var(--adm-red);
-  border-color: var(--adm-red);
+  border-color: rgba(180, 69, 63, 0.4);
+  background: var(--adm-red-tint);
 }
 
 /* 主题开关：默认明亮，点一下切暗；窄屏只留图标 */
@@ -396,11 +462,11 @@
   height: 28px;
   align-items: center;
   gap: 5px;
-  padding: 0 10px;
-  border: 1px solid var(--adm-sep);
-  border-radius: var(--adm-r-sm);
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 999px;
   color: var(--adm-label-2);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.55);
   font: inherit;
   font-size: var(--adm-fs-caption1);
   cursor: pointer;
@@ -409,8 +475,8 @@
 
 .admin-theme-toggle:hover {
   color: var(--adm-blue);
-  border-color: var(--adm-blue);
-  background: var(--adm-blue-tint);
+  border-color: rgba(31, 77, 58, 0.28);
+  background: rgba(255, 255, 255, 0.78);
 }
 
 .admin-theme-toggle:focus-visible {
@@ -433,7 +499,7 @@
 .admin-content {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 24px 32px 48px;
+  padding: 2px 6px 24px;
 }
 
 /* 窄屏汉堡与遮罩 */
@@ -443,10 +509,10 @@
   height: 32px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--adm-sep);
-  border-radius: var(--adm-r-sm);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
   color: var(--adm-label);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.55);
   cursor: pointer;
 }
 
@@ -482,7 +548,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
-  padding-top: 2px;
+  padding: 10px 4px 2px;
 }
 
 .admin-page-layout__copy {
@@ -491,20 +557,20 @@
 
 .admin-eyebrow {
   margin: 0;
-  color: var(--adm-label-2);
+  color: var(--adm-green);
   font-size: var(--adm-fs-caption2);
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .admin-page-layout__copy h1 {
-  margin: 6px 0 6px;
+  margin: 8px 0 8px;
   color: var(--adm-label);
-  font-size: var(--adm-fs-title2);
+  font-size: 32px;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  letter-spacing: -0.032em;
+  line-height: 1.12;
 }
 
 .admin-page-layout__copy > p:last-child {
@@ -539,9 +605,12 @@
 .admin-section,
 .admin-panel {
   min-width: 0;
-  border: 1px solid var(--adm-sep);
+  border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-lg);
-  background: var(--adm-surface);
+  background: var(--adm-glass);
+  box-shadow: var(--adm-glass-shadow-sm);
+  -webkit-backdrop-filter: saturate(150%) blur(16px);
+  backdrop-filter: saturate(150%) blur(16px);
 }
 
 .admin-section__header,
@@ -593,10 +662,11 @@
 
 .admin-section__note {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--adm-r-sm);
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--adm-r-md);
   color: var(--adm-label-2);
-  background: var(--adm-gray-6);
+  background: rgba(255, 255, 255, 0.45);
   font-size: var(--adm-fs-caption1);
   line-height: 1.55;
 }
@@ -639,26 +709,27 @@
 .admin-primary-button,
 .admin-page-layout__actions > a:first-child {
   color: #fff;
-  background: var(--adm-blue);
+  background: linear-gradient(150deg, #2b5c45, #1f4d3a);
+  box-shadow: 0 6px 16px rgba(31, 77, 58, 0.22);
 }
 
 .admin-primary-button:hover,
 .admin-page-layout__actions > a:first-child:hover {
-  background: var(--adm-blue-hover);
+  background: linear-gradient(150deg, #1f4d3a, #163a2b);
 }
 
 .admin-secondary-button,
 .admin-button--quiet,
 .admin-page-layout__actions > a:not(:first-child) {
   color: var(--adm-label);
-  border-color: var(--adm-gray-4);
-  background: var(--adm-surface);
+  border-color: rgba(60, 80, 70, 0.14);
+  background: rgba(255, 255, 255, 0.62);
 }
 
 .admin-secondary-button:hover,
 .admin-button--quiet:hover,
 .admin-page-layout__actions > a:not(:first-child):hover {
-  background: var(--adm-gray-6);
+  background: rgba(255, 255, 255, 0.92);
 }
 
 .admin-primary-button:disabled,
@@ -669,8 +740,9 @@
 
 .admin-primary-button.is-danger {
   color: var(--adm-red);
-  border-color: rgba(255, 59, 48, 0.3);
-  background: var(--adm-surface);
+  border-color: rgba(180, 69, 63, 0.28);
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: none;
 }
 
 .admin-heading-actions,
@@ -696,10 +768,13 @@
   display: grid;
   min-width: 0;
   gap: 4px;
-  padding: 14px 16px;
-  border: 1px solid var(--adm-sep);
+  padding: 16px 18px;
+  border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-lg);
-  background: var(--adm-surface);
+  background: var(--adm-glass);
+  box-shadow: var(--adm-glass-shadow-sm);
+  -webkit-backdrop-filter: saturate(150%) blur(16px);
+  backdrop-filter: saturate(150%) blur(16px);
 }
 
 .admin-metrics span {
@@ -709,11 +784,11 @@
 
 .admin-metrics strong {
   color: var(--adm-label);
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  letter-spacing: -0.04em;
+  line-height: 1.12;
 }
 
 .admin-metrics p {
@@ -734,20 +809,20 @@
   display: grid;
   gap: 4px;
   padding: 14px;
-  border: 1px solid var(--adm-sep);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: var(--adm-r-md);
-  background: var(--adm-surface-2);
+  background: rgba(255, 255, 255, 0.36);
 }
 
 .capability-status__icon {
   display: grid;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   margin-bottom: 4px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 9px;
   color: var(--adm-blue);
-  background: var(--adm-blue-tint);
+  background: rgba(223, 236, 227, 0.85);
   font-size: var(--adm-fs-caption1);
   font-weight: 600;
 }
@@ -795,15 +870,15 @@
   align-items: center;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--adm-sep);
+  border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-md);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.5);
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .admin-action-card:hover {
-  border-color: var(--adm-blue);
-  background: var(--adm-blue-tint);
+  border-color: rgba(31, 77, 58, 0.26);
+  background: rgba(255, 255, 255, 0.82);
 }
 
 .admin-action-card > span {
@@ -811,9 +886,9 @@
   min-width: 34px;
   height: 34px;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 10px;
   color: var(--adm-blue);
-  background: var(--adm-blue-tint);
+  background: rgba(223, 236, 227, 0.85);
   font-size: var(--adm-fs-footnote);
   font-weight: 600;
 }
@@ -969,9 +1044,9 @@
   --log-cols: minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) auto;
 
   width: 100%;
-  border: 1px solid var(--adm-sep);
-  border-radius: var(--adm-r-lg);
-  background: var(--adm-surface);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: var(--adm-r-md);
+  background: rgba(255, 255, 255, 0.52);
   overflow: hidden;
 }
 
@@ -1001,10 +1076,10 @@
 }
 
 .admin-log-head {
-  min-height: 34px;
+  min-height: 36px;
   border-bottom: 1px solid var(--adm-sep);
   color: var(--adm-label-2);
-  background: var(--adm-surface-2);
+  background: rgba(255, 255, 255, 0.4);
   font-size: var(--adm-fs-caption2);
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -1023,7 +1098,7 @@
 }
 
 .admin-log-table > div:not(.admin-log-head):hover {
-  background: var(--adm-surface-2);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .admin-log-table > div > span {
@@ -1051,11 +1126,11 @@
   display: inline-flex;
   height: 28px;
   align-items: center;
-  padding: 0 9px;
-  border: 1px solid var(--adm-sep);
-  border-radius: var(--adm-r-sm);
+  padding: 0 10px;
+  border: 1px solid rgba(60, 80, 70, 0.14);
+  border-radius: 999px;
   color: var(--adm-blue);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.6);
   font: inherit;
   font-size: var(--adm-fs-caption1);
   white-space: nowrap;
@@ -1065,8 +1140,8 @@
 
 .admin-log-table > div > span:last-child button:hover,
 .admin-log-table > div > span:last-child a:hover {
-  border-color: var(--adm-blue);
-  background: var(--adm-blue-tint);
+  border-color: rgba(31, 77, 58, 0.3);
+  background: rgba(255, 255, 255, 0.92);
 }
 
 .admin-log-table > div > span:last-child button.is-danger {
@@ -1105,12 +1180,12 @@
   display: inline-flex;
   height: 22px;
   align-items: center;
-  padding: 0 8px;
+  padding: 0 9px;
   border-radius: 999px;
   color: var(--adm-label-2);
-  background: rgba(120, 120, 128, 0.12);
+  background: rgba(60, 80, 70, 0.08);
   font-size: var(--adm-fs-caption2);
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -1154,10 +1229,10 @@
   min-width: 108px;
   height: 32px;
   padding: 0 10px;
-  border: 1px solid var(--adm-gray-4);
-  border-radius: var(--adm-r-sm);
+  border: 1px solid rgba(60, 80, 70, 0.16);
+  border-radius: var(--adm-r-md);
   color: var(--adm-label);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.7);
   font: inherit;
   font-size: var(--adm-fs-caption1);
 }
@@ -1179,13 +1254,13 @@
 .admin-shell select,
 .admin-shell textarea {
   width: 100%;
-  min-height: 34px;
+  min-height: 36px;
   margin-top: 5px;
-  padding: 7px 10px;
-  border: 1px solid var(--adm-gray-4);
-  border-radius: var(--adm-r-sm);
+  padding: 7px 11px;
+  border: 1px solid rgba(60, 80, 70, 0.16);
+  border-radius: var(--adm-r-md);
   color: var(--adm-label);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.72);
   font: inherit;
   font-size: var(--adm-fs-footnote);
   line-height: 1.4;
@@ -1286,10 +1361,10 @@
   align-items: flex-start;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid rgba(0, 122, 255, 0.24);
+  border: 1px solid rgba(31, 77, 58, 0.16);
   border-radius: var(--adm-r-md);
   color: var(--adm-blue);
-  background: var(--adm-blue-tint);
+  background: rgba(255, 255, 255, 0.55);
   font-size: var(--adm-fs-caption1);
   line-height: 1.5;
 }
@@ -1297,7 +1372,7 @@
 .admin-feedback--danger,
 .admin-feedback[role="alert"] {
   color: var(--adm-red);
-  border-color: rgba(255, 59, 48, 0.28);
+  border-color: rgba(180, 69, 63, 0.28);
   background: var(--adm-red-tint);
 }
 
@@ -1360,7 +1435,11 @@
   gap: 10px;
   padding: 24px;
   color: var(--adm-label-2);
-  background: var(--adm-bg);
+  background-color: #eaf0f0;
+  background-image:
+    radial-gradient(860px 520px at 4% 2%, rgba(176, 213, 240, 0.6), transparent 68%),
+    var(--adm-sky);
+  background-attachment: fixed;
   font-size: var(--adm-fs-footnote);
   text-align: center;
 }
@@ -1423,55 +1502,62 @@
    9. 新组件：Tabs / Drawer / Toast / 分页
    ============================================================ */
 
+/* tab 条做成玻璃分段控件：选中项是实心森林绿药丸 */
 .admin-tabs {
   display: flex;
+  width: fit-content;
+  max-width: 100%;
   min-width: 0;
   gap: 2px;
   margin-bottom: 16px;
-  border-bottom: 1px solid var(--adm-sep);
+  padding: 3px;
+  border: 1px solid var(--adm-glass-stroke);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.52);
+  box-shadow: var(--adm-glass-shadow-sm);
   overflow-x: auto;
 }
 
 .admin-tabs button {
   position: relative;
-  height: 36px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 15px;
   border: 0;
+  border-radius: 999px;
   color: var(--adm-label-2);
   background: none;
   font: inherit;
   font-size: var(--adm-fs-footnote);
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 
 .admin-tabs button:hover {
   color: var(--adm-label);
+  background: rgba(255, 255, 255, 0.6);
 }
 
 .admin-tabs button.is-active {
-  color: var(--adm-blue);
+  color: #fff;
+  background: linear-gradient(150deg, #2b5c45, #1f4d3a);
+  box-shadow: 0 6px 16px rgba(31, 77, 58, 0.2);
   font-weight: 500;
-}
-
-.admin-tabs button.is-active::after {
-  content: "";
-  position: absolute;
-  inset: auto 10px -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--adm-blue);
 }
 
 .admin-tabs button b {
-  margin-left: 5px;
-  padding: 1px 5px;
+  margin-left: 6px;
+  padding: 1px 6px;
   border-radius: 999px;
-  background: var(--adm-gray-6);
+  background: rgba(60, 80, 70, 0.08);
   color: var(--adm-label-2);
   font-size: var(--adm-fs-caption2);
   font-weight: 500;
+}
+
+.admin-tabs button.is-active b {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.22);
 }
 
 /* 抽屉 */
@@ -1492,8 +1578,10 @@
   width: min(520px, 100vw);
   height: 100dvh;
   flex-direction: column;
-  background: var(--adm-surface);
+  background: rgba(252, 252, 250, 0.94);
   box-shadow: var(--adm-shadow-2);
+  -webkit-backdrop-filter: saturate(160%) blur(24px);
+  backdrop-filter: saturate(160%) blur(24px);
   animation: adm-slide-in 0.24s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -1553,7 +1641,7 @@
   gap: 8px;
   padding: 12px 20px;
   border-top: 1px solid var(--adm-sep);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.5);
 }
 
 @keyframes adm-fade {
@@ -1584,10 +1672,13 @@
 
 .admin-confirm__card {
   width: min(380px, 100%);
-  padding: 20px;
+  padding: 22px;
+  border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-xl);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.92);
   box-shadow: var(--adm-shadow-2);
+  -webkit-backdrop-filter: saturate(160%) blur(24px);
+  backdrop-filter: saturate(160%) blur(24px);
 }
 
 .admin-confirm__card h2 {
@@ -1625,11 +1716,13 @@
   align-items: center;
   gap: 8px;
   max-width: 360px;
-  padding: 10px 14px;
-  border: 1px solid var(--adm-sep);
+  padding: 11px 15px;
+  border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-md);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.9);
   box-shadow: var(--adm-shadow-2);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+  backdrop-filter: saturate(160%) blur(20px);
   color: var(--adm-label);
   font-size: var(--adm-fs-footnote);
   animation: adm-rise 0.22s ease;
@@ -1678,26 +1771,28 @@
 }
 
 .admin-pagination__pages button {
-  min-width: 28px;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--adm-sep);
-  border-radius: var(--adm-r-sm);
+  min-width: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid rgba(60, 80, 70, 0.12);
+  border-radius: 999px;
   color: var(--adm-label);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.6);
   font: inherit;
   font-size: var(--adm-fs-caption1);
   cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .admin-pagination__pages button:hover:not(:disabled) {
-  background: var(--adm-gray-6);
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .admin-pagination__pages button.is-active {
   color: #fff;
-  border-color: var(--adm-blue);
-  background: var(--adm-blue);
+  border-color: transparent;
+  background: linear-gradient(150deg, #2b5c45, #1f4d3a);
+  box-shadow: 0 6px 14px rgba(31, 77, 58, 0.2);
 }
 
 .admin-pagination__pages button:disabled {
@@ -1764,7 +1859,7 @@
 
 @media (max-width: 1180px) {
   .admin-content {
-    padding: 20px 20px 40px;
+    padding: 2px 4px 20px;
   }
 
   .admin-metrics,
@@ -1783,12 +1878,18 @@
 
 /* 侧栏转抽屉 */
 @media (max-width: 900px) {
+  :root {
+    --adm-gutter: 12px;
+  }
+
   .admin-sidebar {
     position: fixed;
     top: 0;
     left: 0;
     z-index: 60;
     width: var(--adm-sidebar);
+    height: 100dvh;
+    border-radius: 0 var(--adm-r-xl) var(--adm-r-xl) 0;
     transform: translateX(-100%);
     box-shadow: var(--adm-shadow-2);
   }
@@ -1850,12 +1951,32 @@
 }
 
 @media (max-width: 720px) {
+  :root {
+    --adm-gutter: 10px;
+  }
+
   .admin-content {
-    padding: 16px 14px 32px;
+    padding: 0 0 16px;
+  }
+
+  .admin-topbar {
+    padding: 0 10px 0 12px;
+    border-radius: var(--adm-r-lg);
   }
 
   .admin-page-layout__copy h1 {
-    font-size: var(--adm-fs-title3);
+    font-size: 26px;
+    letter-spacing: -0.024em;
+  }
+
+  .admin-page-layout,
+  .admin-embedded,
+  .admin-page-layout__body {
+    gap: 14px;
+  }
+
+  .admin-page-layout__header {
+    padding: 4px 2px 0;
   }
 
   .admin-metrics,
@@ -1919,10 +2040,10 @@
 .admin-shell .model-workbench,
 .admin-shell .provider-console,
 .admin-shell .provider-status-overview {
-  border: 1px solid var(--adm-sep) !important;
+  border: 1px solid var(--adm-glass-stroke) !important;
   border-radius: var(--adm-r-lg) !important;
-  background: var(--adm-surface) !important;
-  box-shadow: none !important;
+  background: var(--adm-glass) !important;
+  box-shadow: var(--adm-glass-shadow-sm) !important;
 }
 
 /* 能力切换已由上方「已配置模型」卡片承担，工作台里那排重复 tab 不再显示。 */
@@ -2067,10 +2188,10 @@
 .admin-shell .model-editor__security,
 .admin-shell .model-fallback,
 .admin-shell .model-slots__rule {
-  border: 1px solid var(--adm-sep);
+  border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-md);
   color: var(--adm-label-2);
-  background: var(--adm-surface-2);
+  background: rgba(255, 255, 255, 0.45);
 }
 
 .admin-shell .model-fallback > span {
@@ -2085,9 +2206,9 @@
 
 .admin-shell .provider-status-overview article,
 .admin-shell .provider-call-summary article {
-  border: 1px solid var(--adm-sep);
+  border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: var(--adm-r-md);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.42);
 }
 
 .admin-shell .provider-status-overview article small,
@@ -2106,7 +2227,7 @@
 
 .admin-shell .provider-status-overview article.is-ready,
 .admin-shell .provider-call-summary article.is-ready {
-  border-color: rgba(52, 199, 89, 0.4);
+  border-color: rgba(82, 143, 110, 0.4);
   background: var(--adm-green-tint);
 }
 
@@ -2117,7 +2238,7 @@
 
 .admin-shell .provider-status-overview article.is-warning,
 .admin-shell .provider-call-summary article.is-warning {
-  border-color: rgba(255, 149, 0, 0.4);
+  border-color: rgba(201, 138, 95, 0.42);
   background: var(--adm-orange-tint);
 }
 
@@ -2136,10 +2257,10 @@
 .admin-shell .settings-form input,
 .admin-shell .settings-form textarea,
 .admin-shell .settings-form select {
-  border: 1px solid var(--adm-gray-4) !important;
-  border-radius: var(--adm-r-sm) !important;
+  border: 1px solid rgba(60, 80, 70, 0.16) !important;
+  border-radius: var(--adm-r-md) !important;
   color: var(--adm-label) !important;
-  background: var(--adm-surface) !important;
+  background: rgba(255, 255, 255, 0.72) !important;
   box-shadow: none;
 }
 
@@ -2195,13 +2316,15 @@
 .auth-page--admin {
   grid-template-columns: minmax(0, 1.05fr) minmax(400px, 0.95fr);
   color: var(--adm-label);
-  background: var(--adm-bg);
+  background-color: #eaf0ef;
+  background-image: radial-gradient(900px 620px at 100% 0%, rgba(186, 216, 238, 0.55), transparent 72%),
+    radial-gradient(700px 480px at 100% 100%, rgba(244, 219, 194, 0.4), transparent 74%);
   font-family: var(--adm-font);
 }
 
 /* 左侧插画：保留插画本身，只把品牌紫/荧光粉收成系统蓝与中性灰 */
 .auth-page--admin .auth-illustration {
-  background: linear-gradient(165deg, #e3eeff 0%, #f2f2f7 58%, #fbfbfd 100%);
+  background: linear-gradient(165deg, #d9e9f6 0%, #eaf1ef 56%, #faf6ef 100%);
 }
 
 .auth-page--admin .auth-illustration__sky {
@@ -2218,9 +2341,9 @@
 .auth-page--admin .auth-illustration__brand span {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: 10px;
   color: #ffffff;
-  background: var(--adm-blue);
+  background: linear-gradient(145deg, #2f6a50, #1f4d3a);
   box-shadow: none;
 }
 
@@ -2285,10 +2408,12 @@
 .auth-page--admin .auth-card {
   width: min(420px, 100%);
   padding: 34px 32px;
-  border: 1px solid var(--adm-sep);
+  border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: var(--adm-r-xl);
-  background: var(--adm-surface);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 18px 44px rgba(36, 61, 52, 0.1);
+  -webkit-backdrop-filter: saturate(150%) blur(20px);
+  backdrop-filter: saturate(150%) blur(20px);
 }
 
 .auth-page--admin .auth-card--admin .auth-card__mascot {
@@ -2338,10 +2463,10 @@
 
 .auth-page--admin .auth-card input {
   padding: 11px 12px;
-  border: 1px solid var(--adm-gray-4);
+  border: 1px solid rgba(60, 80, 70, 0.16);
   border-radius: var(--adm-r-md);
   color: var(--adm-label);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.78);
   font-family: inherit;
   font-size: var(--adm-fs-subhead);
 }
@@ -2389,7 +2514,7 @@
 .auth-page--admin .auth-card__notice {
   margin: 0 0 16px;
   padding: 10px 12px;
-  border: 1px solid rgba(255, 149, 0, 0.28);
+  border: 1px solid rgba(201, 138, 95, 0.34);
   border-radius: var(--adm-r-md);
   color: var(--adm-orange);
   background: var(--adm-orange-tint);
@@ -2455,23 +2580,25 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 4px 12px;
   align-items: start;
-  padding: 14px;
-  border: 1px solid var(--adm-sep);
+  padding: 15px;
+  border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-lg);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.52);
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .admin-capability:hover {
-  border-color: var(--adm-gray-4);
+  border-color: rgba(31, 77, 58, 0.24);
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .admin-capability.is-active {
-  border-color: var(--adm-blue);
-  box-shadow: 0 0 0 3px var(--adm-blue-tint);
+  border-color: rgba(31, 77, 58, 0.3);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 0 0 2px var(--adm-blue-tint);
 }
 
 .admin-capability__icon {
@@ -2482,12 +2609,12 @@
   grid-row: span 2;
   align-self: center;
   border-radius: var(--adm-r-md);
-  background: var(--adm-gray-6);
+  background: rgba(223, 236, 227, 0.85);
   font-size: var(--adm-fs-subhead);
 }
 
 .admin-capability.is-active .admin-capability__icon {
-  background: var(--adm-blue-tint);
+  background: rgba(207, 226, 214, 0.95);
 }
 
 .admin-capability__body {
@@ -2542,9 +2669,9 @@
   gap: 10px;
   align-items: center;
   padding: 12px 14px;
-  border: 1px solid var(--adm-sep);
+  border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-md);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.5);
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -2552,12 +2679,13 @@
 }
 
 .admin-slot:hover {
-  border-color: var(--adm-gray-4);
+  border-color: rgba(31, 77, 58, 0.22);
 }
 
 .admin-slot.is-selected {
-  border-color: var(--adm-blue);
-  box-shadow: 0 0 0 3px var(--adm-blue-tint);
+  border-color: rgba(31, 77, 58, 0.3);
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 2px var(--adm-blue-tint);
 }
 
 .admin-slot__index {
@@ -2648,10 +2776,10 @@
   min-width: 0;
   height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--adm-gray-4);
+  border: 1px solid rgba(60, 80, 70, 0.16);
   border-radius: var(--adm-r-md);
   color: var(--adm-label);
-  background: var(--adm-surface);
+  background: rgba(255, 255, 255, 0.72);
   font: inherit;
   font-size: var(--adm-fs-footnote);
 }
@@ -2697,9 +2825,9 @@
   display: grid;
   gap: 10px;
   padding: 14px;
-  border: 1px solid var(--adm-sep);
+  border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: var(--adm-r-lg);
-  background: var(--adm-surface-2);
+  background: rgba(255, 255, 255, 0.42);
 }
 
 .admin-preset__row {
@@ -2729,12 +2857,12 @@
 
 .admin-form-actions .is-success {
   color: var(--adm-green);
-  border-color: rgba(52, 199, 89, 0.4);
+  border-color: rgba(82, 143, 110, 0.4);
 }
 
 .admin-form-actions .is-warning {
   color: var(--adm-orange);
-  border-color: rgba(255, 149, 0, 0.4);
+  border-color: rgba(201, 138, 95, 0.42);
 }
 
 /* 左窄右宽的骨架：左侧调用顺序，右侧配置表单 */
@@ -2747,9 +2875,9 @@
   min-width: 0;
   gap: 16px;
   padding: 18px;
-  border: 1px solid var(--adm-sep);
+  border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: var(--adm-r-lg);
-  background: var(--adm-surface-2);
+  background: rgba(255, 255, 255, 0.42);
 }
 
 .admin-form-panel__head {
@@ -2779,8 +2907,8 @@
 
 .admin-secondary-button.is-danger {
   color: var(--adm-red);
-  border-color: rgba(255, 59, 48, 0.3);
-  background: var(--adm-surface);
+  border-color: rgba(180, 69, 63, 0.28);
+  background: rgba(255, 255, 255, 0.62);
 }
 
 .admin-stat-inline {
@@ -2804,13 +2932,13 @@
 
 .admin-feedback--success {
   color: var(--adm-green);
-  border-color: rgba(52, 199, 89, 0.32);
+  border-color: rgba(82, 143, 110, 0.32);
   background: var(--adm-green-tint);
 }
 
 .admin-feedback--warn {
   color: var(--adm-orange);
-  border-color: rgba(255, 149, 0, 0.3);
+  border-color: rgba(201, 138, 95, 0.34);
   background: var(--adm-orange-tint);
 }
 
@@ -2947,38 +3075,48 @@
    15. 主题模式
    默认明亮，不跟随系统。顶栏开关写 <html data-admin-theme>，
    localStorage 记住选择；只改 token，组件不写第二套样式。
-   少量亮色写死的地方（登录页插画、遮罩）在这里单独收口。
+   玻璃皮肤的白色半透明是亮色专属，暗色这里逐块翻一遍。
    ============================================================ */
 
 :root[data-admin-theme="dark"] {
-  --adm-blue: #0a84ff;
-  --adm-blue-hover: #409cff;
-  --adm-blue-tint: rgba(10, 132, 255, 0.16);
-  --adm-blue-ring: rgba(10, 132, 255, 0.42);
-  --adm-green: #30d158;
-  --adm-green-tint: rgba(48, 209, 88, 0.18);
-  --adm-orange: #ff9f0a;
-  --adm-orange-tint: rgba(255, 159, 10, 0.18);
-  --adm-red: #ff453a;
-  --adm-red-tint: rgba(255, 69, 58, 0.18);
+  --adm-blue: #8fc0a6;
+  --adm-blue-hover: #a9d4bb;
+  --adm-blue-tint: rgba(143, 192, 166, 0.14);
+  --adm-blue-ring: rgba(143, 192, 166, 0.32);
+  --adm-green: #7fbf9b;
+  --adm-green-tint: rgba(127, 191, 155, 0.16);
+  --adm-orange: #d9a17a;
+  --adm-orange-tint: rgba(217, 161, 122, 0.16);
+  --adm-red: #e08a83;
+  --adm-red-tint: rgba(224, 138, 131, 0.16);
 
-  --adm-label: #ffffff;
-  --adm-label-2: rgba(235, 235, 245, 0.6);
-  --adm-label-3: rgba(235, 235, 245, 0.42);
-  --adm-gray: #8e8e93;
-  --adm-gray-2: #636366;
-  --adm-gray-3: #48484a;
-  --adm-gray-4: #3a3a3c;
-  --adm-gray-5: #2c2c2e;
-  --adm-gray-6: #2c2c2e;
+  --adm-label: #e9efeb;
+  --adm-label-2: rgba(233, 239, 235, 0.64);
+  --adm-label-3: rgba(233, 239, 235, 0.44);
+  --adm-gray: #8a968f;
+  --adm-gray-2: #6b7670;
+  --adm-gray-3: #4a524d;
+  --adm-gray-4: #3a423d;
+  --adm-gray-5: #2a302c;
+  --adm-gray-6: rgba(255, 255, 255, 0.06);
 
-  --adm-bg: #000000;
-  --adm-surface: #1c1c1e;
-  --adm-surface-2: #242426;
-  --adm-sep: rgba(84, 84, 88, 0.6);
-  --adm-sep-strong: #38383a;
+  --adm-bg: #0b1110;
+  --adm-surface: rgba(34, 41, 38, 0.9);
+  --adm-surface-2: rgba(255, 255, 255, 0.05);
+  --adm-sep: rgba(255, 255, 255, 0.09);
+  --adm-sep-strong: rgba(255, 255, 255, 0.16);
+
+  --adm-glass: linear-gradient(145deg, rgba(44, 52, 48, 0.9), rgba(26, 32, 29, 0.74));
+  --adm-glass-flat: rgba(30, 37, 34, 0.76);
+  --adm-glass-stroke: rgba(255, 255, 255, 0.09);
+  --adm-glass-shadow: 0 18px 44px rgba(0, 0, 0, 0.46);
+  --adm-glass-shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --adm-sky: linear-gradient(165deg, #0a1820 0%, #0d1917 36%, #111a1c 68%, #080d0c 100%);
+  --adm-sage: #4f6b5c;
+  --adm-warm: #8a6248;
+
   --adm-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --adm-shadow-2: 0 8px 28px rgba(0, 0, 0, 0.6);
+  --adm-shadow-2: 0 20px 48px rgba(0, 0, 0, 0.6);
 }
 
 :root[data-admin-theme="dark"] .admin-shell,
@@ -2988,30 +3126,201 @@
   color-scheme: dark;
 }
 
-/* 侧栏与顶栏比页面底略高一层，避免纯黑糊成一片 */
-:root[data-admin-theme="dark"] .admin-sidebar {
-  background: #161618;
+/* 暗色底：深海到墨绿，暖光收在右下角 */
+:root[data-admin-theme="dark"] .admin-shell,
+:root[data-admin-theme="dark"] .admin-session-check {
+  background-color: #08100e;
+  background-image:
+    radial-gradient(1100px 620px at 78% -8%, rgba(120, 168, 145, 0.12), transparent 62%),
+    radial-gradient(860px 520px at 4% 2%, rgba(56, 92, 120, 0.28), transparent 68%),
+    radial-gradient(900px 520px at 96% 46%, rgba(140, 96, 66, 0.16), transparent 68%),
+    var(--adm-sky);
 }
 
-/* 分组标题在纯黑上按 0.42 算只有 3.7:1，单独提到 0.55 */
+/* 分组标题在深色玻璃上按 0.44 只有 3.6:1，单独提一档 */
 :root[data-admin-theme="dark"] .admin-nav-group > p {
-  color: rgba(235, 235, 245, 0.55);
+  color: rgba(233, 239, 235, 0.56);
 }
 
-:root[data-admin-theme="dark"] .admin-topbar {
-  background: rgba(22, 22, 24, 0.86);
-  backdrop-filter: saturate(180%) blur(20px);
+:root[data-admin-theme="dark"] .admin-nav a:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-admin-theme="dark"] .admin-nav a.is-active {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-admin-theme="dark"] .admin-collapse,
+:root[data-admin-theme="dark"] .admin-topbar .admin-theme-toggle,
+:root[data-admin-theme="dark"] .admin-logout,
+:root[data-admin-theme="dark"] .admin-nav-toggle {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-admin-theme="dark"] .admin-collapse:hover,
+:root[data-admin-theme="dark"] .admin-theme-toggle:hover,
+:root[data-admin-theme="dark"] .admin-logout:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-admin-theme="dark"] .admin-live-dot {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-admin-theme="dark"] .admin-section__note,
+:root[data-admin-theme="dark"] .model-editor__security,
+:root[data-admin-theme="dark"] .model-fallback,
+:root[data-admin-theme="dark"] .model-slots__rule,
+:root[data-admin-theme="dark"] .admin-form-panel,
+:root[data-admin-theme="dark"] .admin-preset,
+:root[data-admin-theme="dark"] .provider-status-overview article,
+:root[data-admin-theme="dark"] .provider-call-summary article,
+:root[data-admin-theme="dark"] .admin-action-card,
+:root[data-admin-theme="dark"] .capability-status-grid article,
+:root[data-admin-theme="dark"] .admin-capability,
+:root[data-admin-theme="dark"] .admin-slot,
+:root[data-admin-theme="dark"] .admin-feedback {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+:root[data-admin-theme="dark"] .admin-capability:hover,
+:root[data-admin-theme="dark"] .admin-slot:hover,
+:root[data-admin-theme="dark"] .admin-action-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+:root[data-admin-theme="dark"] .admin-capability.is-active,
+:root[data-admin-theme="dark"] .admin-slot.is-selected {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+:root[data-admin-theme="dark"] .admin-capability__icon,
+:root[data-admin-theme="dark"] .admin-action-card > span,
+:root[data-admin-theme="dark"] .capability-status__icon {
+  background: rgba(143, 192, 166, 0.14);
+}
+
+/* 按钮：实心白底在暗色里会跳出来，主按钮也提一档亮度 */
+:root[data-admin-theme="dark"] .admin-secondary-button,
+:root[data-admin-theme="dark"] .admin-button--quiet,
+:root[data-admin-theme="dark"] .admin-page-layout__actions > a:not(:first-child),
+:root[data-admin-theme="dark"] .admin-primary-button.is-danger,
+:root[data-admin-theme="dark"] .admin-secondary-button.is-danger {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+}
+
+:root[data-admin-theme="dark"] .admin-secondary-button:hover,
+:root[data-admin-theme="dark"] .admin-button--quiet:hover,
+:root[data-admin-theme="dark"] .admin-page-layout__actions > a:not(:first-child):hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:root[data-admin-theme="dark"] .admin-primary-button,
+:root[data-admin-theme="dark"] .admin-page-layout__actions > a:first-child {
+  background: linear-gradient(150deg, #3f8266, #2b5f49);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36);
+}
+
+:root[data-admin-theme="dark"] .admin-primary-button:hover,
+:root[data-admin-theme="dark"] .admin-page-layout__actions > a:first-child:hover {
+  background: linear-gradient(150deg, #489174, #34705a);
+}
+
+/* 表格：暗色下用极淡的白，行悬停再亮一档 */
+:root[data-admin-theme="dark"] .admin-log-table {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+:root[data-admin-theme="dark"] .admin-log-head {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-admin-theme="dark"] .admin-log-table > div:not(.admin-log-head):hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-admin-theme="dark"] .admin-log-table > div > span:last-child button,
+:root[data-admin-theme="dark"] .admin-log-table > div > span:last-child a,
+:root[data-admin-theme="dark"] .admin-pagination__pages button {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+:root[data-admin-theme="dark"] .admin-log-table > div > span:last-child button:hover,
+:root[data-admin-theme="dark"] .admin-log-table > div > span:last-child a:hover,
+:root[data-admin-theme="dark"] .admin-pagination__pages button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* 分段 tab 与输入控件 */
+:root[data-admin-theme="dark"] .admin-tabs {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-admin-theme="dark"] .admin-tabs button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-admin-theme="dark"] .admin-tabs button b {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-admin-theme="dark"] .admin-shell input[type="text"],
+:root[data-admin-theme="dark"] .admin-shell input[type="password"],
+:root[data-admin-theme="dark"] .admin-shell input[type="number"],
+:root[data-admin-theme="dark"] .admin-shell input[type="date"],
+:root[data-admin-theme="dark"] .admin-shell input[type="datetime-local"],
+:root[data-admin-theme="dark"] .admin-shell input[type="url"],
+:root[data-admin-theme="dark"] .admin-shell input:not([type]),
+:root[data-admin-theme="dark"] .admin-shell select,
+:root[data-admin-theme="dark"] .admin-shell textarea,
+:root[data-admin-theme="dark"] .admin-shell .model-form-grid input,
+:root[data-admin-theme="dark"] .admin-shell .settings-form input,
+:root[data-admin-theme="dark"] .admin-shell .settings-form textarea,
+:root[data-admin-theme="dark"] .admin-shell .settings-form select,
+:root[data-admin-theme="dark"] .admin-field > input,
+:root[data-admin-theme="dark"] .admin-field > select,
+:root[data-admin-theme="dark"] .admin-field > textarea,
+:root[data-admin-theme="dark"] .admin-field-row > input,
+:root[data-admin-theme="dark"] .admin-field-row > select,
+:root[data-admin-theme="dark"] .admin-shell .admin-toolbar__select,
+:root[data-admin-theme="dark"] .admin-filter-form select,
+:root[data-admin-theme="dark"] .admin-filter-form input {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: var(--adm-label) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+}
+
+/* 浮层：抽屉、确认框、toast 要盖住背景内容，暗色下给足够实的面 */
+:root[data-admin-theme="dark"] .admin-drawer {
+  background: rgba(20, 25, 23, 0.95);
+}
+
+:root[data-admin-theme="dark"] .admin-drawer__footer {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+:root[data-admin-theme="dark"] .admin-confirm__card,
+:root[data-admin-theme="dark"] .admin-toast {
+  background: rgba(28, 34, 31, 0.96);
 }
 
 :root[data-admin-theme="dark"] .admin-confirm,
 :root[data-admin-theme="dark"] .admin-drawer-scrim,
 :root[data-admin-theme="dark"] .admin-scrim {
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.62);
 }
 
-/* 登录页：插画底与卡片阴影换暗色版本 */
+/* 登录页：插画底与卡片换暗色版本 */
 :root[data-admin-theme="dark"] .auth-page--admin .auth-illustration {
-  background: linear-gradient(165deg, #0d1726 0%, #111113 58%, #0a0a0c 100%);
+  background: linear-gradient(165deg, #0b1a22 0%, #101614 58%, #080b0a 100%);
 }
 
 :root[data-admin-theme="dark"] .auth-page--admin .auth-illustration__sky {
@@ -3025,5 +3334,12 @@
 }
 
 :root[data-admin-theme="dark"] .auth-page--admin .auth-card {
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(28, 34, 31, 0.92);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-admin-theme="dark"] .auth-page--admin .auth-card input {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
 }
