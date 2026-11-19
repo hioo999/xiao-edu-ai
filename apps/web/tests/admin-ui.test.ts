@@ -121,4 +121,7 @@ test("administrators can rotate their own password from the top bar", async () =
   assert.match(shell, /clearSession\(\);\s*\n\s*router\.replace\("\/admin\/sign-in"\)/);
   assert.match(styles, /\.admin-password-trigger/);
   assert.match(styles, /\.admin-password-form/);
+  // 浮层必须实底：抽屉曾经用 .94 半透明，生产上顶栏白色药丸会透出重影
+  assert.match(styles, /\.admin-drawer \{[^}]*background: #fbfbf9/);
+  assert.doesNotMatch(styles, /\.admin-drawer \{[^}]*background: rgba/);
 });

@@ -1578,10 +1578,8 @@
   width: min(520px, 100vw);
   height: 100dvh;
   flex-direction: column;
-  background: rgba(252, 252, 250, 0.94);
+  background: #fbfbf9;
   box-shadow: var(--adm-shadow-2);
-  -webkit-backdrop-filter: saturate(160%) blur(24px);
-  backdrop-filter: saturate(160%) blur(24px);
   animation: adm-slide-in 0.24s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -1641,7 +1639,7 @@
   gap: 8px;
   padding: 12px 20px;
   border-top: 1px solid var(--adm-sep);
-  background: rgba(255, 255, 255, 0.5);
+  background: #f5f6f2;
 }
 
 @keyframes adm-fade {
@@ -1675,10 +1673,8 @@
   padding: 22px;
   border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-xl);
-  background: rgba(255, 255, 255, 0.92);
+  background: #ffffff;
   box-shadow: var(--adm-shadow-2);
-  -webkit-backdrop-filter: saturate(160%) blur(24px);
-  backdrop-filter: saturate(160%) blur(24px);
 }
 
 .admin-confirm__card h2 {
@@ -1719,10 +1715,8 @@
   padding: 11px 15px;
   border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-md);
-  background: rgba(255, 255, 255, 0.9);
+  background: #ffffff;
   box-shadow: var(--adm-shadow-2);
-  -webkit-backdrop-filter: saturate(160%) blur(20px);
-  backdrop-filter: saturate(160%) blur(20px);
   color: var(--adm-label);
   font-size: var(--adm-fs-footnote);
   animation: adm-rise 0.22s ease;
@@ -3361,16 +3355,16 @@
 
 /* 浮层：抽屉、确认框、toast 要盖住背景内容，暗色下给足够实的面 */
 :root[data-admin-theme="dark"] .admin-drawer {
-  background: rgba(20, 25, 23, 0.95);
+  background: #141917;
 }
 
 :root[data-admin-theme="dark"] .admin-drawer__footer {
-  background: rgba(255, 255, 255, 0.03);
+  background: #10140f;
 }
 
 :root[data-admin-theme="dark"] .admin-confirm__card,
 :root[data-admin-theme="dark"] .admin-toast {
-  background: rgba(28, 34, 31, 0.96);
+  background: #1c2220;
 }
 
 :root[data-admin-theme="dark"] .admin-confirm,
