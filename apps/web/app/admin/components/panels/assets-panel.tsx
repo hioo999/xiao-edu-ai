@@ -359,7 +359,7 @@ export function AssetsImportPanel() {
       let firstUploaded: { assetId: string; title: string } | null = null;
       const prepared: WorkDeployment[] = [];
       for (const file of files) {
-        const result = await uploadExternalWork(session.accessToken, file, uploadTitle, targetStudentId, publishExample && !targetStudentId);
+        const result = await uploadExternalWork(session.accessToken, file, uploadTitle, targetStudentId, publishExample && !targetStudentId, true);
         if (!firstUploaded) firstUploaded = { assetId: result.assetId, title: result.title || file.name };
         if (result.deployment) prepared.push(result.deployment);
         if (result.uploadMode === "document") documents += 1;
@@ -367,7 +367,11 @@ export function AssetsImportPanel() {
       }
       setDeployments((current) => [...prepared, ...current]);
       const audience = targetStudentId ? "学生作品" : "平台作品";
-      const extra = documents > 0 ? `其中 ${documents} 份课件已自动排入封面与简介生成，稍后会出现在展厅。` : (publishExample && !targetStudentId ? "并已精选上架到作品墙。" : "，保存后可在作品管理中编辑和发布。");
+      const extra = documents > 0
+        ? `其中 ${documents} 份课件已自动排入封面与简介生成，发布后出现在展厅。`
+        : (publishExample && !targetStudentId
+          ? "并已精选上架到作品墙。"
+          : "，已进入作品库「待处理」，在作品管理点「发布」即可上墙。");
       setStatus(`${done} 件${audience}已导入${extra}`);
       setLastUploaded(firstUploaded);
       setUploadTitle("");
@@ -535,12 +539,12 @@ export function AssetsImportPanel() {
         <div className="settings-form">
           <label>作品名称（可选）<input value={uploadTitle} onChange={(event) => setUploadTitle(event.target.value)} placeholder="例如：太阳系探索网站" /></label>
           <label>归属学生（可选，可搜索选择）<input value={studentQuery} onChange={(event) => setStudentQuery(event.target.value)} placeholder="输入学生账号或用户 ID 搜索" /><select value={targetStudentId} onChange={(event) => setTargetStudentId(event.target.value)}><option value="">不归属：作为平台作品</option>{visibleStudents.map((student) => <option key={student.userId} value={student.userId}>{student.username} · {student.classId ?? "未分班"}</option>)}</select></label>
-          <label className="admin-checkbox-row"><input type="checkbox" checked={publishExample} disabled={Boolean(targetStudentId)} onChange={(event) => setPublishExample(event.target.checked)} /> 作为平台作品：导入后直接精选上架到学生作品墙</label>
+          <label className="admin-checkbox-row"><input type="checkbox" checked={publishExample} disabled={Boolean(targetStudentId)} onChange={(event) => setPublishExample(event.target.checked)} /> 导入后直接精选上架（不勾则先进「待处理」，在作品管理点发布）</label>
           <label>选择文件（可多选）<input ref={fileInput} type="file" multiple accept=".html,.htm,.zip,.pdf,.docx,.pptx,text/html,application/zip,application/pdf" /></label>
           <button type="button" className="admin-primary-button" disabled={uploading} onClick={() => void upload()}>{uploading ? "正在上传…" : "添加到作品库"}</button>
         </div>
         {uploadError && <div className="admin-feedback" role="alert">{uploadError}</div>}
-        {lastUploaded && <div className="admin-empty-action"><span>下一步：为「{lastUploaded.title}」补全标题、封面、年级和展示范围。</span><a className="admin-primary-button" href={`/admin/showcase?edit=${encodeURIComponent(lastUploaded.assetId)}`}>去编辑这件作品的资料 →</a></div>}
+        {lastUploaded && <div className="admin-empty-action"><span>下一步：为「{lastUploaded.title}」补全标题、封面、年级和展示范围。</span><Link className="admin-primary-button" href={`/admin/showcase?edit=${encodeURIComponent(lastUploaded.assetId)}`}>去编辑这件作品的资料 →</Link></div>}
       </AdminSection>
 
       {visibleDeployments.length > 0 && <AdminSection title="作品预览登记" description="ZIP 包只做安全保存和解析，不会在平台服务器直接执行。请在独立沙箱或云服务部署，再登记 HTTPS 预览地址。">
@@ -578,7 +582,7 @@ export function AssetsImportPanel() {
         <p className="admin-section__note">当前筛选出 {visibleWorks.length} 件 / 共 {works.length} 件。缩略图与展厅使用同一套封面回退规则，这里看到的就是访客看到的。</p>
       </AdminSection>
 
-      <AdminSection title="回收站" description={`已删除的作品会在这里保留 ${retentionDays} 天，期间可以随时恢复；超过保留期后建议彻底删除。`}>
+      <AdminSection title="回收站" description={`已删除的作品会在这里保留 ${retentionDays} 天，期间可以随时恢复；超过保留期后建议彻底删除。${trashed.length >= 200 ? "回收站一次最多显示 200 件，更早的删除记录需要先在作品库按编号核对。" : ""}`}>
         <DataTable
           rows={trashed}
           columns={trashColumns}

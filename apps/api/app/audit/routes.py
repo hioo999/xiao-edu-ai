@@ -7,6 +7,10 @@ from apps.api.app.auth.dependencies import require_role, require_session
 from apps.api.app.auth.service import AuthService, SessionContext
 from .service import AuditLog
 
+#: 审计导出单次最多写出的行数。审计是合规凭据，正常量级在几万行以内；
+#: 这个上限只用于防止历史表异常膨胀时把进程内存打满。
+AUDIT_EXPORT_MAX_ROWS = 50_000
+
 
 def create_audit_router(auth_service: AuthService, audit_log: AuditLog) -> APIRouter:
     router = APIRouter(prefix="/audit", tags=["audit"])
@@ -22,8 +26,21 @@ def create_audit_router(auth_service: AuthService, audit_log: AuditLog) -> APIRo
         output = StringIO()
         writer = csv.writer(output)
         writer.writerow(["record_id", "organization_id", "actor_id", "action", "target_type", "target_id", "created_at"])
-        for record in audit_log.list_for_organization(session.organization_id, limit=200):
-            writer.writerow([record.record_id, record.organization_id, record.actor_id, record.action, record.target_type, record.target_id, record.created_at])
+        # 原先只导 200 条：审计导出是合规凭据，静默截断比不导更危险。
+        # 按 offset 翻页取全，留一个硬上限防止历史表异常膨胀时把内存打满。
+        offset = 0
+        page = 200
+        written = 0
+        while written < AUDIT_EXPORT_MAX_ROWS:
+            batch = audit_log.list_for_organization(session.organization_id, limit=page, offset=offset)
+            if not batch:
+                break
+            for record in batch:
+                writer.writerow([record.record_id, record.organization_id, record.actor_id, record.action, record.target_type, record.target_id, record.created_at])
+            written += len(batch)
+            if len(batch) < page:
+                break
+            offset += page
         return Response(output.getvalue().encode("utf-8-sig"), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="audit-records.csv"'})
 
     return router

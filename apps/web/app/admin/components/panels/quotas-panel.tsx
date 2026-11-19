@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AdminSection, AdminToolbar } from "../admin-page-layout";
 import { Drawer } from "../admin-ui-kit";
@@ -62,7 +62,12 @@ function formatEntryTime(value: string): string {
 
 export function QuotasPanel() {
   const [metrics, setMetrics] = useState<UsageMetric[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, string>>({ text: "10000", image: "1000", video: "200", music: "500", storage: "100" });
+  /**
+   * 额度草稿只保存「读回来的值」。原先预置了 10000/1000/200/500/100 五个数字，
+   * 读取失败时点保存会把这组硬编码数字写成线上真实额度。空对象表示还没读到，
+   * 输入框留空、保存被拦下。
+   */
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [calls, setCalls] = useState<{ providerId: string; capability: string; outcome: string; count: number }[]>([]);
   const [scope, setScope] = useState("organization");
   const [scopeId, setScopeId] = useState("");
@@ -73,6 +78,14 @@ export function QuotasPanel() {
   const [creditNote, setCreditNote] = useState("");
   const [credits, setCredits] = useState<StudentCredits | null>(null);
   const [entries, setEntries] = useState<UsageEntry[]>([]);
+  /** 流水一次只取 50 条；上一批取满说明还有更早的账。 */
+  const [hasMoreEntries, setHasMoreEntries] = useState(false);
+  const [entriesLoading, setEntriesLoading] = useState(false);
+  /**
+   * 已加载条数用 ref 记，不能直接读 ``entries.length`` 塞进 useCallback 的依赖：
+   * 那样每次追加都会换掉回调身份，触发 effect 重新拉取，翻页会自己把自己打回第一页。
+   */
+  const entriesCountRef = useRef(0);
   const [entryScope, setEntryScope] = useState("student");
   const [platformScopeId, setPlatformScopeId] = useState("");
   const [entryMessage, setEntryMessage] = useState("");
@@ -115,15 +128,26 @@ export function QuotasPanel() {
     setCredits(await studentCreditDetail(activeSession.accessToken, targetId));
   }, []);
 
-  const loadEntries = useCallback(async () => {
+  const loadEntries = useCallback(async (append = false) => {
     const activeSession = currentSession();
-    if (!activeSession || !entryScopeId) { setEntries([]); return; }
+    if (!activeSession || !entryScopeId) { setEntries([]); entriesCountRef.current = 0; setHasMoreEntries(false); return; }
+    if (append) setEntriesLoading(true);
     try {
-      setEntries(await listUsageEntries(activeSession.accessToken, { scope: entryScope, scopeId: entryScopeId, metric: "credits", limit: LEDGER_PAGE_SIZE }));
+      // 追加时从已加载条数往后取，避免只看得到最近 50 笔却以为账本就这么长。
+      const offset = append ? entriesCountRef.current : 0;
+      const batch = await listUsageEntries(activeSession.accessToken, { scope: entryScope, scopeId: entryScopeId, metric: "credits", limit: LEDGER_PAGE_SIZE, offset });
+      setEntries((current) => {
+        const next = append ? [...current, ...batch] : batch;
+        entriesCountRef.current = next.length;
+        return next;
+      });
+      setHasMoreEntries(batch.length >= LEDGER_PAGE_SIZE);
       setEntryMessage("");
     } catch (error) {
-      setEntries([]);
+      if (!append) { setEntries([]); entriesCountRef.current = 0; }
       setEntryMessage(error instanceof Error ? error.message : "无法读取积分流水。");
+    } finally {
+      if (append) setEntriesLoading(false);
     }
   }, [entryScope, entryScopeId]);
 
@@ -165,7 +189,10 @@ export function QuotasPanel() {
 
   async function save(metric: "text" | "image" | "video" | "music" | "storage") {
     const activeSession = currentSession(); const limit = Number(drafts[metric]); const effectiveScopeId = scope === "organization" ? undefined : scopeId.trim() || undefined;
-    if (!activeSession || !Number.isInteger(limit) || limit < 0) return setMessage("额度必须是大于或等于 0 的整数。");
+    if (!activeSession) return;
+    // 没读到当前额度时不许保存：空值 Number("") 是 0，会静默把能力关掉。
+    if (drafts[metric] === undefined || drafts[metric].trim() === "") return setMessage("还没读到当前额度，先点「刷新额度」再改。");
+    if (!Number.isInteger(limit) || limit < 0) return setMessage("额度必须是大于或等于 0 的整数。");
     if (scope !== "organization" && !effectiveScopeId) return setMessage("请填写班级、学生或平台范围标识。");
     try { await setUsageLimit(activeSession.accessToken, metric, limit, scope, effectiveScopeId); await refresh(); setMessage(`${metricLabels[metric]}额度已保存。`); } catch { setMessage("额度保存失败；机构管理员只能调整本机构的机构级额度。"); }
   }
@@ -412,6 +439,14 @@ export function QuotasPanel() {
           empty={<><strong>暂无流水</strong><span>{entryScopeId ? "该作用域还没有积分流水" : "请先选择学生或填写作用域标识"}</span></>}
           rowActionsLabel="积分流水"
         />
+        {hasMoreEntries && (
+          <div className="admin-inline-actions" style={{ marginTop: 10 }}>
+            <button type="button" className="admin-secondary-button" disabled={entriesLoading} onClick={() => void loadEntries(true)}>
+              {entriesLoading ? "读取中…" : "加载更多流水"}
+            </button>
+            <small style={{ color: "var(--adm-label-2)" }}>已加载最近 {entries.length} 条，账本只追加不删除，更早的账需要继续翻。</small>
+          </div>
+        )}
       </AdminSection>
 
       <AdminSection
@@ -480,6 +515,7 @@ export function QuotasPanel() {
               </select>
             </label>
             {scope !== "organization" && <label>范围标识<input value={scopeId} onChange={(event) => setScopeId(event.target.value)} placeholder="例如 class-3-2" /></label>}
+            <button type="button" className="admin-button--quiet" onClick={() => void refresh().then(() => setMessage("额度已重新读取。")).catch(() => setMessage("暂无可读取的额度或调用数据。"))}>刷新额度</button>
           </AdminToolbar>
         }
       >

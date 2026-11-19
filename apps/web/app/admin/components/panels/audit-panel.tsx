@@ -13,23 +13,35 @@ function formatTime(value: string): string {
   return date.toLocaleString("zh-CN", { hour12: false });
 }
 
+/** 单次取多少条；接口上限 200，这里取 100 保持首屏轻。 */
+const AUDIT_PAGE = 100;
+
 export function AuditPanel() {
   const [records, setRecords] = useState<AuditRecord[]>([]);
   const [status, setStatus] = useState("正在检查平台运行状态…");
   const [recordsLoading, setRecordsLoading] = useState(true);
   const [recordsError, setRecordsError] = useState("");
+  /** 上一批是否取满：取满说明后面还有，才显示「加载更多」。 */
+  const [hasMore, setHasMore] = useState(false);
 
-  const loadRecords = async () => {
+  /**
+   * ``append = false`` 是重新从头取；``true`` 是在已有列表后面接着取。
+   * 原先只取前 100 条却显示「N 条记录」，看起来像全部，实际上更早的记录谁都看不到。
+   */
+  const loadRecords = async (append = false) => {
     const session = currentSession();
     if (!session) { setRecordsLoading(false); return; }
     setRecordsLoading(true);
     setRecordsError("");
     try {
-      setRecords(await listAuditRecords(session.accessToken));
-      setRecordsLoading(false);
+      const offset = append ? records.length : 0;
+      const batch = await listAuditRecords(session.accessToken, { offset, limit: AUDIT_PAGE });
+      setRecords((current) => append ? [...current, ...batch] : batch);
+      setHasMore(batch.length >= AUDIT_PAGE);
     } catch (error) {
-      setRecordsLoading(false);
       setRecordsError(error instanceof Error ? error.message : "暂时无法读取审计记录。");
+    } finally {
+      setRecordsLoading(false);
     }
   };
 
@@ -37,6 +49,8 @@ export function AuditPanel() {
     void platformReadiness().then(() => setStatus("平台存储运行正常，自动备份每天执行一次。"))
       .catch((error) => setStatus(error instanceof Error ? error.message : "平台存储检查失败"));
     void loadRecords();
+    // 首帧取一次即可，后续翻页由按钮触发。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function exportRecords() {
@@ -84,8 +98,11 @@ export function AuditPanel() {
 
       <AdminSection
         title="管理员操作记录"
-        description={`${records.length} 条记录。模型配置、权限和关键资源修改都会显示在这里。`}
-        toolbar={<button className="admin-primary-button" type="button" onClick={() => void exportRecords()}>导出 CSV</button>}
+        description={`已加载 ${records.length} 条${hasMore ? "（还有更早的记录，点「加载更多」）" : "，已到底"}。模型配置、权限和关键资源修改都会显示在这里。`}
+        toolbar={<>
+          {hasMore && <button className="admin-secondary-button" type="button" disabled={recordsLoading} onClick={() => void loadRecords(true)}>{recordsLoading ? "读取中…" : "加载更多"}</button>}
+          <button className="admin-primary-button" type="button" onClick={() => void exportRecords()}>导出全部 CSV</button>
+        </>}
       >
         {recordsError && (
           <div className="admin-feedback admin-feedback--danger" role="alert">

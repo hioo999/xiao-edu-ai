@@ -17,7 +17,8 @@ test("admin assets page offers a clickable next step to the work metadata editor
 
 test("admin assets upload keeps the success copy but reports upload failures explicitly", async () => {
   const source = await readFile(new URL(ASSETS_PANEL, import.meta.url), "utf8");
-  assert.match(source, /保存后可在作品管理中编辑和发布/);
+  // 默认不勾「直接上架」时作品进「待处理」，提示必须说清下一步去哪点发布。
+  assert.match(source, /已进入作品库「待处理」/);
   assert.match(source, /uploadError/);
   assert.match(source, /role="alert"/);
   assert.match(source, /setUploadError\(error instanceof Error \? error\.message : "作品导入失败。"\)/);
@@ -47,5 +48,6 @@ test("add-work next step is an opt-in button, not a forced redirect", async () =
   const source = await readFile(new URL(ASSETS_PANEL, import.meta.url), "utf8");
   assert.doesNotMatch(source, /router\.(push|replace)/);
   assert.doesNotMatch(source, /window\.location\.href/);
-  assert.match(source, /<a className="admin-primary-button" href=/);
+  // 站内跳转走 next/link，避免整页刷新把上传状态丢掉。
+  assert.match(source, /<Link className="admin-primary-button" href=\{`\/admin\/showcase\?edit=/);
 });

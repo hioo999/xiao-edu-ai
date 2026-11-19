@@ -23,6 +23,9 @@ import {
 
 type AccountRow = { username: string; userId: string; role: string; roleKey: "student" | "teacher" | "admin"; classId: string | null; enabled: boolean; expiresAt: string | null };
 
+/** 学生账号单批取多少条。接口上限 500，取 200 兼顾首屏速度与滚动。 */
+const STUDENT_PAGE = 200;
+
 export default function UsersAdminPage() {
   const [tab, setTab] = useState<"directory" | "batch">("directory");
   useEffect(() => {
@@ -36,6 +39,9 @@ export default function UsersAdminPage() {
   const [roleFilter, setRoleFilter] = useState<"all" | "student" | "staff">("all");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
+  /** 上一批取满说明还有更多账号；只加载到 100 条却显示「全部账号」会漏人。 */
+  const [hasMoreStudents, setHasMoreStudents] = useState(false);
+  const [studentsLoading, setStudentsLoading] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [staffUsername, setStaffUsername] = useState("");
   const [staffPassword, setStaffPassword] = useState("");
@@ -69,17 +75,34 @@ export default function UsersAdminPage() {
     if (!session) return;
     try {
       const [nextStudents, nextStaff, nextExpiringStaff] = await Promise.all([
-        listStudents(session.accessToken, session.organizationId),
+        listStudents(session.accessToken, session.organizationId, { offset: 0, limit: STUDENT_PAGE }),
         listStaff(session.accessToken, session.organizationId),
         listExpiringStaff(session.accessToken, session.organizationId),
       ]);
       setStudents(nextStudents);
+      setHasMoreStudents(nextStudents.length >= STUDENT_PAGE);
       setStaff(nextStaff);
       setExpiringStaff(nextExpiringStaff);
       setStatus("");
     } catch {
       setStatus("无法读取账号列表，请确认管理员已登录。");
     } finally { setLoading(false); }
+  }
+
+  /** 接着往后取学生账号，不清空已加载的部分。 */
+  async function loadMoreStudents() {
+    if (!session || studentsLoading) return;
+    setStudentsLoading(true);
+    try {
+      const batch = await listStudents(session.accessToken, session.organizationId, { offset: students.length, limit: STUDENT_PAGE });
+      setStudents((current) => {
+        const seen = new Set(current.map((item) => item.userId));
+        return [...current, ...batch.filter((item) => !seen.has(item.userId))];
+      });
+      setHasMoreStudents(batch.length >= STUDENT_PAGE);
+    } catch {
+      setStatus("读取更多账号失败，请稍后重试。");
+    } finally { setStudentsLoading(false); }
   }
 
   useEffect(() => { void refresh(); }, [session]);
@@ -226,7 +249,7 @@ export default function UsersAdminPage() {
 
           <AdminSection
             title="账号目录"
-            description={`${filtered.length} 个账号匹配当前条件`}
+            description={`已加载 ${students.length} 个学生账号 + ${staff.length} 个教师/管理员，当前条件下 ${filtered.length} 个${hasMoreStudents ? "（学生账号还没加载完）" : ""}`}
             toolbar={<>
               <div className="admin-toolbar-group">
                 <select className="admin-toolbar__select" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value as "all" | "student" | "staff")} aria-label="按角色筛选">
@@ -256,6 +279,14 @@ export default function UsersAdminPage() {
               empty={<><strong>暂无匹配账号</strong><span>换个关键词，或先在「批量创建」生成学生账号。</span></>}
               rowActionsLabel="账号目录"
             />
+            {hasMoreStudents && (
+              <div className="admin-inline-actions" style={{ marginTop: 10 }}>
+                <button className="admin-secondary-button" type="button" disabled={studentsLoading} onClick={() => void loadMoreStudents()}>
+                  {studentsLoading ? "读取中…" : "加载更多学生账号"}
+                </button>
+                <small style={{ color: "var(--adm-label-2)" }}>学生账号按批复读取；搜索只在已加载的账号里找，目标不在这里时先加载更多。</small>
+              </div>
+            )}
           </AdminSection>
         </>}
       </AdminPageLayout>

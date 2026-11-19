@@ -6,10 +6,8 @@ import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { ConfirmDialog, Drawer, Tabs, useAdminToast } from "../components/admin-ui-kit";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { AssetsImportPanel } from "../components/panels/assets-panel";
-import { batchReviewWorks, CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, getOrganizationSettings, OrganizationSettings, reviewWork, saveOrganizationSettings, updateWorkMetadata, uploadWorkMedia } from "../../../src/api-client";
+import { batchReviewWorks, CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, getOrganizationSettings, OrganizationSettings, resubmitWork, reviewWork, saveOrganizationSettings, updateWorkMetadata, uploadWorkMedia } from "../../../src/api-client";
 import { listReviewWorks } from "../../../src/api-client";
-
-const defaults: OrganizationSettings = { displayName: "星芽 AI 创作岛", studentHomeEnabled: true, maintenanceMessage: "", showcaseColumns: 4, showcaseRows: 2, showcaseSort: "featured", showcaseKind: "all", videoDurationSeconds: 5 };
 
 const kindLabels: Record<string, string> = { webpage: "网页", image: "图片", video: "视频", music: "音乐", html: "网页" };
 const stateLabels: Record<string, string> = { approved: "已发布", pending: "待处理", rejected: "已下架" };
@@ -21,7 +19,8 @@ export default function ShowcaseAdminPage() {
     if (requested && ["library", "import"].includes(requested)) setTab(requested as "library" | "import");
   }, []);
   const [works, setWorks] = useState<CreativeWork[]>([]);
-  const [settings, setSettings] = useState<OrganizationSettings>(defaults);
+  /** ``null`` = 还没读到，规则表单不渲染，避免把硬编码默认值保存回线上。 */
+  const [settings, setSettings] = useState<OrganizationSettings | null>(null);
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [editing, setEditing] = useState<CreativeWork | null>(null);
@@ -52,6 +51,14 @@ export default function ShowcaseAdminPage() {
     }
   };
 
+  async function loadSettings() {
+    const session = currentSession();
+    if (!session) return;
+    try {
+      setSettings(await getOrganizationSettings(session.accessToken));
+    } catch { setStatus("暂时无法读取展示配置，规则暂不可编辑。"); }
+  }
+
   useEffect(() => {
     const session = currentSession();
     if (!session) return;
@@ -61,12 +68,12 @@ export default function ShowcaseAdminPage() {
       if (target) setEditing(target);
       else if (editAssetId) setStatus(`未找到编号 ${editAssetId} 的作品，请从列表中选择「编辑资料」。`);
     });
-    void getOrganizationSettings(session.accessToken).then(setSettings).catch(() => setStatus("暂时无法读取展示配置。"));
+    void loadSettings();
   }, []);
 
   async function saveRules() {
     const session = currentSession();
-    if (!session) return;
+    if (!session || !settings) return;
     try {
       setSettings(await saveOrganizationSettings(session.accessToken, settings));
       toast.show("展示规则已保存");
@@ -81,6 +88,17 @@ export default function ShowcaseAdminPage() {
       setWorks((items) => items.map((work) => work.assetId === assetId ? saved : work));
       toast.show(state === "approved" ? "作品已发布" : "作品已下架");
     } catch (error) { setStatus(error instanceof Error ? error.message : "审核失败。"); }
+  }
+
+  /** 被驳回的作品重新进「待处理」：M6 → M2 由后端一次完成，不用先删再传。 */
+  async function resubmit(assetId: string) {
+    const session = currentSession();
+    if (!session) return setStatus("请先使用教师或管理员账号登录。");
+    try {
+      const saved = await resubmitWork(session.accessToken, assetId);
+      setWorks((items) => items.map((work) => work.assetId === assetId ? saved : work));
+      toast.show("已重新送审，可再次发布");
+    } catch (error) { setStatus(error instanceof Error ? error.message : "重新送审失败。"); }
   }
 
   async function batchReview(state: "approved" | "rejected", featured: boolean) {
@@ -171,7 +189,9 @@ export default function ShowcaseAdminPage() {
           <button type="button" onClick={() => setEditing(work)}>编辑资料</button>
           {work.reviewState === "approved"
             ? <button type="button" className="is-danger" onClick={() => void review(work.assetId, "rejected", false)}>下架</button>
-            : <button type="button" onClick={() => void review(work.assetId, "approved", true)}>发布</button>}
+            : work.reviewState === "rejected"
+              ? <button type="button" onClick={() => void resubmit(work.assetId)}>重新送审</button>
+              : <button type="button" onClick={() => void review(work.assetId, "approved", true)}>发布</button>}
         </>
       ),
     },
@@ -205,12 +225,14 @@ export default function ShowcaseAdminPage() {
           <AdminSection
             title="首页展示规则"
             description="控制作品墙每行数量、展示行数、排序与类型。"
-            toolbar={<>
+            toolbar={settings ? <>
               <button className="admin-button--quiet" type="button" onClick={() => setRulesOpen((value) => !value)}>{rulesOpen ? "收起" : "编辑规则"}</button>
               {rulesOpen && <button className="admin-primary-button" type="button" onClick={() => void saveRules()}>保存规则</button>}
-            </>}
+            </> : <button className="admin-button--quiet" type="button" onClick={() => void loadSettings()}>重新读取</button>}
           >
-            {rulesOpen ? (
+            {!settings ? (
+              <div className="admin-feedback admin-feedback--danger" role="alert">还没读到当前规则，暂不可编辑，避免把默认值写回线上。点右上角「重新读取」重试。</div>
+            ) : rulesOpen ? (
               <div className="showcase-admin__grid">
                 <label>每行作品数<select value={settings.showcaseColumns} onChange={(event) => setSettings({ ...settings, showcaseColumns: Number(event.target.value) })}><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
                 <label>展示行数<select value={settings.showcaseRows} onChange={(event) => setSettings({ ...settings, showcaseRows: Number(event.target.value) })}><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>

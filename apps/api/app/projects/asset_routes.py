@@ -231,6 +231,10 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         title: str = Form(""),
         ownerUserId: str = Form(""),
         publishAsExample: bool = Form(False),
+        # 上传默认「入库即送审」（M2：draft → submitted）。此前后台只 create 出草稿，
+        # 而 ``GET /works/review`` 只收 submitted，管理员传完刷新就看不到这件作品，
+        # 默认路径等于断的。要留草稿的调用方显式传 false。
+        submitForReview: bool = Form(True),
         session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin")),
     ) -> dict[str, object]:
         filename = file.filename or "uploaded-work"
@@ -287,6 +291,10 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         if publishAsExample and not ownerUserId.strip():
             submitted = machine.submit(work, actor_id=session.user_id)
             work = machine.approve(submitted, reviewed_version_id=work.version_id, featured=True, actor_id=session.user_id)
+        elif submitForReview:
+            # 只送审不上架：作品进「作品库 - 待处理」，由管理员决定发布还是下架。
+            # 归到学生名下的上传同样送审（教师代交），学生端才看得到自己的作品进度。
+            work = machine.submit(work, actor_id=session.user_id)
         default_type = DOCUMENT_MEDIA_TYPES.get(extension, "text/html" if is_static_html else "application/zip")
         artifact = uploads.save(work.asset_id, session.organization_id, filename, file.content_type or default_type, content)
         if audit_log:
@@ -505,6 +513,28 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.submitted", target_type="creative_asset", target_id=asset_id)
         return asset_payload(submitted)
+
+    @router.post("/{asset_id}/resubmit")
+    def resubmit_work(asset_id: str, session: SessionContext = Depends(require_role(session_dependency, "student", "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:
+        """M6 + M2：submitted/rejected → draft → submitted，一次调用完成重新送审。
+
+        驳回后没有这条路径时，``approve`` 会以 N3 拒绝（必须先 resubmit→submit），
+        后台就只剩「删除重传」一条路。两次落库合并到一次请求里，中间没有可失败的间隙。
+        """
+        try:
+            asset = catalog.get(asset_id, session.organization_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="work not found") from exc
+        if not can_manage_work(asset, session):
+            raise HTTPException(status_code=403, detail="work access denied")
+        try:
+            returned = machine.resubmit(asset)
+            resubmitted = machine.submit(returned, actor_id=session.user_id)
+        except IllegalTransition as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.resubmitted", target_type="creative_asset", target_id=asset_id)
+        return asset_payload(resubmitted)
 
     @router.post("/{asset_id}/withdraw")
     def withdraw_work(asset_id: str, session: SessionContext = Depends(require_role(session_dependency, "student", "teacher", "organization_admin", "platform_admin"))) -> dict[str, object]:

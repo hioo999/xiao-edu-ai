@@ -320,12 +320,13 @@ export async function createWork(accessToken: string, work: { projectId: string;
  */
 export type ExternalWorkUploadMode = "static_html" | "deployment_package" | "document";
 
-export async function uploadExternalWork(accessToken: string, file: File, title = "", ownerUserId = "", publishAsExample = false): Promise<CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: ExternalWorkUploadMode; deployment: WorkDeployment | null }> {
+export async function uploadExternalWork(accessToken: string, file: File, title = "", ownerUserId = "", publishAsExample = false, submitForReview = true): Promise<CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: ExternalWorkUploadMode; deployment: WorkDeployment | null }> {
   const body = new FormData();
   body.append("file", file);
   if (title.trim()) body.append("title", title.trim());
   if (ownerUserId.trim()) body.append("ownerUserId", ownerUserId.trim());
   if (publishAsExample) body.append("publishAsExample", "true");
+  body.append("submitForReview", String(submitForReview));
   const response = await fetch(apiUrl("/works/upload"), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body });
   if (!response.ok) { const payload = await response.json().catch(() => null) as { detail?: string } | null; throw new Error(payload?.detail ?? "作品上传失败"); }
   return await response.json() as CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: ExternalWorkUploadMode; deployment: WorkDeployment | null };
@@ -517,6 +518,8 @@ export async function batchReviewWorks(accessToken: string, assetIds: string[], 
 export async function submitWork(accessToken: string, assetId: string): Promise<CreativeWork> { return await platformRequest<CreativeWork>(`/works/${encodeURIComponent(assetId)}/submit`, accessToken, {}); }
 /** 撤回已提交作品（submitted/pending → draft），仅审核未出结果时可撤。详见三态分离设计 R63。 */
 export async function withdrawWork(accessToken: string, assetId: string): Promise<CreativeWork> { return await platformRequest<CreativeWork>(`/works/${encodeURIComponent(assetId)}/withdraw`, accessToken, {}); }
+/** 被驳回的作品重新送审（M6 resubmit → M2 submit），一次调用回到「待处理」。 */
+export async function resubmitWork(accessToken: string, assetId: string): Promise<CreativeWork> { return await platformRequest<CreativeWork>(`/works/${encodeURIComponent(assetId)}/resubmit`, accessToken, {}); }
 export interface DeleteWorkResult { assetId: string; status: string; deletedAt: string; deletedBy: string; deletedReason: string; revokedShares: number; retentionDays: number; }
 /** Moves a work into the 30-day trash; the reason is shown in the trash list. */
 export async function deleteWork(accessToken: string, assetId: string, reason = ""): Promise<DeleteWorkResult> {
@@ -591,9 +594,10 @@ export async function myCreditEntries(accessToken: string, limit = 10): Promise<
   if (!response.ok) throw new Error("无法读取我的积分流水");
   return (await response.json() as { entries: UsageEntry[] }).entries;
 }
-export async function listUsageEntries(accessToken: string, filters: { scope?: string; scopeId?: string; metric?: string; limit?: number } = {}): Promise<UsageEntry[]> {
+export async function listUsageEntries(accessToken: string, filters: { scope?: string; scopeId?: string; metric?: string; limit?: number; offset?: number } = {}): Promise<UsageEntry[]> {
   const query = new URLSearchParams({ scope: filters.scope ?? "student", metric: filters.metric ?? "credits", limit: String(filters.limit ?? 50) });
   if (filters.scopeId) query.set("scope_id", filters.scopeId);
+  if (filters.offset !== undefined) query.set("offset", String(filters.offset));
   const response = await fetch(apiUrl(`/usage/entries?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
   if (!response.ok) throw new Error(response.status === 403 ? "你没有查看该范围积分流水的权限。" : "无法读取积分流水");
   return (await response.json() as { entries: UsageEntry[] }).entries;
@@ -675,7 +679,7 @@ export async function setAccountsState(accessToken: string, organizationId: stri
 export async function setAccountsExpiry(accessToken: string, organizationId: string, usernames: string[], expiresAt: string | null): Promise<number> { return (await platformRequest<{ changed: number }>(`/organizations/${encodeURIComponent(organizationId)}/accounts/bulk-expiry`, accessToken, { usernames, expiresAt })).changed; }
 export interface AuditRecord { record_id: number; organization_id: string; actor_id: string; action: string; target_type: string; target_id: string; created_at: string; }
 export async function platformReadiness(): Promise<{ status: string; storage: string }> { const response = await fetch(apiUrl("/health/ready")); if (!response.ok) throw new Error("平台存储暂不可用"); return await response.json() as { status: string; storage: string }; }
-export async function listAuditRecords(accessToken: string, filters: { offset?: number; actorId?: string; action?: string; targetType?: string; since?: string; until?: string } = {}): Promise<AuditRecord[]> { const query = new URLSearchParams({ limit: "100", ...(filters.offset !== undefined ? { offset: String(filters.offset) } : {}), ...(filters.actorId ? { actorId: filters.actorId } : {}), ...(filters.action ? { action: filters.action } : {}), ...(filters.targetType ? { targetType: filters.targetType } : {}), ...(filters.since ? { since: filters.since } : {}), ...(filters.until ? { until: filters.until } : {}) }); const response = await fetch(apiUrl(`/audit?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取审计记录"); return (await response.json() as { records: AuditRecord[] }).records; }
+export async function listAuditRecords(accessToken: string, filters: { offset?: number; limit?: number; actorId?: string; action?: string; targetType?: string; since?: string; until?: string } = {}): Promise<AuditRecord[]> { const query = new URLSearchParams({ limit: String(filters.limit ?? 100), ...(filters.offset !== undefined ? { offset: String(filters.offset) } : {}), ...(filters.actorId ? { actorId: filters.actorId } : {}), ...(filters.action ? { action: filters.action } : {}), ...(filters.targetType ? { targetType: filters.targetType } : {}), ...(filters.since ? { since: filters.since } : {}), ...(filters.until ? { until: filters.until } : {}) }); const response = await fetch(apiUrl(`/audit?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取审计记录"); return (await response.json() as { records: AuditRecord[] }).records; }
 export async function exportAuditRecords(accessToken: string): Promise<Blob> { const response = await fetch(apiUrl("/audit/export.csv"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("导出审计记录失败"); return await response.blob(); }
 export async function usageSummary(accessToken: string, scope = "organization", scopeId?: string): Promise<UsageMetric[]> { const query = new URLSearchParams({ scope, ...(scopeId ? { scope_id: scopeId } : {}) }); const response = await fetch(apiUrl(`/usage/summary?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取额度统计"); return (await response.json() as { metrics: UsageMetric[] }).metrics; }
 export async function setUsageLimit(accessToken: string, metric: "text" | "image" | "video" | "music" | "storage", limit: number, scope = "organization", scopeId?: string): Promise<void> { await platformRequest("/usage/limits", accessToken, { metric, limit, scope, ...(scopeId ? { scopeId } : {}) }); }
@@ -828,7 +832,24 @@ export async function recordLearningEvent(accessToken: string, eventType: string
 export interface ModerationPolicy { enabled: boolean; modes: string[]; status: string; blockedTerms: string[]; }
 export async function getModerationPolicy(accessToken: string): Promise<ModerationPolicy> { const response = await fetch(apiUrl("/moderation/policy"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取安全审核策略"); return await response.json() as ModerationPolicy; }
 export async function saveModerationPolicy(accessToken: string, policy: { enabled: boolean; blockedTerms: string[] }): Promise<ModerationPolicy> { const response = await fetch(apiUrl("/moderation/policy"), { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(policy) }); if (!response.ok) throw new Error("保存安全审核策略失败"); return await response.json() as ModerationPolicy; }
-export async function checkModerationContent(accessToken: string, content: string, mode = "classroom"): Promise<{ decision: string; mode: string }> { const response = await fetch(apiUrl("/moderation/check"), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ content, mode }) }); if (!response.ok) return { decision: "blocked", mode }; return await response.json() as { decision: string; mode: string }; }
+export async function checkModerationContent(accessToken: string, content: string, mode = "classroom"): Promise<{ decision: string; mode: string }> {
+  const response = await fetch(apiUrl("/moderation/check"), { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ content, mode }) });
+  // 后端用 422 表达「命中策略」，与参数校验（pydantic 返回 detail 数组）共用一个状态码。
+  if (response.status === 422) {
+    const payload = await response.json().catch(() => null) as { detail?: unknown } | null;
+    if (Array.isArray(payload?.detail)) throw new Error("检测参数不合规（内容可能超长或模式不正确），未能完成检测。");
+    return { decision: "blocked", mode };
+  }
+  // 检测失败 ≠ 命中策略。原先把任何非 2xx 都当 blocked 返回，
+  // 会话过期（401）或服务出错（5xx）会被显示成「已拦截」，
+  // 管理员据此误判黑名单有效，实际上一句都没拦。
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("登录状态已失效，请重新登录后再检测。");
+    const payload = await response.json().catch(() => null) as { detail?: string } | null;
+    throw new Error(payload?.detail ?? `检测接口返回 ${response.status}，未能完成检测。`);
+  }
+  return await response.json() as { decision: string; mode: string };
+}
 
 export interface AgentReadiness { mode: "gateway" | "agentscope"; ready: boolean; reason: string; mcpServers: string[]; checks: { id: string; ready: boolean; detail: string }[]; }
 export async function agentReadiness(): Promise<AgentReadiness> { const response = await fetch(apiUrl("/health/agents")); if (!response.ok) throw new Error("无法读取智能体运行时状态"); return await response.json() as AgentReadiness; }

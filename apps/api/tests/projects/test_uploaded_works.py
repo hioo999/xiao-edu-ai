@@ -62,6 +62,67 @@ def test_teacher_can_import_a_work_into_a_student_portfolio() -> None:
     assert response.json()["ownerUserId"] == "student-001"
 
 
+def test_upload_without_publish_flag_lands_in_review_queue() -> None:
+    """默认路径：上传即送审，作品必须出现在 /works/review，否则管理员传完就找不到。"""
+    auth = AuthService(users={
+        "teacher": UserRecord("teacher-001", "org-001", "teacher", hash_password("password")),
+        "admin": UserRecord("admin-001", "org-001", "organization_admin", hash_password("password")),
+    })
+    client = TestClient(create_app(auth_service=auth))
+    headers = {role: {"Authorization": f"Bearer {client.post('/auth/admin/login' if role == 'admin' else '/auth/login', json={'username': role, 'password': 'password'}).json()['accessToken']}"} for role in ("teacher", "admin")}
+
+    uploaded = client.post("/works/upload", headers=headers["teacher"], data={"title": "太阳系小网站"}, files={"file": ("solar.html", b"<h1>solar</h1>", "text/html")})
+    work = uploaded.json()
+
+    assert uploaded.status_code == 200
+    assert work["workState"] == "submitted"
+    assert work["reviewState"] == "pending"
+    assert work["featured"] is False
+    listed = client.get("/works/review", headers=headers["admin"])
+    assert work["assetId"] in [item["assetId"] for item in listed.json()["works"]]
+    # 未发布前不上墙
+    assert work["assetId"] not in [item["assetId"] for item in client.get("/works/showcase", headers=headers["admin"]).json()["works"]]
+    # 管理员点发布后上墙
+    approved = client.post(f"/works/{work['assetId']}/review", headers=headers["admin"], json={"state": "approved", "featured": True})
+    assert approved.status_code == 200 and approved.json()["reviewState"] == "approved"
+    assert work["assetId"] in [item["assetId"] for item in client.get("/works/showcase", headers=headers["admin"]).json()["works"]]
+
+
+def test_upload_can_still_keep_a_draft_explicitly() -> None:
+    """要留草稿的调用方显式传 submitForReview=false，草稿不进审核队列。"""
+    auth = AuthService(users={"teacher": UserRecord("teacher-001", "org-001", "teacher", hash_password("password"))})
+    client = TestClient(create_app(auth_service=auth))
+    token = client.post("/auth/login", json={"username": "teacher", "password": "password"}).json()["accessToken"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    uploaded = client.post("/works/upload", headers=headers, data={"submitForReview": "false"}, files={"file": ("draft.html", b"<h1>draft</h1>", "text/html")})
+
+    assert uploaded.status_code == 200
+    assert uploaded.json()["workState"] == "draft"
+    assert uploaded.json()["assetId"] not in [item["assetId"] for item in client.get("/works/review", headers=headers).json()["works"]]
+
+
+def test_rejected_work_can_be_resubmitted_instead_of_reuploaded() -> None:
+    """驳回后重新送审：resubmit（M6→M2）一次回到待处理，再发布即可。"""
+    auth = AuthService(users={
+        "teacher": UserRecord("teacher-001", "org-001", "teacher", hash_password("password")),
+        "admin": UserRecord("admin-001", "org-001", "organization_admin", hash_password("password")),
+    })
+    client = TestClient(create_app(auth_service=auth))
+    headers = {role: {"Authorization": f"Bearer {client.post('/auth/admin/login' if role == 'admin' else '/auth/login', json={'username': role, 'password': 'password'}).json()['accessToken']}"} for role in ("teacher", "admin")}
+    work = client.post("/works/upload", headers=headers["teacher"], files={"file": ("solar.html", b"<h1>solar</h1>", "text/html")}).json()
+    client.post(f"/works/{work['assetId']}/review", headers=headers["admin"], json={"state": "rejected", "featured": False, "reviewNote": "封面不清晰"})
+
+    blocked = client.post(f"/works/{work['assetId']}/review", headers=headers["admin"], json={"state": "approved", "featured": True})
+    resubmitted = client.post(f"/works/{work['assetId']}/resubmit", headers=headers["admin"])
+
+    assert blocked.status_code == 409
+    assert resubmitted.status_code == 200
+    assert resubmitted.json()["workState"] == "submitted"
+    assert resubmitted.json()["reviewState"] == "pending"
+    assert client.post(f"/works/{work['assetId']}/review", headers=headers["admin"], json={"state": "approved", "featured": True}).status_code == 200
+
+
 def test_showcase_popular_order_prefers_favorites_then_likes() -> None:
     auth = AuthService(users={
         "teacher": UserRecord("teacher-001", "org-001", "teacher", hash_password("password")),
