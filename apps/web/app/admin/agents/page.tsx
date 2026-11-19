@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 
-import { AdminShell } from "../components/admin-shell";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { Drawer, useAdminToast, useConfirm } from "../components/admin-ui-kit";
@@ -150,7 +149,7 @@ export default function AgentsAdminPage() {
   ];
 
   return (
-    <AdminShell active="/admin/agents">
+    <>
       <AdminPageLayout
         eyebrow="AGENTS & TOOLS"
         title="智能体"
@@ -244,6 +243,6 @@ export default function AgentsAdminPage() {
 
       {confirm.node}
       {toast.node}
-    </AdminShell>
+    </>
   );
 }

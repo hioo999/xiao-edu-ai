@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 
 import { AdminSection } from "../admin-page-layout";
 import { DataTable, type DataTableColumn } from "../data-table";
@@ -466,7 +467,7 @@ export function AssetsImportPanel() {
       size: "auto",
       render: (work) => (
         <>
-          <a href="/admin/showcase">作品管理</a>
+          <Link href="/admin/showcase">作品管理</Link>
           <button type="button" disabled={busyWorkId === work.assetId} onClick={() => void regenerateCover(work)}>{work.coverLocked ? "重生成封面（已锁定）" : "重生成封面"}</button>
           <button type="button" disabled={busyWorkId === work.assetId} onClick={() => void regenerateSummary(work)}>{work.summaryLocked ? "重生成简介（已锁定）" : "重生成简介"}</button>
           <button type="button" disabled={busyWorkId === work.assetId} onClick={() => void normalizeTitle(work)}>规范化标题</button>
@@ -529,7 +530,7 @@ export function AssetsImportPanel() {
       <AdminSection
         title="添加作品文件"
         description="HTML 用于静态网页，ZIP 用于保存含数据库或后端的 Web 工程；PDF / DOCX / PPTX 作为课件进展厅，导入后会自动生成封面与简介。"
-        toolbar={<a className="admin-primary-button" href="/admin/courses">上传课件</a>}
+        toolbar={<Link className="admin-primary-button" href="/admin/courses">上传课件</Link>}
       >
         <div className="settings-form">
           <label>作品名称（可选）<input value={uploadTitle} onChange={(event) => setUploadTitle(event.target.value)} placeholder="例如：太阳系探索网站" /></label>
@@ -572,7 +573,7 @@ export function AssetsImportPanel() {
           loading={loading}
           loadingText="正在读取作品库…"
           rowActionsLabel="作品库"
-          empty={<><strong>暂无符合条件的作品</strong><a href="/admin/showcase">去作品管理 →</a></>}
+          empty={<><strong>暂无符合条件的作品</strong><Link href="/admin/showcase">去作品管理 →</Link></>}
         />
         <p className="admin-section__note">当前筛选出 {visibleWorks.length} 件 / 共 {works.length} 件。缩略图与展厅使用同一套封面回退规则，这里看到的就是访客看到的。</p>
       </AdminSection>
@@ -584,7 +585,7 @@ export function AssetsImportPanel() {
           rowKey={(work) => work.assetId}
           pageSize={10}
           rowActionsLabel="回收站"
-          empty={<><strong>回收站是空的</strong><a href="/admin/showcase">去作品管理 →</a></>}
+          empty={<><strong>回收站是空的</strong><Link href="/admin/showcase">去作品管理 →</Link></>}
         />
       </AdminSection>
       {confirm.node}

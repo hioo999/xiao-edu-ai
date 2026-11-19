@@ -1,6 +1,8 @@
-# 后台重构说明（Apple HIG 版）
+# 后台重构说明（玻璃皮肤版）
 
-> 落地时间：2026-11-17。目标是把「17 个平铺页面 + 381 条散落样式」收敛成 **5 组 10 项 + 一套 token**。
+> 落地时间：2026-11-17 起，2026-11-19 换肤收尾。目标是把「17 个平铺页面 + 381 条散落样式」收敛成 **5 组 10 项 + 一套 token**。
+>
+> **当前状态：主线已收尾**。第 13 节待办表全部关闭，第 14 节皮肤落地，第 15 节补掉最后两件运维缺口（自助改密 + 视觉回归入库）。
 
 ## 1 为什么重做
 
@@ -269,3 +271,42 @@
 - 主题：默认 `light`、切暗、刷新保持、再切回；`backdrop-filter` 实际生效（`saturate(1.8) blur(18px)`）。
 - 本地预览走真实数据：本地 API + `next dev`，浏览器跨域靠 Playwright `route.fetch` 补 CORS 头（等价线上 nginx `/api` 反代），不是 mock 假数据。
 - 依赖 `backdrop-filter`：Safari 需 `-webkit-` 前缀（已写）；不支持时降级为半透明纯色，仍是可读的浅底。
+
+## 15 收尾两件（2026-11-19 夜）
+
+第 13 节把「结构 + 组件 + 皮肤」做完了，但留了两个**不是视觉问题**的缺口，这轮补掉。
+
+### 15.1 平台管理员自助改密
+
+**问题**：线上唯一的 `platform_admin` 改不了自己的密码。
+
+- `/organizations/{org}/staff/{username}/reset-password` 里 `validate_change()` 明确拒绝两种情况：目标是 `platform_admin`、目标是操作者自己。所以管理页对平台管理员根本没有「改密」按钮。
+- `AuthService._users` 是**进程内缓存**，直接改库不会生效 —— 实测 `update platform_users set password_hash` 后旧密码仍能登录，必须重启 api 进程重新 `_load_users()` 才认。这等于每次改密都要安排一次重启。
+
+**做法**：新增本人自助通道，不放开 `validate_change`。
+
+| 层 | 改动 |
+| --- | --- |
+| `auth/service.py` | `change_password(user_id, current, new)`：先 `verify_password` 校验当前密码，新旧相同直接拒绝，再走既有的 `reset_password()`（顺带 `delete from access_sessions where user_id`，吊销该账号全部会话） |
+| `auth/routes.py` | `POST /auth/password`，body `{currentPassword, newPassword}`，`newPassword` 至少 8 位；错误码 400 / 401 / 404 / 422 分别对应「当前密码不对」「未登录」「账号不存在」「新密码太短」 |
+| `src/api-client.ts` | `changePassword()`：只把 400 的中文 detail 透给用户，401 提示重新登录，其它一律「修改密码失败，请稍后再试」—— 不把 FastAPI 的英文 `Not Found` 甩给用户 |
+| `admin-shell.tsx` | 顶栏「平台管理员 · xxx」本身变成按钮，点开 440px 抽屉：当前密码 / 新密码 / 确认新密码 + 行内错误；成功后提示「正在退出」，1.4s 后清本地登录态回登录页（因为服务端已经吊销了所有会话，留着也调不通） |
+| 窄屏 | ≤900px 顶栏原本隐藏用户名，这里退化成一个「改密」文字按钮，避免手机端没有入口 |
+
+**测试**：`apps/api/tests/auth/test_password_change.py` 四条 —— 改密后旧密码失效/新密码可用/旧 token 401、当前密码错误不落库、新旧相同被拒、未登录 401 + 少于 8 位 422。
+
+### 15.2 视觉回归入库
+
+第 13 节 P2 只写了「补 Playwright」，当时是一次性脚本（截图 + 量 `scrollWidth`），没进仓库，下次改样式还得重来。现在固化成 `apps/web/e2e/admin-visual-regression.spec.ts`：
+
+1. **溢出**：11 条后台路由 × 1440 / 1024 / 390 三档，`documentElement.scrollWidth - innerWidth ≤ 1`，失败时把「档宽 + 路由 + 溢出像素」列成一张清单。
+2. **皮肤几何**：外壳 padding 必须是 `18px`、背景 `attachment: fixed` 且带 gradient、侧栏圆角 > 12px、顶栏 `backdrop-filter` 含 `blur`。
+3. **主题**：默认 `light` → 点暗 → 刷新仍是 `dark` 且 `localStorage.admin-theme = dark` → 再切回 `light`。
+
+用例不依赖后端数据（接口 401 时外壳照常渲染），所以能在没有数据库的环境里跑。耗时约 1.2 分钟。
+
+### 15.3 验证
+
+- 后端 `pytest apps/api/tests -q` → **1063 passed**；`/auth/password` 已确认出现在 `create_app().openapi()["paths"]`。
+- 前端 `tsc --noEmit` 干净；`pnpm test` → **170/170**（新增一条改密静态断言）。
+- 真实浏览器实测改密抽屉：错误密码提交后行内显示「当前密码不正确」（来自服务端 400 detail），未落库。

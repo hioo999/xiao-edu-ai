@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
-import { AdminShell } from "../components/admin-shell";
 import { Tabs } from "../components/admin-ui-kit";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { JobsPanel } from "../components/panels/jobs-panel";
@@ -306,7 +306,7 @@ export default function ProvidersAdminPage() {
         ? "admin-feedback admin-feedback--danger"
         : "admin-feedback";
 
-  return <AdminShell active="/admin/providers">
+  return <>
     <AdminPageLayout
       eyebrow="AI CAPABILITY CENTER"
       title="AI 能力中心"
@@ -481,7 +481,7 @@ export default function ProvidersAdminPage() {
               <span>调用 <b>{callStats.total}</b></span>
               <span>成功率 <b>{callStats.total ? `${callStats.successRate}%` : "—"}</b></span>
               <span>失败 <b className={callStats.failed ? "is-warning" : ""}>{callStats.failed}</b></span>
-              <a className="admin-button--quiet" href="/admin/providers?tab=quota">查看额度</a>
+              <Link className="admin-button--quiet" href="/admin/providers?tab=quota">查看额度</Link>
             </div>}
           >
             {listError && <div className="admin-feedback admin-feedback--danger" role="alert" style={{ marginBottom: 10 }}>读取失败：{listError} <button className="admin-secondary-button" type="button" style={{ marginLeft: 8, height: 26 }} onClick={() => void loadList()}>重试</button></div>}
@@ -499,5 +499,5 @@ export default function ProvidersAdminPage() {
         </div>
       </>}
     </AdminPageLayout>
-  </AdminShell>;
+  </>;
 }

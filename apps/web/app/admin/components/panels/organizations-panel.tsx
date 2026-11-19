@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 
 import { AdminSection } from "../admin-page-layout";
 import { DataTable, type DataTableColumn } from "../data-table";
@@ -201,7 +202,7 @@ export function AccountBatchPanel() {
           <p>{accountStats.expired ? <span className="admin-status--warn">建议更新有效期</span> : "无需处理"}</p>
         </article>
       </div>
-      <AdminSection title="学生账号目录" description={`${managed.length} 个账号匹配当前筛选条件。`} toolbar={<a className="admin-button--quiet" href="/admin/users">管理老师账号</a>}>
+      <AdminSection title="学生账号目录" description={`${managed.length} 个账号匹配当前筛选条件。`} toolbar={<Link className="admin-button--quiet" href="/admin/users">管理老师账号</Link>}>
         <DataTable
           rows={managed}
           columns={columns}

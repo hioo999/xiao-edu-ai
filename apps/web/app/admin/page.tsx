@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 
-import { AdminShell } from "./components/admin-shell";
 import { AdminPageLayout, AdminSection } from "./components/admin-page-layout";
 import { CreativeWork, currentSession, listProviders, listReviewWorks, listStaff, listStudents, ManagedStaff, ManagedStudent, ProviderSummary } from "../../src/api-client";
 
@@ -47,7 +47,7 @@ export default function AdminHomePage() {
   const missingCapabilities = capabilityRows.filter((row) => row.enabledCount === 0);
 
   return (
-    <AdminShell>
+    <>
       <AdminPageLayout
         eyebrow="OVERVIEW"
         title="工作台"
@@ -66,8 +66,8 @@ export default function AdminHomePage() {
           title="AI 能力运行状态"
           description="文字、图片、视频和音乐四类能力是否已有可用模型；缺少供应商时学生端会提示老师先配置。"
           toolbar={missingCapabilities.length > 0
-            ? <a className="admin-primary-button" href="/admin/providers">去配置</a>
-            : <a className="admin-button--quiet" href="/admin/providers">管理模型</a>}
+            ? <Link className="admin-primary-button" href="/admin/providers">去配置</Link>
+            : <Link className="admin-button--quiet" href="/admin/providers">管理模型</Link>}
         >
           <div className="capability-status-grid">
             {capabilityRows.map((row) => (
@@ -85,7 +85,7 @@ export default function AdminHomePage() {
         <AdminSection
           title="最近加入的作品"
           description="管理员添加到平台的作品，可在作品库中编辑资料、发布和下架。"
-          toolbar={<a className="admin-button--quiet" href="/admin/showcase">查看全部</a>}
+          toolbar={<Link className="admin-button--quiet" href="/admin/showcase">查看全部</Link>}
         >
           <div className="admin-list">
             {works.slice(0, 6).map((item) => (
@@ -103,6 +103,6 @@ export default function AdminHomePage() {
           </div>
         </AdminSection>
       </AdminPageLayout>
-    </AdminShell>
+    </>
   );
 }

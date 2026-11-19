@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .service import AuthService, SessionContext
 from .dependencies import require_session
@@ -8,6 +8,11 @@ from .dependencies import require_session
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+
+class PasswordChangeRequest(BaseModel):
+    currentPassword: str = Field(min_length=1, max_length=256)
+    newPassword: str = Field(min_length=8, max_length=256)
 
 
 class BootstrapAdminRequest(BaseModel):
@@ -66,6 +71,19 @@ def create_auth_router(service: AuthService) -> APIRouter:
     def current_user(session: SessionContext = Depends(require_session(service))) -> dict[str, str | None]:
         user = service.user_for_id(session.user_id)
         return {"userId": session.user_id, "organizationId": session.organization_id, "role": session.role, "classId": user.class_id if user else None}
+
+    @router.post("/password")
+    def change_password(request: PasswordChangeRequest, session: SessionContext = Depends(require_session(service))) -> dict[str, str]:
+        """本人改密。成功后该账号全部会话失效，前端需要清掉本地登录态重新登录。"""
+        try:
+            service.change_password(session.user_id, request.currentPassword, request.newPassword)
+        except PermissionError as exc:
+            raise HTTPException(status_code=400, detail="当前密码不正确") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="新密码不能与当前密码相同") from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="账号不存在") from exc
+        return {"status": "password_changed"}
 
     @router.post("/bootstrap-admin")
     def bootstrap_admin(request: BootstrapAdminRequest) -> dict[str, str]:

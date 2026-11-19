@@ -3071,6 +3071,67 @@
   text-align: center;
 }
 
+/* 改密抽屉：顶栏用户名本身是入口，窄屏退化成「改密」两个字 */
+.admin-password-trigger {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--adm-fs-caption1);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.admin-password-trigger:hover {
+  color: var(--adm-blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.admin-password-trigger:focus-visible {
+  outline: 3px solid var(--adm-blue-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.admin-password-trigger__short {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .admin-password-trigger {
+    display: inline-flex;
+  }
+
+  .admin-user-label__text {
+    display: none;
+  }
+
+  .admin-password-trigger__short {
+    display: inline;
+  }
+}
+
+.admin-password-form {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-password-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+}
+
+.admin-password-form input {
+  margin-top: 0;
+}
+
+.admin-password-form .admin-field__hint {
+  margin: 0;
+}
+
 /* ============================================================
    15. 主题模式
    默认明亮，不跟随系统。顶栏开关写 <html data-admin-theme>，

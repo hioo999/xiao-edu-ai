@@ -3,7 +3,6 @@
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { Upload } from "lucide-react";
 
-import { AdminShell } from "../components/admin-shell";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { Drawer, useAdminToast, useConfirm } from "../components/admin-ui-kit";
@@ -178,7 +177,7 @@ export default function CoursesAdminPage() {
   ];
 
   return (
-    <AdminShell active="/admin/courses">
+    <>
       <AdminPageLayout
         eyebrow="COURSE MATERIALS"
         title="课件"
@@ -262,6 +261,6 @@ export default function CoursesAdminPage() {
 
       {confirm.node}
       {toast.node}
-    </AdminShell>
+    </>
   );
 }

@@ -2,7 +2,6 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
-import { AdminShell } from "../components/admin-shell";
 import { StaffLifecyclePanel } from "./staff-lifecycle-panel";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { ConfirmDialog, Drawer, Tabs, useAdminToast } from "../components/admin-ui-kit";
@@ -181,7 +180,7 @@ export default function UsersAdminPage() {
   ];
 
   return (
-    <AdminShell active="/admin/users">
+    <>
       <AdminPageLayout eyebrow="ACCOUNT DIRECTORY" title="账号管理" description="统一查看学生与老师账号，批量启停、设置有效期和重置密码。">
         <Tabs<"directory" | "batch">
           tabs={[
@@ -299,6 +298,6 @@ export default function UsersAdminPage() {
         onCancel={() => setConfirmDisable(false)}
       />
       {toast.node}
-    </AdminShell>
+    </>
   );
 }

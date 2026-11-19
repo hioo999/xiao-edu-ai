@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 
-import { AdminShell } from "../components/admin-shell";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { Drawer, useAdminToast, useConfirm } from "../components/admin-ui-kit";
@@ -210,7 +209,7 @@ export default function ClassroomsPage() {
   ];
 
   return (
-    <AdminShell active="/admin/classrooms">
+    <>
       <AdminPageLayout
         eyebrow="CLASSROOM OPERATIONS"
         title="课堂与排课"
@@ -323,6 +322,6 @@ export default function ClassroomsPage() {
 
       {confirm.node}
       {toast.node}
-    </AdminShell>
+    </>
   );
 }

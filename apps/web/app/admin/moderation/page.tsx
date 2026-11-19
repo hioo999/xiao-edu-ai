@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { AdminShell } from "../components/admin-shell";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { Tabs } from "../components/admin-ui-kit";
 import { AuditPanel } from "../components/panels/audit-panel";
@@ -54,7 +53,7 @@ export default function ModerationAdminPage() {
   }
 
   return (
-    <AdminShell active="/admin/moderation">
+    <>
       <AdminPageLayout eyebrow="CONTENT SAFETY" title="内容安全" description="配置敏感词黑名单与审核开关，在线验证拦截效果，并查看管理员操作审计。">
         <Tabs<"policy" | "audit">
           tabs={[{ value: "policy", label: "策略与检测" }, { value: "audit", label: "审计日志" }]}
@@ -84,6 +83,6 @@ export default function ModerationAdminPage() {
         </AdminSection>
         </>}
       </AdminPageLayout>
-    </AdminShell>
+    </>
   );
 }

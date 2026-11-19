@@ -2,7 +2,6 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
-import { AdminShell } from "../components/admin-shell";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { ConfirmDialog, Drawer, Tabs, useAdminToast } from "../components/admin-ui-kit";
 import { DataTable, type DataTableColumn } from "../components/data-table";
@@ -179,7 +178,7 @@ export default function ShowcaseAdminPage() {
   ];
 
   return (
-    <AdminShell active="/admin/showcase">
+    <>
       <AdminPageLayout
         eyebrow="WORKS LIBRARY"
         title="作品库"
@@ -322,6 +321,6 @@ export default function ShowcaseAdminPage() {
         onCancel={() => setConfirmReject(false)}
       />
       {toast.node}
-    </AdminShell>
+    </>
   );
 }

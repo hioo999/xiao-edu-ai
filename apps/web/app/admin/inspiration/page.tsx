@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 
-import { AdminShell } from "../components/admin-shell";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { useAdminToast } from "../components/admin-ui-kit";
 import { currentSession, importInspirationCase, type InspirationCase } from "../../../src/api-client";
@@ -67,7 +66,7 @@ export default function InspirationAdminPage() {
   }
 
   return (
-    <AdminShell active="/admin/inspiration">
+    <>
       <AdminPageLayout
         eyebrow="INSPIRATION LIBRARY"
         title="灵感卡"
@@ -152,6 +151,6 @@ export default function InspirationAdminPage() {
         </div>
       </AdminPageLayout>
       {toast.node}
-    </AdminShell>
+    </>
   );
 }

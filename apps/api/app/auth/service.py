@@ -289,6 +289,23 @@ class AuthService:
         updated = UserRecord(user.user_id, user.organization_id, user.role, hash_password(password), user.enabled, user.expires_at, user.class_id)
         self._replace_user_and_revoke_sessions(username, updated)
 
+    def change_password(self, user_id: str, current_password: str, new_password: str) -> None:
+        """本人改密：先验当前密码，再走 reset_password（顺带吊销该账号全部会话）。
+
+        平台管理员在 /organizations/{org}/staff/{username}/reset-password 里被明确排除
+        （validate_change 拒绝 platform_admin 与「操作自己」），所以必须单独留这条自助通道，
+        否则线上只能改库 + 重启进程才能换密码 —— 之前实测过，_users 是进程内缓存，改库不重启不生效。
+        """
+        user = self._user_for_id(user_id)
+        if user is None or not verify_password(user.password_hash, current_password):
+            raise PermissionError("current password incorrect")
+        if verify_password(user.password_hash, new_password):
+            raise ValueError("new password must differ from current password")
+        username = next((name for name, item in self._users.items() if item.user_id == user_id), None)
+        if username is None:
+            raise KeyError(user_id)
+        self.reset_password(username, user.organization_id, new_password)
+
     def _replace_user_and_revoke_sessions(self, username: str, user: UserRecord) -> None:
         if self._storage_path:
             with self._connect() as connection:

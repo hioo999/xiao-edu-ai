@@ -17,6 +17,9 @@ test("admin shell has accessible navigation and operational status", async () =>
   assert.match(styles, /--adm-bg/);
   assert.match(styles, /prefers-reduced-motion/);
   assert.match(styles, /\.admin-sidebar/);
+  // 导航必须走客户端路由，原生 <a> 会让每次点击都整页重载。
+  assert.match(source, /import Link from "next\/link"/);
+  assert.doesNotMatch(source, /<a\s/);
 });
 
 test("admin navigation keeps all operational domains visible", async () => {
@@ -100,5 +103,22 @@ test("admin visual system isolates reused course content from student styling", 
   assert.match(styles, /\.admin-shell \.settings-form/);
   assert.match(styles, /\.admin-log-table/);
   assert.match(styles, /\.admin-drawer/);
-  assert.match(courses, /<AdminShell active="\/admin\/courses">/);
+  // 外壳统一挂在 layout 的 AdminChrome 上，页面不再各自包一层，否则每次导航都会整页重建。
+  assert.match(layout, /<AdminChrome>/);
+  assert.doesNotMatch(courses, /<AdminShell/);
+});
+
+test("administrators can rotate their own password from the top bar", async () => {
+  const shell = await readFile(new URL(SHELL, import.meta.url), "utf8");
+  const client = await readFile(new URL("../src/api-client.ts", import.meta.url), "utf8");
+  const styles = await readFile(new URL(ADMIN_CSS, import.meta.url), "utf8");
+
+  // 平台管理员被 staff/reset-password 排除在外，必须走 /auth/password 自助通道
+  assert.match(client, /apiUrl\("\/auth\/password"\)/);
+  assert.match(shell, /changePassword\(session\.accessToken/);
+  assert.match(shell, /title="修改登录密码"/);
+  // 改密会吊销全部会话，成功后必须清本地登录态
+  assert.match(shell, /clearSession\(\);\s*\n\s*router\.replace\("\/admin\/sign-in"\)/);
+  assert.match(styles, /\.admin-password-trigger/);
+  assert.match(styles, /\.admin-password-form/);
 });

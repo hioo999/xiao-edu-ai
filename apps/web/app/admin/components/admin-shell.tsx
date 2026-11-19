@@ -1,6 +1,7 @@
 "use client";
 
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
@@ -24,7 +25,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { checkPlatformHealth, clearSession, currentSession, PlatformSession } from "../../../src/api-client";
+import { changePassword, checkPlatformHealth, clearSession, currentSession, PlatformSession } from "../../../src/api-client";
+import { Drawer } from "./admin-ui-kit";
 import { useAdminTheme } from "./admin-theme";
 
 type AdminNavItem = { href: string; label: string; icon: LucideIcon };
@@ -108,6 +110,13 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
   const [session, setSession] = useState<PlatformSession | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [isHealthy, setIsHealthy] = useState<boolean | null>(null);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [nextPassword, setNextPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordDone, setPasswordDone] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -119,8 +128,12 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
     }
     setSession(current);
     setIsCheckingSession(false);
-    void checkPlatformHealth().then(setIsHealthy);
   }, [pathname, router]);
+
+  // 健康检查不必随路由重复请求，外壳现在常驻，进后台跑一次即可。
+  useEffect(() => {
+    void checkPlatformHealth().then(setIsHealthy);
+  }, []);
 
   useEffect(() => {
     setNavOpen(false);
@@ -139,6 +152,43 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
     clearSession();
     router.replace("/admin/sign-in");
   }, [router]);
+
+  const closePasswordDrawer = useCallback(() => {
+    if (passwordBusy) return;
+    setPasswordOpen(false);
+    setCurrentPassword("");
+    setNextPassword("");
+    setConfirmPassword("");
+    setPasswordError("");
+    setPasswordDone(false);
+  }, [passwordBusy]);
+
+  const submitPassword = useCallback(async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!session) return;
+    if (nextPassword.length < 8) {
+      setPasswordError("新密码至少 8 位。");
+      return;
+    }
+    if (nextPassword !== confirmPassword) {
+      setPasswordError("两次输入的新密码不一致。");
+      return;
+    }
+    setPasswordBusy(true);
+    setPasswordError("");
+    try {
+      await changePassword(session.accessToken, currentPassword, nextPassword);
+      // 服务端已吊销全部会话，这里只能清本地态并回登录页
+      setPasswordDone(true);
+      window.setTimeout(() => {
+        clearSession();
+        router.replace("/admin/sign-in");
+      }, 1400);
+    } catch (error) {
+      setPasswordError(error instanceof Error ? error.message : "修改密码失败，请稍后再试。");
+      setPasswordBusy(false);
+    }
+  }, [confirmPassword, currentPassword, nextPassword, router, session]);
 
   if (isCheckingSession || !session) {
     return (
@@ -176,7 +226,7 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
                 const Icon = item.icon;
                 const isActive = activeHref === item.href;
                 return (
-                  <a
+                  <Link
                     className={isActive ? "is-active" : ""}
                     href={item.href}
                     key={item.href}
@@ -185,7 +235,7 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
                   >
                     <i><Icon size={17} strokeWidth={1.9} aria-hidden="true" /></i>
                     {!collapsed && <span><b>{item.label}</b></span>}
-                  </a>
+                  </Link>
                 );
               })}
             </div>
@@ -233,7 +283,15 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
               <Activity size={12} aria-hidden="true" />
               {isHealthy === null ? "检查中" : isHealthy ? "运行正常" : "连接异常"}
             </span>
-            <span className="admin-user-label">{roleLabel} · {session.userId}</span>
+            <button
+              className="admin-user-label admin-password-trigger"
+              type="button"
+              onClick={() => setPasswordOpen(true)}
+              title="修改登录密码"
+            >
+              <span className="admin-user-label__text">{roleLabel} · {session.userId}</span>
+              <span className="admin-password-trigger__short">改密</span>
+            </button>
             <span className="admin-avatar" title={roleLabel} aria-label={roleLabel}>{avatarLabel}</span>
             <button className="admin-logout" type="button" onClick={logout}>
               <LogOut size={12} aria-hidden="true" /> 退出
@@ -242,6 +300,62 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
         </header>
         <div className="admin-content">{children}</div>
       </section>
+
+      <Drawer
+        open={passwordOpen}
+        title="修改登录密码"
+        description="保存后该账号的全部登录会话会立即失效，需要用新密码重新登录。"
+        onClose={closePasswordDrawer}
+        width={440}
+        footer={
+          <>
+            <button className="admin-secondary-button" type="button" onClick={closePasswordDrawer} disabled={passwordBusy || passwordDone}>
+              取消
+            </button>
+            <button className="admin-primary-button" type="submit" form="admin-password-form" disabled={passwordBusy || passwordDone}>
+              {passwordBusy ? "保存中…" : "保存新密码"}
+            </button>
+          </>
+        }
+      >
+        <form className="admin-password-form" id="admin-password-form" onSubmit={submitPassword}>
+          <label>
+            当前密码
+            <input
+              autoComplete="current-password"
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              required
+              type="password"
+              value={currentPassword}
+            />
+          </label>
+          <label>
+            新密码
+            <input
+              autoComplete="new-password"
+              minLength={8}
+              onChange={(event) => setNextPassword(event.target.value)}
+              required
+              type="password"
+              value={nextPassword}
+            />
+          </label>
+          <label>
+            确认新密码
+            <input
+              autoComplete="new-password"
+              minLength={8}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              required
+              type="password"
+              value={confirmPassword}
+            />
+          </label>
+          {passwordError && <p className="admin-feedback admin-feedback--danger" role="alert">{passwordError}</p>}
+          {passwordDone && <p className="admin-feedback admin-feedback--success">密码已更新，正在退出到登录页…</p>}
+          <p className="admin-field__hint">新密码至少 8 位，建议同时包含字母和数字。</p>
+        </form>
+      </Drawer>
     </div>
   );
 }

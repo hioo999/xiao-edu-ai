@@ -2,7 +2,6 @@
 
 import { FormEvent, useEffect, useState } from "react";
 
-import { AdminShell } from "../components/admin-shell";
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { ConfirmDialog, Tabs, useAdminToast } from "../components/admin-ui-kit";
 import { PromptPanel } from "../components/panels/polish-panel";
@@ -59,7 +58,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <AdminShell active="/admin/settings">
+    <>
       <AdminPageLayout eyebrow="PLATFORM SETTINGS" title="系统" description="平台显示、学生端入口、会话安全与 AI 提示词模板。">
         <Tabs<"basic" | "prompts">
           tabs={[{ value: "basic", label: "基础设置" }, { value: "prompts", label: "提示词模板" }]}
@@ -103,6 +102,6 @@ export default function SettingsPage() {
         onCancel={() => setConfirmRevoke(false)}
       />
       {toast.node}
-    </AdminShell>
+    </>
   );
 }
