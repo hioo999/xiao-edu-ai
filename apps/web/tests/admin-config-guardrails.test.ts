@@ -103,3 +103,49 @@ test("long lists page forward instead of silently stopping at the first batch", 
   assert.match(client, /filters: \{ offset\?: number; limit\?: number; actorId\?/);
   assert.match(client, /limit: String\(filters\.limit \?\? 100\)/);
 });
+
+/**
+ * 审计里「小而真」的四条：退出不吊销会话、删除配置无确认、
+ * 发布顺手打上精选、排课保存只有一个时段。每条都能让管理员丢掉实际数据。
+ */
+const CLASSROOMS_PAGE = "../app/admin/classrooms/page.tsx";
+const PROVIDERS_PAGE = "../app/admin/providers/page.tsx";
+const SHELL = "../app/admin/components/admin-shell.tsx";
+
+test("logging out revokes the server session before clearing local state", async () => {
+  const client = await readFile(new URL(API_CLIENT, import.meta.url), "utf8");
+  assert.match(client, /export async function signOut/);
+  assert.match(client, /apiUrl\("\/auth\/logout"\)/);
+  // 吊销失败也必须清本地，否则用户卡在登不出的页面。
+  assert.match(client, /catch \{\n      \/\/ 网络失败不拦退出/);
+
+  const shell = await readFile(new URL(SHELL, import.meta.url), "utf8");
+  assert.match(shell, /signOut\(currentSession\(\)\?\.accessToken\)/);
+  assert.doesNotMatch(shell, /const logout = useCallback\(\(\) => \{\n    clearSession\(\);/);
+});
+
+test("deleting a model configuration asks for confirmation first", async () => {
+  const source = await readFile(new URL(PROVIDERS_PAGE, import.meta.url), "utf8");
+  assert.match(source, /useConfirm/);
+  assert.match(source, /confirm\.ask\(\{/);
+  assert.match(source, /删除配置/);
+  // 确认框节点必须挂到页面上，否则 ask 完什么都不显示。
+  assert.match(source, /\{confirm\.node\}/);
+});
+
+test("publishing a work no longer forces the featured flag", async () => {
+  const source = await readFile(new URL(SHOWCASE_PAGE, import.meta.url), "utf8");
+  assert.match(source, /review\(work\.assetId, "approved", work\.featured\)/);
+  assert.match(source, /发布并精选/);
+});
+
+test("classroom schedule keeps every window and the holiday list", async () => {
+  const source = await readFile(new URL(CLASSROOMS_PAGE, import.meta.url), "utf8");
+  // 保存时必须写回 windows 全量，不能再写死单元素数组。
+  assert.match(source, /dailyWindows: windows/);
+  assert.match(source, /holidayExceptions: holidayList/);
+  assert.match(source, /添加时段/);
+  assert.doesNotMatch(source, /dailyWindows: \[\{ start: startTime, end: endTime \}\]/);
+  // 后端 holidayExceptions 是 set[date]，格式先本地拦。
+  assert.match(source, /节假日要写成/);
+});

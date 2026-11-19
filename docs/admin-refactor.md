@@ -407,3 +407,14 @@
 - 后端 `pytest apps/api/tests -q` → **1067 passed**（新增：默认送审、显式留草稿、驳回后重新送审、课程审核不改编发布状态）。
 - 前端 `tsc --noEmit` 干净；`pnpm test` → **182/182**（新增 `admin-config-guardrails.test.ts` 9 条、`admin-course-admin.test.ts` 4 条）。
 - 视觉回归 `e2e/admin-visual-regression.spec.ts` 覆盖 11 条路由 × 3 档宽度，课程页改造后仍零溢出。
+
+### 16.8 同批小修四件
+
+审计里排在五条之后、但每条都能让人丢真实数据的四个小口子：
+
+| 问题 | 现状 | 改法 |
+| --- | --- | --- |
+| 退出不吊销会话 | 只 `clearSession()`，服务端 access token 在到期前一直可用 | 新增 `signOut(accessToken)`：先 `POST /auth/logout` 吊销，再清本地；网络失败也照清本地，不让人卡在登不出的页面 |
+| 删除模型配置无二次确认 | 点一下就连密钥一起没了 | `useConfirm()` 二次确认，写明「密钥一并清除、正在用它的任务会失败」 |
+| 发布顺手打上精选 | `review(assetId, "approved", true)`，无法只发布不置顶 | 拆「发布」（保留当前精选状态）与「发布并精选」两个按钮 |
+| 排课保存丢时段与节假日 | 保存时写死 `dailyWindows: [{start, end}]`，`holidayExceptions` 从没被提交 | 抽屉改为多时段可增删 + 节假日文本框（本地先校验 `YYYY-MM-DD`，后端 `set[date]` 格式不对会 422） |

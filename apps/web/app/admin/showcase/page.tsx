@@ -190,7 +190,12 @@ export default function ShowcaseAdminPage() {
             ? <button type="button" className="is-danger" onClick={() => void review(work.assetId, "rejected", false)}>下架</button>
             : work.reviewState === "rejected"
               ? <button type="button" onClick={() => void resubmit(work.assetId)}>重新送审</button>
-              : <button type="button" onClick={() => void review(work.assetId, "approved", true)}>发布</button>}
+              : <>
+                {/* 发布不再写死 featured=true：精选会把作品顶到作品墙最前面，
+                    要不要置顶是编辑决定，不能藏在「发布」按钮里顺手做掉。 */}
+                <button type="button" onClick={() => void review(work.assetId, "approved", work.featured)}>发布</button>
+                <button type="button" onClick={() => void review(work.assetId, "approved", true)}>发布并精选</button>
+              </>}
         </>
       ),
     },

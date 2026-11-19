@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
-import { Tabs } from "../components/admin-ui-kit";
+import { Tabs, useConfirm } from "../components/admin-ui-kit";
 import { useTabFromQuery } from "../components/use-query-tab";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { JobsPanel } from "../components/panels/jobs-panel";
@@ -117,6 +117,7 @@ const roleLabels = ["主模型", "备用模型", "兜底模型"];
 
 export default function ProvidersAdminPage() {
   const [tab, setTab] = useState<"suppliers" | "quota" | "jobs" | "runtime">("suppliers");
+  const confirm = useConfirm();
   useTabFromQuery<"suppliers" | "quota" | "jobs" | "runtime">(["suppliers", "quota", "jobs", "runtime"] as const, setTab, "suppliers");
   const [capability, setCapability] = useState<Capability>("text");
   const [selectedSlot, setSelectedSlot] = useState(0);
@@ -260,10 +261,24 @@ export default function ProvidersAdminPage() {
       setStatus(error instanceof Error ? error.message : "保存或连接测试失败。");
     } finally { setIsQuickConfiguring(false); }
   }
-  async function remove() {
+  function remove() {
     const session = currentSession();
     if (!session || !chosen) return setStatus("当前调度位还没有已保存的配置。");
-    try { await deleteProvider(session.accessToken, chosen.provider_id); await refresh(); setStatus("该模型已从自动调用队列移除。"); } catch { setStatus("删除失败。"); }
+    const target = chosen;
+    // 删除会连带清掉密钥与调度位，误点一次就得重新填整份配置，先确认。
+    confirm.ask({
+      title: `删除「${target.model_id || target.provider_id}」的配置？`,
+      description: "该模型会从自动调用队列移除，密钥一并清除。正在使用它的生成任务会失败，需要重新配置后才能继续。",
+      confirmText: "删除配置",
+      destructive: true,
+      run: async () => {
+        try {
+          await deleteProvider(session.accessToken, target.provider_id);
+          await refresh();
+          setStatus("该模型已从自动调用队列移除。");
+        } catch { setStatus("删除失败。"); }
+      },
+    });
   }
   async function testConnection() {
     const session = currentSession();
@@ -497,5 +512,6 @@ export default function ProvidersAdminPage() {
         </div>
       </>}
     </AdminPageLayout>
-  </>;
+      {confirm.node}
+    </>;
 }

@@ -34,8 +34,13 @@ export default function ClassroomsPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
-  const [startTime, setStartTime] = useState("14:00");
-  const [endTime, setEndTime] = useState("18:00");
+  /**
+   * 一天可以有多个开放时段（上午 + 下午）。原先只存一个 startTime/endTime，
+   * 保存时写死 `dailyWindows: [{start, end}]`：既有课表有几个时段、有没有节假日，
+   * 一次保存就全被抹成一个时段。这里按数组编辑，原样写回。
+   */
+  const [windows, setWindows] = useState<{ start: string; end: string }[]>([{ start: "14:00", end: "18:00" }]);
+  const [holidays, setHolidays] = useState("");
   const [savingSchedule, setSavingSchedule] = useState(false);
   const toast = useAdminToast();
   const confirm = useConfirm();
@@ -116,8 +121,8 @@ export default function ClassroomsPage() {
       setStartDate(schedule?.startDate ?? "");
       setEndDate(schedule?.endDate ?? "");
       setWeekdays(schedule?.weekdays ?? [0, 1, 2, 3, 4]);
-      setStartTime(schedule?.dailyWindows[0]?.start ?? "14:00");
-      setEndTime(schedule?.dailyWindows[0]?.end ?? "18:00");
+      setWindows(schedule?.dailyWindows?.length ? schedule.dailyWindows.map((window) => ({ start: window.start, end: window.end })) : [{ start: "14:00", end: "18:00" }]);
+      setHolidays((schedule?.holidayExceptions ?? []).join("\n"));
       setScheduleTarget(classroom.classId);
     } catch {
       toast.show("无法读取课堂时段设置", "error");
@@ -129,14 +134,21 @@ export default function ClassroomsPage() {
     if (!session || !scheduleTarget) return;
     if (!startDate || !endDate) return setStatus("请补全课表日期。");
     if (weekdays.length === 0) return setStatus("至少选择一天上课星期。");
-    if (endTime <= startTime) return setStatus("结束时间必须晚于开始时间。");
+    if (windows.length === 0) return setStatus("至少保留一个开放时段。");
+    const badWindow = windows.find((window) => !window.start || !window.end || window.end <= window.start);
+    if (badWindow) return setStatus("每个时段的结束时间都必须晚于开始时间。");
+    // 后端 holidayExceptions 是 set[date]，格式不对会直接 422，先在本地拦一次。
+    const holidayList = holidays.split("\n").map((line) => line.trim()).filter(Boolean);
+    const badHoliday = holidayList.find((day) => !/^\d{4}-\d{2}-\d{2}$/.test(day));
+    if (badHoliday) return setStatus(`节假日要写成 2026-01-01 这种格式：${badHoliday}`);
     setSavingSchedule(true);
     try {
       await saveClassroomSchedule(session.accessToken, scheduleTarget, {
         startDate,
         endDate,
         weekdays,
-        dailyWindows: [{ start: startTime, end: endTime }],
+        dailyWindows: windows,
+        holidayExceptions: holidayList,
       });
       toast.show(`已保存 ${scheduleTarget} 的开放时段`);
       setScheduleTarget(null);
@@ -301,8 +313,21 @@ export default function ClassroomsPage() {
       >
         <label>开始日期<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
         <label>结束日期<input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
-        <label>每天开始<input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} /></label>
-        <label>每天结束<input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} /></label>
+        <div className="admin-wide-field">
+          <strong style={{ display: "block", fontSize: "var(--adm-fs-caption1)", marginBottom: 6 }}>每天开放时段（可多段）</strong>
+          <div style={{ display: "grid", gap: 8 }}>
+            {windows.map((window, index) => (
+              <div key={index} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input aria-label={`第 ${index + 1} 段开始`} type="time" value={window.start} onChange={(event) => setWindows((current) => current.map((item, i) => i === index ? { ...item, start: event.target.value } : item))} />
+                <span style={{ color: "var(--adm-label-2)" }}>至</span>
+                <input aria-label={`第 ${index + 1} 段结束`} type="time" value={window.end} onChange={(event) => setWindows((current) => current.map((item, i) => i === index ? { ...item, end: event.target.value } : item))} />
+                {windows.length > 1 && <button type="button" className="admin-button--quiet" onClick={() => setWindows((current) => current.filter((_, i) => i !== index))}>移除</button>}
+              </div>
+            ))}
+          </div>
+          <button type="button" className="admin-secondary-button" style={{ marginTop: 8 }} onClick={() => setWindows((current) => [...current, { start: "14:00", end: "16:00" }])}>添加时段</button>
+        </div>
+        <label className="admin-wide-field">节假日（每行一个，如 2026-01-01，当天不开放）<textarea rows={3} value={holidays} onChange={(event) => setHolidays(event.target.value)} placeholder={"2026-01-01\n2026-05-01"} /></label>
         <div className="admin-wide-field">
           <strong style={{ display: "block", fontSize: "var(--adm-fs-caption1)", marginBottom: 6 }}>上课星期</strong>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>

@@ -25,7 +25,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { changePassword, checkPlatformHealth, clearSession, currentSession, PlatformSession } from "../../../src/api-client";
+import { changePassword, checkPlatformHealth, clearSession, currentSession, PlatformSession, signOut } from "../../../src/api-client";
 import { Drawer } from "./admin-ui-kit";
 import { useAdminTheme } from "./admin-theme";
 
@@ -149,8 +149,8 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
   }, [navOpen]);
 
   const logout = useCallback(() => {
-    clearSession();
-    router.replace("/admin/sign-in");
+    // 先吊销服务端会话再清本地：只清本地的话，令牌在到期前仍然能用。
+    void signOut(currentSession()?.accessToken).finally(() => router.replace("/admin/sign-in"));
   }, [router]);
 
   const closePasswordDrawer = useCallback(() => {

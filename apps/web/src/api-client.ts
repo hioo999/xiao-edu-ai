@@ -171,6 +171,24 @@ export function clearSession(): void {
   }
 }
 
+/**
+ * 退出登录：先在服务端吊销这个 access token，再清本地态。
+ *
+ * 只清本地等于「前端假装退了」——令牌在有效期内仍然可用，
+ * 拿到过它的人（共享电脑、浏览器历史里的 fetch）还能继续调接口。
+ * 吊销失败不阻塞退出，本地态照清，否则用户会卡在登不出的页面。
+ */
+export async function signOut(accessToken: string | null | undefined): Promise<void> {
+  if (accessToken) {
+    try {
+      await fetch(apiUrl("/auth/logout"), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } });
+    } catch {
+      // 网络失败不拦退出：本地已经清掉，服务端令牌到期自然失效。
+    }
+  }
+  clearSession();
+}
+
 async function platformRequest<T>(path: string, accessToken: string, body: object, method = "POST"): Promise<T> {
   const response = await fetch(apiUrl(path), { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(body) });
   if (!response.ok) {
