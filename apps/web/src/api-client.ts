@@ -733,6 +733,40 @@ export async function listStudentCourseMaterials(accessToken: string, classId: s
   return (await response.json() as { materials: CourseMaterial[] }).materials;
 }
 export function courseMaterialDownloadUrl(materialId: string): string { return apiUrl(`/courses/materials/${encodeURIComponent(materialId)}/download`); }
+
+/** 浏览器里保存一份 Blob（后台导出、下载课件共用）。 */
+function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * 带令牌下载课件。
+ *
+ * ``courseMaterialDownloadUrl`` 只是地址：后端只认 ``Authorization: Bearer``，
+ * 直接塞进 ``<a href>`` 必然 401，所以必须自己取 blob 再存盘。
+ */
+export async function downloadCourseMaterial(accessToken: string, materialId: string, filename: string): Promise<void> {
+  const response = await fetch(courseMaterialDownloadUrl(materialId), { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) throw new Error(response.status === 401 ? "登录状态已失效，请重新登录后再下载。" : "课件下载失败。");
+  saveBlob(await response.blob(), filename || "course-material");
+}
+
+/** 导出整门课程：html 单页或 zip 离线包（含课件附件）。 */
+export async function downloadCourseExport(accessToken: string, courseId: string, title: string, format: "html" | "zip" = "html", audience: "teacher" | "student" = "teacher"): Promise<void> {
+  const response = await fetch(apiUrl(`/courses/${encodeURIComponent(courseId)}/export.${format}?audience=${audience}`), { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) throw new Error(response.status === 401 ? "登录状态已失效，请重新登录后再导出。" : "课程导出失败。");
+  saveBlob(await response.blob(), `${title || courseId}.${format === "zip" ? "zip" : "html"}`);
+}
+
+/** 教师把课程送审（review_status → pending_review），管理员在「待审核」里处理。 */
+export async function submitCourseReview(accessToken: string, courseId: string): Promise<ManagedCourse> { return await platformRequest<ManagedCourse>(`/courses/${encodeURIComponent(courseId)}/submit-review`, accessToken, {}); }
 export async function publishCourse(accessToken: string, courseId: string, classId: string): Promise<void> { await platformRequest(`/courses/${encodeURIComponent(courseId)}/publish`, accessToken, { classId }); }
 export async function unpublishCourse(accessToken: string, courseId: string, classId: string): Promise<void> { await platformRequest(`/courses/${encodeURIComponent(courseId)}/unpublish`, accessToken, { classId }); }
 export interface CourseVersionSummary { versionId: string; courseId: string; versionNumber: number; createdAt: string; createdBy: string; }

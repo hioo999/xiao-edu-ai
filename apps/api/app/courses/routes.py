@@ -132,7 +132,9 @@ def create_course_router(auth_service: AuthService, material_store: CourseMateri
             raise HTTPException(status_code=404, detail="course not found") from exc
         if not course.title.strip() or not (course.blocks or course.student_flow):
             raise HTTPException(status_code=422, detail="course needs title and lesson content before review")
-        saved = courses.save(replace(course, published=False, review_status="pending_review", review_note=""))
+        # 不动 ``published``：这个标志的含义是「有班级在用」。审核动作改它会出现
+        # 「显示未发布、学生却还在上」的分裂状态；真要下架应走 unpublish。
+        saved = courses.save(replace(course, review_status="pending_review", review_note=""))
         return course_payload(saved)
 
     @router.get("/admin/review")
@@ -143,14 +145,14 @@ def create_course_router(auth_service: AuthService, material_store: CourseMateri
     def approve_review(course_id: str, request: ReviewRequest, session: SessionContext = Depends(require_role(require_session(auth_service), "organization_admin", "platform_admin"))) -> dict[str, object]:
         try: course = courses.get(course_id, session.organization_id)
         except (KeyError, PermissionError) as exc: raise HTTPException(status_code=404, detail="course not found") from exc
-        saved = courses.save(replace(course, published=False, review_status="approved", review_note=request.note))
+        saved = courses.save(replace(course, review_status="approved", review_note=request.note))
         return course_payload(saved)
 
     @router.post("/{course_id}/review/reject")
     def reject_review(course_id: str, request: ReviewRequest, session: SessionContext = Depends(require_role(require_session(auth_service), "organization_admin", "platform_admin"))) -> dict[str, object]:
         try: course = courses.get(course_id, session.organization_id)
         except (KeyError, PermissionError) as exc: raise HTTPException(status_code=404, detail="course not found") from exc
-        saved = courses.save(replace(course, published=False, review_status="rejected", review_note=request.note))
+        saved = courses.save(replace(course, review_status="rejected", review_note=request.note))
         return course_payload(saved)
 
     def export_bundle(course: CourseRecord, organization_id: str) -> Course:

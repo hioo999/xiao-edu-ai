@@ -71,3 +71,28 @@ def test_review_keeps_independent_lessons(tmp_path: Path) -> None:
     assert approved.status_code == 200
     assert submitted.json()["lessons"] == lessons
     assert approved.json()["lessons"] == lessons
+
+
+def test_course_review_does_not_change_publication_state(tmp_path) -> None:
+    """审核只改 review_status。手动改 published 会让「已发布到班级」的课显示成未发布。"""
+    users = {
+        "teacher-001": UserRecord("teacher-001", "org-001", "teacher", hash_password("teacher-password")),
+        "admin-001": UserRecord("admin-001", "org-001", "organization_admin", hash_password("admin-password")),
+    }
+    client = TestClient(create_app(AuthService(users), ProviderRegistry(SecretVault(Fernet.generate_key())), course_material_store=CourseMaterialStore(tmp_path)))
+    teacher_token = client.post("/auth/login", json={"username": "teacher-001", "password": "teacher-password"}).json()["accessToken"]
+    admin_token = client.post("/auth/admin/login", json={"username": "admin-001", "password": "admin-password"}).json()["accessToken"]
+    teacher_headers = {"Authorization": f"Bearer {teacher_token}"}
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+    created = client.post("/courses", headers=teacher_headers, json={"courseId": "live-course", "title": "海洋创作", "studentFlow": ["画海龟"], "published": True})
+    submitted = client.post("/courses/live-course/submit-review", headers=teacher_headers)
+    approved = client.post("/courses/live-course/review/approve", headers=admin_headers, json={"note": "内容合适"})
+    rejected = client.post("/courses/live-course/review/reject", headers=admin_headers, json={"note": "再补一张图"})
+
+    assert created.json()["published"] is True
+    assert submitted.json()["published"] is True
+    assert approved.json()["published"] is True
+    assert approved.json()["reviewStatus"] == "approved"
+    assert rejected.json()["published"] is True
+    assert rejected.json()["reviewStatus"] == "rejected"

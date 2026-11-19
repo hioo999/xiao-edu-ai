@@ -49,7 +49,7 @@ export const adminNavGroups: Array<{ label: string; items: AdminNavItem[] }> = [
     label: "内容",
     items: [
       { href: "/admin/showcase", label: "作品库", icon: Palette },
-      { href: "/admin/courses", label: "课件", icon: GraduationCap },
+      { href: "/admin/courses", label: "课件与课程", icon: GraduationCap },
       { href: "/admin/inspiration", label: "灵感卡", icon: Lightbulb },
     ],
   },

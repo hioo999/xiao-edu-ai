@@ -319,3 +319,91 @@
 - 后端 `pytest apps/api/tests -q` → **1063 passed**；`/auth/password` 已确认出现在 `create_app().openapi()["paths"]`。
 - 前端 `tsc --noEmit` 干净；`pnpm test` → **170/170**（新增一条改密静态断言）。
 - 真实浏览器实测改密抽屉：错误密码提交后行内显示「当前密码不正确」（来自服务端 400 detail），未落库。
+
+## 16 功能项第一批：把断掉的主流程接回来（2026-11-20）
+
+皮肤和结构是「看着对」，这一轮按功能审计（每条都带 file:line）修的是「点下去走不通」。
+按对管理员日常操作的影响排序，前五条里四条在本轮关闭。
+
+### 16.1 上传作品默认路径断了
+
+`AssetsImportPanel` 调 `uploadExternalWork(..., publishExample && !targetStudentId)`：不勾「直接上架」
+就只 `create` 出 `work_state=draft`，而 `GET /works/review` 的过滤是 `work_state == "submitted"`。
+结果 —— 上传成功、刷新后作品库没有它、「去编辑这件作品」跳到 `/admin/showcase?edit=…` 报「未找到编号」。
+上传面板是后台的主入口，这条等于主流程断在第一屏。
+
+| 层 | 改动 |
+| --- | --- |
+| `POST /works/upload` | 新增 `submitForReview: bool = Form(True)`，默认 `create → submit`（M2）；`publishAsExample` 仍走 `create → submit → approve`。要留草稿的调用方显式传 `false` |
+| `uploadExternalWork` | 第 6 个参数显式传 `true`，不依赖后端默认值 |
+| 文案 | 不勾选时提示改成「已进入作品库『待处理』，在作品管理点发布即可上墙」，不再说「保存后可在…编辑」这种含糊话 |
+
+### 16.2 驳回后的作品上不了架
+
+状态机对 `approve` 的要求是 `submitted + pending`（N3：被驳回必须 resubmit → submit 才能再入队），
+但后端从来没有暴露 M6，后台于是只剩「删除重传」一条路。
+
+新增 `POST /works/{id}/resubmit`：`resubmit`（M6）+ `submit`（M2）在**一次请求**里完成，
+中间没有「resubmit 成功、submit 失败」留下草稿的窗口。作品库对 `rejected` 显示「重新送审」，
+不再是所有非 approved 状态都显示「发布」然后被 409 打回来。
+
+### 16.3 配置表单会把手写的默认值写回线上
+
+这是本轮最危险的一条，四处同构：`settings`、作品库的「首页展示规则」、`moderation` 策略、`quotas` 额度，
+全都用 `useState(硬编码默认值)` 起手。弱网点 / 接口 502 时 GET 失败，页面显示的是
+「星芽 AI 创作岛 / 4 列 2 行 / 额度 10000 / 审核开着黑名单空」—— 看着像正常配置，
+一点保存就把线上真实值覆盖掉，而且**没有任何报错**。
+
+统一改成：加载完成前状态是 `null`，表单不渲染，保存路径拿不到数据（类型系统兜住）。
+
+- 没读到时只给「重新读取」按钮 + 一行红色说明，不给可编辑表单。
+- 配额面板额外加一条硬拦：`审核已启用但黑名单是空的` 直接拒绝保存 —— 那等于静默放行全部内容。
+- 配额草稿从 `{text:"10000", …}` 改为 `{}`，空值不许保存（`Number("")` 是 0，会静默关掉能力）。
+
+### 16.4 列表静默截断
+
+| 位置 | 原状 | 改法 |
+| --- | --- | --- |
+| 审计 | 只取 100 条，标题写「N 条记录」 | `offset` 翻页 + 「加载更多」+ 「已加载 N 条 / 已到底」 |
+| 审计导出 | CSV 只写 200 行 | 按 `offset` 翻页取全，硬上限 5 万行；按钮改「导出全部 CSV」 |
+| 账号目录 | 默认 100，标题写「全部账号」 | 每批 200 + 「加载更多学生账号」+ 明说「搜索只在已加载范围内」 |
+| 积分流水 | 50 条，无出口 | 「加载更多流水」；偏移量走 `ref`，塞进 `useCallback` 依赖会让翻页自我重置 |
+| 回收站 | 200 条 | 超过时在描述里说明上限 |
+
+### 16.5 「检测失败」曾被当成「已拦截」
+
+`checkModerationContent` 原先 `if (!response.ok) return { decision: "blocked" }`。
+会话过期（401）或服务 5xx 全被渲染成「已拦截：内容命中安全策略」——
+管理员据此以为黑名单在起作用，实际上一句都没拦。
+
+现在：`422` 且 `detail` 不是数组 → 命中策略（后端用 422 表达拦截，与 pydantic 校验共用状态码，只能这样区分）；
+`401` → 「登录状态已失效」；其余抛错，页面显示「检测失败」并且是红色。
+策略页另加一行说明：**这条策略是平台级单例，不分机构**。
+
+### 16.6 课件与课程：从「只能传文件」补成完整链路
+
+原 `/admin/courses` 只有「选课程 → 上传 → 下载 → 删除」。三个断点：
+
+1. **没有新建课程的入口** —— 新环境里 `listCourses` 返回空，页面就卡在「暂无课程」，课件根本传不了。
+2. **课件下载必然 401** —— `courseMaterialDownloadUrl()` 被塞进 `<a href>`，而后端只认 `Authorization: Bearer`。
+3. **课程审核队列后端有、前端零入口** —— `GET /courses/admin/review`、`approve`、`reject`、`saveCourse`、`publish`、`archive`、`delete`、`versions`、`export` 全都在 `api-client.ts` 里躺着没人调。
+
+现在拆成三个 tab：
+
+- **课件**：原有能力，下载改为「带令牌取 blob 再存盘」。
+- **课程管理**：新建 / 编辑（标题、简介、教师脚本、学生步骤、提示词示例、逐行正文）/ 送审 / 发布到指定班级 / 撤下 / 版本历史与回滚 / 导出 HTML 或离线包 / 结课归档 / 删除。导航文案同步改成「课件与课程」。
+- **待审核**：队列列表 + 通过 + 驳回（驳回理由必填，写进 `review_note`）。
+
+顺带修了一个后端副作用：`submit-review` / `approve` / `reject` 原本都 `replace(..., published=False)`，
+而 `published` 的真实含义是「有班级在用」。审核一门已发布到班级的课，会让它显示成「未发布」，
+但班级绑定还在、学生照样在上 —— 显示与事实分裂。现在审核只改 `review_status`，不动 `published`；
+发布 / 撤下之后前端回读 `getCourse()` 取权威值（因为一门课可能同时在多个班，撤掉一个班时 `published` 仍是 true）。
+
+编辑保存时把非文字块（图片 / 视频 / 交互）与已有课时原样带回：逐行正文只覆盖 `kind === "text"` 的块，
+否则一次编辑会把内容清空；课时若被课件绑定，服务端会拒绝「删掉有课件的课时」。
+
+### 16.7 验证
+
+- 后端 `pytest apps/api/tests -q` → **1067 passed**（新增：默认送审、显式留草稿、驳回后重新送审、课程审核不改编发布状态）。
+- 前端 `tsc --noEmit` 干净；`pnpm test` → **182/182**（新增 `admin-config-guardrails.test.ts` 9 条、`admin-course-admin.test.ts` 4 条）。
+- 视觉回归 `e2e/admin-visual-regression.spec.ts` 覆盖 11 条路由 × 3 档宽度，课程页改造后仍零溢出。
