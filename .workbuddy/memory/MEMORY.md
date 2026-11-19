@@ -32,6 +32,14 @@
 - 本地真实数据预览：`next dev` + 本地 API，Playwright `route.fetch` 补 CORS 头（等价线上 nginx `/api` 反代），再插 `access_sessions` 的 sha256 会话免登录。API 本身不开 CORS，"连接异常"是预期。
 - 细节见 `docs/admin-refactor.md` 第 14 节。
 
+## 后台重构基线（2026-11-19 收尾）
+- 主线已 100% 收尾：5 组 10 项导航、token 单一来源、组件层、七面板重写、暗色/默认明亮、玻璃皮肤、视觉回归入库。排期细节见 `docs/admin-refactor.md` 第 13~15 节。
+- **改密码 ≠ 改库**：`AuthService._users` 是进程内缓存，直接 `update platform_users` 旧密码仍可登；要么调 `POST /auth/password`（本人，会吊销全部会话），要么改库后 `docker compose restart api`。
+- 平台管理员被 `staff/{u}/reset-password` 排除（不能管 platform_admin，也不能操作自己），自助通道只有 `/auth/password`。
+- **覆盖层一律实底**：抽屉/确认框/toast 用 rgba 半透明，在浅色页面看不出问题，生产上顶栏白色药丸会透出重影。模糊只给贴在页面上的卡片。
+- 外壳挂在 `admin/layout.tsx` 的 `AdminChrome`（`/admin/sign-in` 跳过），页面不要再各自包 `AdminShell`，否则点导航整页重建；站内跳转用 `next/link`。
+- 视觉回归 `apps/web/e2e/admin-visual-regression.spec.ts`：11 路由 × 3 档零溢出 + 皮肤几何 + 亮暗刷新保持。
+
 ## 4 环境与验证
 - 本地：`PLATFORM_DB_PATH=var/platform.db python -m uvicorn apps.api.app.main:app --host 127.0.0.1 --port 8000`。
 - 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1057 passed**；前端 `corepack pnpm --dir apps/web test` / `exec tsc --noEmit`。
