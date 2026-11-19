@@ -22,7 +22,8 @@ const ROUTES = [
   "/admin/settings?tab=prompts",
 ];
 
-const WIDTHS = [1440, 1024, 390];
+// 375 是 iPhone SE 一档的老窄屏，768 是 iPad 竖屏；两档都曾把工具栏挤出去过。
+const WIDTHS = [1440, 1024, 768, 390, 375];
 
 async function loginAsAdmin(page: Page) {
   await page.addInitScript(() => {
@@ -41,7 +42,7 @@ async function openAdminRoute(page: Page, route: string) {
   await expect(page.locator(".admin-shell")).toBeVisible();
 }
 
-test("every admin route fits the viewport at 1440 / 1024 / 390", async ({ page }) => {
+test("every admin route fits the viewport at 1440 / 1024 / 768 / 390 / 375", async ({ page }) => {
   test.setTimeout(240_000);
   await loginAsAdmin(page);
 

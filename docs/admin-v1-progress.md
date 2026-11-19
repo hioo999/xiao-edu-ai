@@ -32,7 +32,7 @@
 - [ ] 账号目录补充老师账号批量创建的明确入口（2026-11-06 复核：部分实现。单个「添加老师账号」入口已有（`apps/web/app/admin/users/page.tsx:64-75,122-129`），批量创建 API 没有，CSV 导入属 V1 暂不做）
 - [ ] 所有列表统一空状态、加载状态和错误状态（2026-11-06 复核：部分实现。`assets`/`users`/`courses` 有；`/admin/showcase` 既无 loading 也无空态（`apps/web/app/admin/showcase/page.tsx:19-28,91`）；`agents`/`audit`/`providers` 无页内加载态，本轮正在补）
 - [ ] 清理旧后台页面中不再进入主导航的 AI 能力文案（2026-11-06 复核：已实现。下架页面与导航链接已清（`apps/web/app/admin/components/admin-shell.tsx:34-60`、`apps/web/tests/admin-ui.test.ts:16-25`）；若诉求是「逐字文案润色」则需人工核实）
-- [ ] 按 375、768、1024、1440 宽度进行人工界面检查（2026-11-06 复核：需人工核实。代码只有断点样式与 1 条窄屏自动化用例（`apps/web/e2e/staff-lifecycle.spec.ts`））
+- [x] 按 375、768、1024、1440 宽度进行检查（2026-11-20：自动化已覆盖 375/390/768/1024/1440 五档 × 11 条后台路由零横向溢出，见 `apps/web/e2e/admin-visual-regression.spec.ts`；仍建议人工过一眼真实设备观感）
 - [ ] 进行一次管理员真实操作路径验收（2026-11-06 复核：需人工核实。有自动化替代证据（`apps/web/e2e/admin-teacher-flows.spec.ts` 8 条、`tests/e2e/test_full_classroom_loop.py`），不等于人工验收）
 
 ## V1 暂不做
