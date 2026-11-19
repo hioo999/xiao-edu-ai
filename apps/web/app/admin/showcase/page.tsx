@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
-import { ConfirmDialog, Drawer, Tabs, useAdminToast } from "../components/admin-ui-kit";
+import { Drawer, Tabs, useAdminToast } from "../components/admin-ui-kit";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { AssetsImportPanel } from "../components/panels/assets-panel";
 import { useQueryValue, useTabFromQuery } from "../components/use-query-tab";
@@ -28,7 +28,9 @@ export default function ShowcaseAdminPage() {
   const [savingWork, setSavingWork] = useState(false);
   const [search, setSearch] = useState("");
   const [stateFilter, setStateFilter] = useState<"all" | "approved" | "pending" | "rejected">("all");
-  const [confirmReject, setConfirmReject] = useState(false);
+  /** 下架（驳回）目标：单件是一条，批量是多条。理由必填，写进作品备注给学生看。 */
+  const [rejectIds, setRejectIds] = useState<string[] | null>(null);
+  const [rejectNote, setRejectNote] = useState("");
   const [rulesOpen, setRulesOpen] = useState(false);
   const toast = useAdminToast();
 
@@ -79,14 +81,20 @@ export default function ShowcaseAdminPage() {
     } catch { toast.show("展示规则保存失败", "error"); }
   }
 
-  async function review(assetId: string, state: "approved" | "rejected", featured: boolean) {
+  async function review(assetId: string, state: "approved" | "rejected", featured: boolean, reviewNote = ""): Promise<boolean> {
     const session = currentSession();
-    if (!session) return setStatus("请先使用教师或管理员账号登录。");
+    if (!session) { setStatus("请先使用教师或管理员账号登录。"); return false; }
     try {
-      const saved = await reviewWork(session.accessToken, assetId, state, featured);
+      const saved = await reviewWork(session.accessToken, assetId, state, featured, reviewNote);
       setWorks((items) => items.map((work) => work.assetId === assetId ? saved : work));
       toast.show(state === "approved" ? "作品已发布" : "作品已下架");
-    } catch (error) { setStatus(error instanceof Error ? error.message : "审核失败。"); }
+      return true;
+    } catch (error) { setStatus(error instanceof Error ? error.message : "审核失败。"); return false; }
+  }
+
+  function openReject(ids: string[]) {
+    setRejectNote("");
+    setRejectIds(ids);
   }
 
   /** 被驳回的作品重新进「待处理」：M6 → M2 由后端一次完成，不用先删再传。 */
@@ -100,17 +108,33 @@ export default function ShowcaseAdminPage() {
     } catch (error) { setStatus(error instanceof Error ? error.message : "重新送审失败。"); }
   }
 
-  async function batchReview(state: "approved" | "rejected", featured: boolean) {
+  async function batchReview(state: "approved" | "rejected", featured: boolean, reviewNote = ""): Promise<boolean> {
     const session = currentSession();
-    if (!session || selected.length === 0) return setStatus("请先勾选要审核的作品。");
+    if (!session || selected.length === 0) { setStatus("请先勾选要审核的作品。"); return false; }
     try {
-      const result = await batchReviewWorks(session.accessToken, selected, state, featured);
+      const result = await batchReviewWorks(session.accessToken, selected, state, featured, reviewNote);
       const changed = new Map(result.works.map((work) => [work.assetId, work]));
       setWorks((items) => items.map((work) => changed.get(work.assetId) ?? work));
       setSelected([]);
-      setConfirmReject(false);
       toast.show(`已批量${state === "approved" ? "发布" : "下架"} ${result.reviewed} 件作品`);
-    } catch (error) { setStatus(error instanceof Error ? error.message : "批量审核失败。"); }
+      return true;
+    } catch (error) { setStatus(error instanceof Error ? error.message : "批量审核失败。"); return false; }
+  }
+
+  /** 提交下架：单件与批量同一个入口，理由随请求一起写进作品备注。 */
+  async function submitReject() {
+    const ids = rejectIds ?? [];
+    const note = rejectNote.trim();
+    if (ids.length === 0) return;
+    if (!note) return setStatus("下架必须写明原因，学生按这句话改。");
+    const ok = ids.length === 1
+      ? await review(ids[0], "rejected", false, note)
+      : await batchReview("rejected", false, note);
+    // 失败时抽屉不关，理由还留在框里，不用重打一遍。
+    if (!ok) return;
+    setSelected((prev) => prev.filter((id) => !ids.includes(id)));
+    setRejectIds(null);
+    setRejectNote("");
   }
 
   async function saveMetadata(event: FormEvent<HTMLFormElement>) {
@@ -174,8 +198,13 @@ export default function ShowcaseAdminPage() {
       header: "状态",
       size: "minmax(0,.8fr)",
       render: (work) => (
-        <span className={`status-chip ${work.reviewState === "approved" ? "status-chip--good" : work.reviewState === "rejected" ? "status-chip--muted" : "status-chip--warn"}`}>
-          {stateLabels[work.reviewState] ?? work.reviewState}
+        <span>
+          <span className={`status-chip ${work.reviewState === "approved" ? "status-chip--good" : work.reviewState === "rejected" ? "status-chip--muted" : "status-chip--warn"}`}>
+            {stateLabels[work.reviewState] ?? work.reviewState}
+          </span>
+          {work.reviewState === "rejected" && work.reviewNote
+            ? <small style={{ display: "block", marginTop: 4, color: "var(--adm-label-2)", fontSize: 11 }} title={work.reviewNote}>下架原因：{work.reviewNote}</small>
+            : null}
         </span>
       ),
     },
@@ -187,7 +216,7 @@ export default function ShowcaseAdminPage() {
         <>
           <button type="button" onClick={() => setEditing(work)}>编辑资料</button>
           {work.reviewState === "approved"
-            ? <button type="button" className="is-danger" onClick={() => void review(work.assetId, "rejected", false)}>下架</button>
+            ? <button type="button" className="is-danger" onClick={() => openReject([work.assetId])}>下架</button>
             : work.reviewState === "rejected"
               ? <button type="button" onClick={() => void resubmit(work.assetId)}>重新送审</button>
               : <>
@@ -270,7 +299,7 @@ export default function ShowcaseAdminPage() {
               <div className="admin-heading-actions" style={{ marginBottom: 10 }}>
                 <span style={{ color: "var(--adm-label-2)", fontSize: 12 }}>已选 {selected.length} 件</span>
                 <button className="admin-secondary-button" type="button" onClick={() => void batchReview("approved", true)}>批量发布</button>
-                <button className="admin-secondary-button" type="button" onClick={() => setConfirmReject(true)}>批量下架</button>
+                <button className="admin-secondary-button" type="button" onClick={() => openReject(selected)}>批量下架</button>
               </div>
             )}
             <DataTable
@@ -337,15 +366,22 @@ export default function ShowcaseAdminPage() {
         )}
       </Drawer>
 
-      <ConfirmDialog
-        open={confirmReject}
-        title={`下架 ${selected.length} 件作品？`}
-        description="下架后作品会从机构作品墙移除，作者仍可保留原作品。"
-        confirmText="确认下架"
-        destructive
-        onConfirm={() => void batchReview("rejected", false)}
-        onCancel={() => setConfirmReject(false)}
-      />
+      <Drawer
+        open={rejectIds !== null}
+        title={(rejectIds?.length ?? 0) > 1 ? `下架 ${rejectIds?.length} 件作品` : "下架作品"}
+        description="下架原因会写进作品备注，学生改稿时看到的就是这句话。作品本身不会被删除。"
+        onClose={() => { setRejectIds(null); setRejectNote(""); }}
+        width={520}
+        footer={<>
+          <button className="admin-secondary-button" type="button" onClick={() => { setRejectIds(null); setRejectNote(""); }}>取消</button>
+          <button className="admin-primary-button is-destructive" type="button" disabled={!rejectNote.trim()} onClick={() => void submitReject()}>确认下架</button>
+        </>}
+      >
+        <label>
+          下架原因（必填）
+          <textarea rows={4} maxLength={400} value={rejectNote} onChange={(event) => setRejectNote(event.target.value)} placeholder="例如：作品主体与标题不符，补齐简介后再送审" />
+        </label>
+      </Drawer>
       {toast.node}
     </>
   );

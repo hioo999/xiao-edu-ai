@@ -126,6 +126,29 @@ class AssetStateMachine:
         self._persist(rejected)
         return rejected
 
+    def takedown(self, asset: CreativeAsset, *, review_note: str = "", actor_id: str = "") -> CreativeAsset:
+        """M8：submitted/approved → submitted/rejected。管理员下架已发布作品。
+
+        设计文档 M1–M7 漏了这一条，而管理端 PRD 明确要求「已发布作品可以下架并恢复」
+        （``admin-prd-v1.md:144``）、展厅页对 approved 也一直显示「下架」按钮。没有 M8 时
+        那个按钮每一次都撞 :meth:`reject` 的 N1 前置检查、直接 409 —— 线上 54 件全 approved，
+        等于「下架」对任何一件真实作品都不可用。
+
+        与 M5 的区别仅在起点：M5 撤的是还没给人看的待审件，M8 撤的是已经挂在作品墙上的，
+        所以理由同样必填（学生/老师要知道自己作品为什么消失）。``featured`` 刻意保留：
+        展示墙按 :func:`is_published` 判定，已下架的自然不出现；恢复时编辑部当初的精选决定还在。
+        """
+        if asset.deleted_at:
+            raise IllegalTransition("deleted asset cannot be taken down (N6)")
+        if asset.work_state != "submitted":
+            # 草稿根本没上过墙，没有「下架」可言（N1）。
+            raise IllegalTransition("only a submitted work can be taken down")
+        if asset.review_state != "approved":
+            raise IllegalTransition("only an approved work can be taken down; use reject for pending works")
+        taken = replace(asset, review_state="rejected", review_note=review_note)
+        self._persist(taken)
+        return taken
+
     def resubmit(self, asset: CreativeAsset) -> CreativeAsset:
         """M6：submitted/rejected → draft。学生按意见修改，需重新提交才再次入队。
 

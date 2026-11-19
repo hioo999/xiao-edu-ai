@@ -40,9 +40,14 @@
 - 外壳挂在 `admin/layout.tsx` 的 `AdminChrome`（`/admin/sign-in` 跳过），页面不要再各自包 `AdminShell`，否则点导航整页重建；站内跳转用 `next/link`。
 - 视觉回归 `apps/web/e2e/admin-visual-regression.spec.ts`：11 路由 × 3 档零溢出 + 皮肤几何 + 亮暗刷新保持。
 
+## 作品三态（2026-11-20 补 M8）
+- 迁移表原只有 M1–M7，**缺「已发布→已下架」**；`machine.reject()`（M5）要求 `pending`，已发布作品点「下架」必 409。已补 `AssetStateMachine.takedown()`（M8，`approved→rejected`，不动 `featured`），路由在 `state=rejected` 时按起点分流。恢复走 M6→M2→M4（重新送审→发布），无新端点。
+- **`asset_payload` 必须带 `reviewNote`**（列表也带）：学生/老师要知道作品为什么被退。批量审核也接受同一句理由。展厅下架是必填理由抽屉；老师审核页、学生「我的作品」、管理端作品库三处都要显示。`resubmit` 会清空旧理由。
+- 教训：全载荷等比对的旧断言撞了新字段，正确做法是补期望值，不是删字段。
+
 ## 4 环境与验证
 - 本地：`PLATFORM_DB_PATH=var/platform.db python -m uvicorn apps.api.app.main:app --host 127.0.0.1 --port 8000`。
-- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1057 passed**；前端 `corepack pnpm --dir apps/web test` / `exec tsc --noEmit`。
+- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1074 passed**；前端 `corepack pnpm --dir apps/web test`（194）/ `exec tsc --noEmit`。
 - Py3.11 禁 f-string 内反斜杠，`ast.parse` 拦不住，须用 `python:3.11-slim` 跑 `compileall`；查路由走 `create_app().openapi()["paths"]`。
 - 供应商：`PROVIDER_ENCRYPTION_KEY` 本机与线上同一把，跨环境只传密文；compose 读 `PUBLIC_APP_BASE_URL=/api`（不是 `PUBLIC_API_BASE_URL`）；生成物 401 是设计，前端 `useWorkMediaUrl` 取 blob。线上仅 deepseek-chat + doubao-seedream，音视频与音乐空（`volc_music` 未部署）。真实供应商、收费音视频与外网压测一律单列，不能模拟代替。
 

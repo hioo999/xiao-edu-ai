@@ -475,7 +475,14 @@ export function AssetsImportPanel() {
       render: (work) => {
         const state = work.reviewState === "approved" ? "已发布" : work.reviewState === "rejected" ? "已下架" : "待处理";
         const tone = work.reviewState === "approved" ? "status-chip--good" : work.reviewState === "rejected" ? "status-chip--bad" : "status-chip--warn";
-        return <span className={`status-chip ${tone}`}>{state}{work.featured ? " · 精选" : ""}</span>;
+        return (
+          <span>
+            <span className={`status-chip ${tone}`}>{state}{work.featured ? " · 精选" : ""}</span>
+            {work.reviewState === "rejected" && work.reviewNote
+              ? <small style={{ display: "block", marginTop: 4, color: "var(--adm-label-2)", fontSize: 11 }} title={work.reviewNote}>下架原因：{work.reviewNote}</small>
+              : null}
+          </span>
+        );
       },
     },
     {

@@ -95,6 +95,7 @@ def test_successful_media_worker_update_creates_a_pending_student_work() -> None
                 "contentUrl": "",
                 "versionId": "",
                 "reviewedVersionId": "",
+                "reviewNote": "",
                 "deletedAt": "",
                 "deletedBy": "",
                 "deletedReason": "",

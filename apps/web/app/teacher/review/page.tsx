@@ -20,6 +20,8 @@ export default function TeacherReviewPage() {
   const [works, setWorks] = useState<CreativeWork[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [status, setStatus] = useState("");
+  /** 退回意见：批量退回时统一写一句，学生端原样显示。 */
+  const [rejectNote, setRejectNote] = useState("");
 
   async function refresh() {
     const session = currentSession();
@@ -36,10 +38,13 @@ export default function TeacherReviewPage() {
   async function review(state: "approved" | "rejected", featured: boolean) {
     const session = currentSession();
     if (!session || !selected.length) return setStatus("请先勾选作品。");
+    // 退回必须写理由：学生端「我的作品」里显示的就是这句话，空着等于只丢回去一个状态。
+    if (state === "rejected" && !rejectNote.trim()) return setStatus("退回作品前请先写清修改意见。");
     try {
-      await batchReviewWorks(session.accessToken, selected, state, featured);
+      await batchReviewWorks(session.accessToken, selected, state, featured, rejectNote.trim());
       setStatus(`已处理 ${selected.length} 个作品。`);
       setSelected([]);
+      setRejectNote("");
       await refresh();
     } catch {
       setStatus("批量审核失败。");
@@ -50,7 +55,22 @@ export default function TeacherReviewPage() {
     <main className="teacher-shell">
       <header className="teacher-home-header"><div><p className="student-home__eyebrow">WORK REVIEW</p><h1>作品审核</h1><p>审核学生作品，通过后进入作品墙，供其他同学学习和点赞。</p></div></header>
       {status && <div className="settings-note">{status}</div>}
-      <div className="teacher-toolbar"><div><strong>{works.length} 个作品</strong></div><div className="teacher-toolbar__actions"><button onClick={() => void review("approved", false)}>批量通过</button><button onClick={() => void review("approved", true)}>通过并精选</button><button onClick={() => void review("rejected", false)}>批量退回</button></div></div>
+      <div className="teacher-toolbar">
+        <div><strong>{works.length} 个作品</strong></div>
+        <div className="teacher-toolbar__actions">
+          <input
+            aria-label="退回意见"
+            placeholder="退回意见（退回时必填）"
+            value={rejectNote}
+            maxLength={400}
+            onChange={(event) => setRejectNote(event.target.value)}
+            style={{ minWidth: 240, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--line, #d9d2c6)", background: "#fff", color: "inherit", fontSize: 13 }}
+          />
+          <button onClick={() => void review("approved", false)}>批量通过</button>
+          <button onClick={() => void review("approved", true)}>通过并精选</button>
+          <button onClick={() => void review("rejected", false)} disabled={!rejectNote.trim()}>批量退回</button>
+        </div>
+      </div>
       <div className="backoffice-table">
         <div><span>全选</span><span>作品</span><span>类型</span><span>学科 / 用途</span><span>状态</span><span>操作</span></div>
         {works.map((work) => <div key={work.assetId}>
@@ -66,7 +86,12 @@ export default function TeacherReviewPage() {
           </strong>
           <span>{work.kind}</span>
           <span className={styles.classCell}>{work.subject || work.purpose ? `${work.subject ?? "未分学科"} · ${work.purpose ?? "未分用途"}` : "未分类"}</span>
-          <span className="status-pill">{work.reviewState === "approved" ? "已通过" : work.reviewState === "rejected" ? "已退回" : "待审核"}</span>
+          <span>
+            <span className="status-pill">{work.reviewState === "approved" ? "已通过" : work.reviewState === "rejected" ? "已退回" : "待审核"}</span>
+            {work.reviewState === "rejected" && work.reviewNote
+              ? <small className={styles.summary} style={{ display: "block", marginTop: 4 }} title={work.reviewNote}>退回意见：{work.reviewNote}</small>
+              : null}
+          </span>
           <span><a className="teacher-secondary-link" href={`/works/${work.assetId}`}>查看</a></span>
         </div>)}
         {works.length === 0 && <div><span>—</span><span>暂无待审核作品</span><span>—</span><span>—</span><span>—</span><span>—</span></div>}

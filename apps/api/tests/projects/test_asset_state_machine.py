@@ -100,6 +100,40 @@ def test_m5_reject_then_m6_resubmit(catalog, draft, machine):
     assert back_to_draft.review_state == "pending"
 
 
+def test_m8_takedown_published_work_then_restore_it(catalog, draft, machine):
+    """已发布作品要能下架再恢复（管理端 PRD「已发布作品可以下架并恢复」）。
+
+    设计文档 M1–M7 没有这条迁移，而展厅页对 approved 一直显示「下架」，
+    走 M5 会被「必须 pending」挡成 409 —— 线上每一件真实作品都下不了架。
+    """
+    submitted = machine.submit(draft)
+    approved = machine.approve(submitted, featured=True)
+    taken = machine.takedown(approved, review_note="封面与内容不符")
+    assert taken.review_state == "rejected"
+    assert taken.review_note == "封面与内容不符"
+    # 下架后不再算发布：展示墙按 is_published 取件
+    assert not is_published(taken)
+    # 精选标记保留：编辑部当初的决定不该被一次下架抹掉
+    assert taken.featured is True
+
+    # 恢复：M6 → M2 → M4，理由在重新送审时清空
+    returned = machine.resubmit(taken)
+    assert returned.review_note == ""
+    resubmitted = machine.submit(returned)
+    restored = machine.approve(resubmitted)
+    assert restored.review_state == "approved"
+    assert is_published(restored)
+
+
+def test_m8_rejects_draft_and_pending_work(catalog, draft, machine):
+    # 草稿没上过墙，没有「下架」可言（N1）
+    with pytest.raises(IllegalTransition):
+        machine.takedown(draft)
+    # 还在待审的走 M5，不走 M8，避免两条路径语义重叠
+    with pytest.raises(IllegalTransition):
+        machine.takedown(machine.submit(draft))
+
+
 def test_m7_approved_iterate_back_to_draft(catalog, draft, machine):
     submitted = machine.submit(draft)
     approved = machine.approve(submitted)

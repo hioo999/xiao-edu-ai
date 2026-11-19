@@ -128,6 +128,8 @@ class BatchReviewRequest(BaseModel):
     assetIds: list[str] = Field(min_length=1, max_length=500)
     state: str = Field(pattern="^(approved|rejected)$")
     featured: bool = False
+    # 批量驳回写同一句理由：一件件填理由在几十件积压时不现实，但完全不写等于没审。
+    reviewNote: str = Field(default="", max_length=400)
 
 
 class InteractionRequest(BaseModel):
@@ -495,6 +497,10 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         try:
             if request.state == "approved":
                 asset = machine.approve(asset, reviewed_version_id=request.reviewedVersionId, review_note=request.reviewNote, featured=request.featured, actor_id=session.user_id)
+            elif asset.review_state == "approved":
+                # 已发布作品的下架走 M8：设计文档漏了这条，而管理端「下架」按钮对
+                # approved 一直存在，走 M5 会因「必须 pending」前置检查 409。
+                asset = machine.takedown(asset, review_note=request.reviewNote, actor_id=session.user_id)
             else:
                 asset = machine.reject(asset, review_note=request.reviewNote, featured=request.featured, actor_id=session.user_id)
         except IllegalTransition as exc:
@@ -821,9 +827,11 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             try:
                 asset = checked_work(asset_id, session, manage=True)
                 if request.state == "approved":
-                    asset = machine.approve(asset, reviewed_version_id="", review_note="", featured=request.featured, actor_id=session.user_id)
+                    asset = machine.approve(asset, reviewed_version_id="", review_note=request.reviewNote, featured=request.featured, actor_id=session.user_id)
+                elif asset.review_state == "approved":
+                    asset = machine.takedown(asset, review_note=request.reviewNote, actor_id=session.user_id)
                 else:
-                    asset = machine.reject(asset, review_note="", featured=request.featured, actor_id=session.user_id)
+                    asset = machine.reject(asset, review_note=request.reviewNote, featured=request.featured, actor_id=session.user_id)
                 reviewed.append(asset_payload(asset, include_content=False))
             except KeyError:
                 continue
@@ -1074,6 +1082,9 @@ def asset_payload(asset: CreativeAsset, *, include_content: bool = True) -> dict
         "contentAvailable": has_content,
         "contentUrl": f"/works/{asset.asset_id}/content" if has_content and not inline else "",
         "versionId": asset.version_id, "reviewedVersionId": asset.reviewed_version_id,
+        # 审核意见。作品被驳回时老师/学生要看的就是这句话，不出载荷等于让他们
+        # 只看到一个「已退回」，不知道该改什么（课程侧一直有 reviewNote，作品侧漏了）。
+        "reviewNote": asset.review_note,
         "deletedAt": asset.deleted_at, "deletedBy": asset.deleted_by, "deletedReason": asset.deleted_reason,
         # 来源出处，与「是否作为示例展示」的 isExample 是两个独立维度。
         "origin": asset.origin, "originRef": asset.origin_ref,
