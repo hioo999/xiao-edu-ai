@@ -24,6 +24,14 @@
 - SPA（一年级数学、广西英语）正文在 `data.js`，digest 只见 `<title>` → 人工简介（`summary_locked=1`）。
 - `cover_prompt` 有缓存，重出封面先 `apply_enrichment(cover_prompt="")` 再 `enqueue(...,"cover",force=True)`。封面提示词三禁令：简介不进、标题只当题材、构图限单场景；doubao 必须 `watermark: False`。
 
+## 后台皮肤（2026-11-19 定稿）
+- 视觉语言：**玻璃拟态**——森林绿 `#1F4D3A` 主色 + 天空蓝到暖米的固定渐变底 + 半透明白卡片。参考图风格，海鸥确认后落地。
+- `apps/web/app/admin/admin-ui.css` 顶部 `:root` 是唯一来源，**换值不换名**：`--adm-blue` 仍是主色变量（值为森林绿），别为了"语义正确"改名，会牵动上千处选择器。
+- 新增玻璃三件套 `--adm-glass / --adm-glass-stroke / --adm-glass-blur` 与 `--adm-sky`、`--adm-gutter`；圆角 `--adm-r-sm/md/lg/xl` = 8/12/18/22。
+- 三条硬约束：① `.admin-shell` **不要写 `background-size: cover`**（多图层会把 radial 拉变形，上半屏被白雾洗掉）；② 表格保持接近不透明，长文本可读优先；③ 暗色里亮色写死的白色字面量（按钮底/表格底/tab 轨道/输入框）必须逐块覆盖，token 翻不到。
+- 本地真实数据预览：`next dev` + 本地 API，Playwright `route.fetch` 补 CORS 头（等价线上 nginx `/api` 反代），再插 `access_sessions` 的 sha256 会话免登录。API 本身不开 CORS，"连接异常"是预期。
+- 细节见 `docs/admin-refactor.md` 第 14 节。
+
 ## 4 环境与验证
 - 本地：`PLATFORM_DB_PATH=var/platform.db python -m uvicorn apps.api.app.main:app --host 127.0.0.1 --port 8000`。
 - 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1057 passed**；前端 `corepack pnpm --dir apps/web test` / `exec tsc --noEmit`。
