@@ -149,3 +149,12 @@ test("classroom schedule keeps every window and the holiday list", async () => {
   // 后端 holidayExceptions 是 set[date]，格式先本地拦。
   assert.match(source, /节假日要写成/);
 });
+
+test("tab query hook does not depend on a fresh array identity", async () => {
+  const source = await readFile(new URL("../app/admin/components/use-query-tab.ts", import.meta.url), "utf8");
+  // 依赖里放 `allowed`（调用方传的是数组字面量）会让 effect 每次渲染都跑，
+  // 把页面里程序设置的 tab 立刻顶回兜底值——课程页空库自动跳转就是这么被吃掉的。
+  assert.match(source, /const allowedKey = allowed\.join\(","\)/);
+  assert.match(source, /\[allowedKey, fallback, requested\]/);
+  assert.doesNotMatch(source, /\[allowed, apply, fallback, requested\]/);
+});

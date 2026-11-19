@@ -5,7 +5,7 @@ import { Download, Upload } from "lucide-react";
 
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { DataTable, type DataTableColumn } from "../components/data-table";
-import { useTabFromQuery } from "../components/use-query-tab";
+import { useQueryValue, useTabFromQuery } from "../components/use-query-tab";
 import { ConfirmDialog, Drawer, Tabs, useAdminToast, useConfirm } from "../components/admin-ui-kit";
 import {
   archiveCourse,
@@ -91,6 +91,12 @@ export default function CoursesAdminPage() {
   const [tab, setTab] = useState<Tab>("materials");
   // 外壳常驻后同路径只改 query 不会重挂载，必须订阅 searchParams。
   useTabFromQuery<Tab>(["materials", "courses", "review"] as const, setTab, "materials");
+  const requestedTab = useQueryValue("tab");
+  /**
+   * 一门课都没有时，课件 tab 只是个空壳（没课程就没法传课件）。
+   * 首次加载遇到空库自动落到「课程管理」，否则管理员看到「暂无课程」也不知道下一步点哪。
+   */
+  const [autoJumped, setAutoJumped] = useState(false);
 
   const [courses, setCourses] = useState<ManagedCourse[]>([]);
   const [reviewQueue, setReviewQueue] = useState<ManagedCourse[]>([]);
@@ -128,6 +134,11 @@ export default function CoursesAdminPage() {
       setCourses(items);
       setSelectedCourseId((current) => current || items[0]?.courseId || "");
       setUploadCourseId((current) => current || items[0]?.courseId || "");
+      // 用户显式带了 ?tab= 就尊重他的选择，只在空库且没指定 tab 时自动跳。
+      if (!autoJumped) {
+        setAutoJumped(true);
+        if (items.length === 0 && !requestedTab) setTab("courses");
+      }
       setStatus("");
     } catch {
       setStatus("无法读取课程列表，请刷新后重试。");
