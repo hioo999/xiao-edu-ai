@@ -34,6 +34,8 @@ from .enrichment.service import (
     NoModelError,
 )
 from .title_normalizer import looks_like_filename, normalize_title
+from . import public_works
+from .public_works import PublicWorkStore
 from apps.api.app.sharing.links import ShareLinkService, share_url_for
 
 
@@ -163,7 +165,7 @@ def attachment_disposition(filename: str, disposition: str = "attachment") -> st
     return f"{disposition}; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
 
 
-def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog, settings_store: SettingsStore | None = None, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, artifact_store: WorkArtifactStore | None = None, interactions: WorkInteractionStore | None = None, deployments: DeploymentService | None = None, showcase_media: ShowcaseMediaStore | None = None, html_service: HtmlWorkspaceService | None = None, shares: ShareLinkService | None = None, providers: ProviderRegistry | None = None, model_gateway: ModelGateway | None = None, media_gateway: MediaProviderGateway | None = None, model_call_log: ModelCallLog | None = None, enrichment_jobs: EnrichmentJobStore | None = None) -> APIRouter:
+def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog, settings_store: SettingsStore | None = None, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, artifact_store: WorkArtifactStore | None = None, interactions: WorkInteractionStore | None = None, deployments: DeploymentService | None = None, showcase_media: ShowcaseMediaStore | None = None, html_service: HtmlWorkspaceService | None = None, shares: ShareLinkService | None = None, providers: ProviderRegistry | None = None, model_gateway: ModelGateway | None = None, media_gateway: MediaProviderGateway | None = None, model_call_log: ModelCallLog | None = None, enrichment_jobs: EnrichmentJobStore | None = None, public_work_store: PublicWorkStore | None = None) -> APIRouter:
     router = APIRouter(prefix="/works", tags=["works"])
     session_dependency = require_session(auth_service)
     student_dependency = require_role(session_dependency, "student")
@@ -188,6 +190,105 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         uploads=uploads,
         showcase_media=showcase_media_store,
     )
+
+    public_store = public_work_store or PublicWorkStore(os.getenv("PUBLIC_WORK_STORAGE_PATH", "var/public-works"))
+
+    def _register_upload(
+        *,
+        filename: str,
+        extension: str,
+        content: bytes,
+        content_type: str,
+        title: str,
+        owner_user_id_raw: str,
+        publish_as_example: bool,
+        submit_for_review: bool,
+        session: SessionContext,
+        unpack_folder: bool = False,
+    ) -> dict[str, object]:
+        """上传入库的公共下半段：建作品 → 状态迁移 → 存档 → 解析 → 排队富化 → 回载荷。
+
+        单文件上传与文件夹上传只在前半段不同（怎么拿到字节、怎么校验），
+        从这里开始必须走同一条路 —— 两份实现迟早会在某次改动后分叉。
+        """
+        is_document = extension in DOCUMENT_EXTENSIONS
+        is_static_html = extension in {"html", "htm"}
+        # kind 按扩展名推断：课件是 document，网页与工程包仍是 webpage。
+        work_kind = "document" if is_document else "webpage"
+        owner_user_id = session.user_id
+        if owner_user_id_raw.strip():
+            owner = auth_service.user_for_id(owner_user_id_raw.strip())
+            if owner is None or owner.organization_id != session.organization_id or owner.role != "student":
+                raise HTTPException(status_code=422, detail="target student must be an active student in the current organization")
+            access.require_student(session, owner.user_id)
+            owner_user_id = owner.user_id
+        # 老师没填标题时从文件名提纯，避免展厅里出现 ``03_水的循环-最终版.pptx``。
+        manual_title = title.strip()
+        cleaned_title, cleaned_source = normalize_title(filename)
+        resolved_title = (manual_title or cleaned_title)[:120]
+        title_source = "manual" if manual_title else cleaned_source
+        work = catalog.create(
+            # 每批上传单独一个 project_id：原先共用 f"upload-{owner_user_id}"，
+            # 同一个老师的所有上传会挤在同一个 project 里，无法按批次追溯。
+            # 保留 ``upload-`` 前缀，让既有的前缀判断与回填启发式仍然有效。
+            project_id=f"upload-{uuid.uuid4().hex[:12]}", organization_id=session.organization_id, owner_user_id=owner_user_id,
+            # ``prompt`` 不再硬编码「教师上传作品」：这句话会直接印在详情页上，
+            # 被家长当成孩子自己的创作原话。教师上传的真实说明由老师自己填。
+            kind=work_kind, title=resolved_title, preview_url="", prompt="",
+            title_source=title_source,
+            # origin 明确写成 teacher_upload：这不是学生自己创作的，展示墙不能标成「同学作品」。
+            origin="teacher_upload", origin_ref=filename,
+        )
+        # D4：平台作品（不归属具体学生）导入后由服务端在一次处理内完成
+        # create→submit→approve，不再依赖前端二次 review 调用，从源头消除
+        # 「上传成功但审核请求失败」遗留的 pending 孤儿（设计 3.5 B1）。
+        if publish_as_example and not owner_user_id_raw.strip():
+            submitted = machine.submit(work, actor_id=session.user_id)
+            work = machine.approve(submitted, reviewed_version_id=work.version_id, featured=True, actor_id=session.user_id)
+        elif submit_for_review:
+            # 只送审不上架：作品进「作品库 - 待处理」，由管理员决定发布还是下架。
+            # 归到学生名下的上传同样送审（教师代交），学生端才看得到自己的作品进度。
+            work = machine.submit(work, actor_id=session.user_id)
+        default_type = DOCUMENT_MEDIA_TYPES.get(extension, "text/html" if is_static_html else "application/zip")
+        artifact = uploads.save(work.asset_id, session.organization_id, filename, content_type or default_type, content)
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.document_uploaded" if is_document else "work.uploaded", target_type="creative_asset", target_id=work.asset_id)
+        deployment_record = None
+        if extension == "zip":
+            try:
+                manifest = analyzer.analyze(content)
+                env_template = {key: "" for key in (manifest.get("envTemplate") or {})}
+                deployment_record = deployment_service.create(work.asset_id, session.organization_id, manifest, env_template)
+                if audit_log:
+                    audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.deployment_prepared", target_type="deployment", target_id=deployment_record.deployment_id)
+            except (zipfile.BadZipFile, OSError, ValueError):
+                deployment_record = None
+        upload_mode = "static_html" if is_static_html else ("document" if is_document else "deployment_package")
+        # 文件夹上传：解包挂预览。纯静态包只有解出来才能真的打开，
+        # 不解就只能下载，而「传到后台就能看」才是老师要的东西。
+        if unpack_folder:
+            try:
+                entry = public_store.unpack(work.asset_id, content)
+            except (ValueError, zipfile.BadZipFile, OSError) as exc:
+                raise HTTPException(status_code=422, detail=str(exc) or "作品文件夹解包失败") from exc
+            if not entry:
+                raise HTTPException(status_code=422, detail="文件夹里没有 index.html，无法确定从哪一页打开")
+            work = catalog.update_metadata(work.asset_id, session.organization_id, preview_url=public_works.preview_url_for(work.asset_id, entry))
+            upload_mode = "folder"
+            if audit_log:
+                audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.folder_uploaded", target_type="creative_asset", target_id=work.asset_id)
+        # 上传成功后自动排封面 + 简介；任何失败都不影响上传响应。
+        enrichment.enqueue_quietly(work, "cover")
+        enrichment.enqueue_quietly(work, "summary")
+        # 入队会回写资产（无模型时写 cover_error），``work`` 是入队前的快照，
+        # 直接用它会返回过期的 coverError。重新取一次再拼响应。
+        try:
+            work = catalog.get(work.asset_id, session.organization_id, include_deleted=True)
+        except KeyError:  # pragma: no cover - 刚创建的作品不可能不存在
+            pass
+        response = {**asset_payload(work), "artifact": artifact_payload(artifact), "uploadMode": upload_mode}
+        response["deployment"] = deployment_payload(deployment_record) if deployment_record else None
+        return response
 
     def can_manage_work(asset: CreativeAsset, session: SessionContext) -> bool:
         return session.role in {"organization_admin", "platform_admin"} or asset.owner_user_id == session.user_id or access.can_manage_student(session, asset.owner_user_id)
@@ -260,72 +361,66 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             scan_upload(upload_scanner, content)
         except UnsafeUploadError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        is_static_html = extension in {"html", "htm"}
-        # kind 按扩展名推断：课件是 document，网页与工程包仍是 webpage。
-        work_kind = "document" if is_document else "webpage"
-        owner_user_id = session.user_id
-        if ownerUserId.strip():
-            owner = auth_service.user_for_id(ownerUserId.strip())
-            if owner is None or owner.organization_id != session.organization_id or owner.role != "student":
-                raise HTTPException(status_code=422, detail="target student must be an active student in the current organization")
-            access.require_student(session, owner.user_id)
-            owner_user_id = owner.user_id
-        # 老师没填标题时从文件名提纯，避免展厅里出现 ``03_水的循环-最终版.pptx``。
-        manual_title = title.strip()
-        cleaned_title, cleaned_source = normalize_title(filename)
-        resolved_title = (manual_title or cleaned_title)[:120]
-        title_source = "manual" if manual_title else cleaned_source
-        work = catalog.create(
-            # 每批上传单独一个 project_id：原先共用 f"upload-{owner_user_id}"，
-            # 同一个老师的所有上传会挤在同一个 project 里，无法按批次追溯。
-            # 保留 ``upload-`` 前缀，让既有的前缀判断与回填启发式仍然有效。
-            project_id=f"upload-{uuid.uuid4().hex[:12]}", organization_id=session.organization_id, owner_user_id=owner_user_id,
-            # ``prompt`` 不再硬编码「教师上传作品」：这句话会直接印在详情页上，
-            # 被家长当成孩子自己的创作原话。教师上传的真实说明由老师自己填。
-            kind=work_kind, title=resolved_title, preview_url="", prompt="",
-            title_source=title_source,
-            # origin 明确写成 teacher_upload：这不是学生自己创作的，展示墙不能标成「同学作品」。
-            origin="teacher_upload", origin_ref=filename,
+        return _register_upload(
+            filename=filename, extension=extension, content=content,
+            content_type=file.content_type or "", title=title, owner_user_id_raw=ownerUserId,
+            publish_as_example=publishAsExample, submit_for_review=submitForReview, session=session,
         )
-        # D4：平台作品（不归属具体学生）导入后由服务端在一次处理内完成
-        # create→submit→approve，不再依赖前端二次 review 调用，从源头消除
-        # 「上传成功但审核请求失败」遗留的 pending 孤儿（设计 3.5 B1）。
-        if publishAsExample and not ownerUserId.strip():
-            submitted = machine.submit(work, actor_id=session.user_id)
-            work = machine.approve(submitted, reviewed_version_id=work.version_id, featured=True, actor_id=session.user_id)
-        elif submitForReview:
-            # 只送审不上架：作品进「作品库 - 待处理」，由管理员决定发布还是下架。
-            # 归到学生名下的上传同样送审（教师代交），学生端才看得到自己的作品进度。
-            work = machine.submit(work, actor_id=session.user_id)
-        default_type = DOCUMENT_MEDIA_TYPES.get(extension, "text/html" if is_static_html else "application/zip")
-        artifact = uploads.save(work.asset_id, session.organization_id, filename, file.content_type or default_type, content)
-        if audit_log:
-            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.document_uploaded" if is_document else "work.uploaded", target_type="creative_asset", target_id=work.asset_id)
-        deployment_record = None
-        if extension == "zip":
+
+    @router.post("/upload-folder")
+    async def upload_work_folder(
+        files: list[UploadFile] = File(...),
+        paths: list[str] = Form(...),
+        title: str = Form(""),
+        ownerUserId: str = Form(""),
+        publishAsExample: bool = Form(False),
+        submitForReview: bool = Form(True),
+        session: SessionContext = Depends(require_role(session_dependency, "teacher", "organization_admin", "platform_admin")),
+    ) -> dict[str, object]:
+        """整个文件夹上传：前端逐文件带相对路径，这里打包、入库、解包并挂上预览。
+
+        为什么不让前端自己压 zip：前端要为此装一个 zip 库（或手写 deflate），
+        多一个依赖只为省一个请求，不划算；而后端 ``zipfile`` 本来就在。
+        """
+        if len(files) != len(paths):
+            raise HTTPException(status_code=422, detail="文件与路径数量不一致，请重新选择文件夹")
+        if not files:
+            raise HTTPException(status_code=422, detail="文件夹里没有文件")
+        # 顶层目录名（webkitRelativePath 的第一段）不该成为网址的一部分，
+        # 剥掉它，让 index.html 落在解包根目录，相对引用才不会整体错层。
+        relative_paths = public_works.strip_shared_root(paths)
+        payload: list[tuple[str, bytes]] = []
+        total = 0
+        for index, upload in enumerate(files):
             try:
-                manifest = analyzer.analyze(content)
-                env_template = {key: "" for key in (manifest.get("envTemplate") or {})}
-                deployment_record = deployment_service.create(work.asset_id, session.organization_id, manifest, env_template)
-                if audit_log:
-                    audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.deployment_prepared", target_type="deployment", target_id=deployment_record.deployment_id)
-            except (zipfile.BadZipFile, OSError, ValueError):
-                deployment_record = None
-        # 上传成功后自动排封面 + 简介；任何失败都不影响上传响应。
-        enrichment.enqueue_quietly(work, "cover")
-        enrichment.enqueue_quietly(work, "summary")
-        # 入队会回写资产（无模型时写 cover_error），``work`` 是入队前的快照，
-        # 直接用它会返回过期的 coverError。重新取一次再拼响应。
-        try:
-            work = catalog.get(work.asset_id, session.organization_id, include_deleted=True)
-        except KeyError:  # pragma: no cover - 刚创建的作品不可能不存在
-            pass
-        response = {**asset_payload(work), "artifact": artifact_payload(artifact), "uploadMode": "static_html" if is_static_html else ("document" if is_document else "deployment_package")}
-        if deployment_record:
-            response["deployment"] = deployment_payload(deployment_record)
-        else:
-            response["deployment"] = None
-        return response
+                relative = public_works.safe_member(relative_paths[index])
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            if relative is None:
+                continue
+            data = await upload.read()
+            if not data:
+                continue
+            if len(data) > public_works.MAX_FILE_BYTES:
+                raise HTTPException(status_code=422, detail=f"{relative} 超过单文件 25MB 上限")
+            total += len(data)
+            if total > public_works.MAX_TOTAL_BYTES:
+                raise HTTPException(status_code=422, detail="文件夹超过 200MB 上限")
+            try:
+                scan_upload(upload_scanner, data)
+            except UnsafeUploadError as exc:
+                raise HTTPException(status_code=422, detail=f"{relative}：{exc}") from exc
+            payload.append((relative, data))
+        if not payload:
+            raise HTTPException(status_code=422, detail="文件夹里没有可用的网页文件")
+        archive = public_works.build_archive(payload)
+        folder_name = (title.strip() or public_works.folder_name(paths) or "作品文件夹")[:80]
+        return _register_upload(
+            filename=f"{folder_name}.zip", extension="zip", content=archive,
+            content_type="application/zip", title=title, owner_user_id_raw=ownerUserId,
+            publish_as_example=publishAsExample, submit_for_review=submitForReview, session=session,
+            unpack_folder=True,
+        )
 
     @router.get("/mine")
     def list_my_assets(session: SessionContext = Depends(require_role(session_dependency, "student"))) -> dict[str, object]:
@@ -749,6 +844,9 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
             removed["artifacts"] = 1
         except KeyError:
             removed["artifacts"] = 0
+        # 解包出来的静态目录也要一起清：只删库里那行，文件会永远留在磁盘上，
+        # 而且同编号再传一次会读到上一件作品的旧文件。
+        public_store.remove(asset_id)
         catalog.delete(asset_id, session.organization_id)
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.purged", target_type="creative_asset", target_id=asset_id)
@@ -1073,7 +1171,10 @@ def asset_payload(asset: CreativeAsset, *, include_content: bool = True) -> dict
     inline = include_content and has_content and len(asset.content) <= CONTENT_INLINE_LIMIT
     return {
         "assetId": asset.asset_id, "projectId": asset.project_id, "ownerUserId": asset.owner_user_id,
-        "kind": asset.kind, "title": asset.title, "previewUrl": asset.preview_url, "prompt": asset.prompt,
+        "kind": asset.kind, "title": asset.title, "prompt": asset.prompt,
+        # 整包作品出站时换成带签名的地址（见 public_works.display_preview_url）：
+        # 库里仍存干净地址，签名每次现算，子资源才能跟着目录继承令牌。
+        "previewUrl": public_works.display_preview_url(asset.asset_id, asset.preview_url),
         "reviewState": asset.review_state, "workState": asset.work_state, "featured": asset.featured, "coverUrl": asset.cover_url,
         "processSteps": list(asset.process_steps), "gradeMin": asset.grade_min, "gradeMax": asset.grade_max,
         "visibility": asset.visibility, "isExample": asset.is_example,

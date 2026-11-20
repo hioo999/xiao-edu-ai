@@ -349,6 +349,58 @@ export async function uploadExternalWork(accessToken: string, file: File, title 
   if (!response.ok) { const payload = await response.json().catch(() => null) as { detail?: string } | null; throw new Error(payload?.detail ?? "作品上传失败"); }
   return await response.json() as CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: ExternalWorkUploadMode; deployment: WorkDeployment | null };
 }
+/**
+ * 上传一整个作品文件夹。
+ *
+ * 老师手里的作品通常是「一个文件夹」：index.html + css/ + js/ + assets/。
+ * 逐文件带相对路径发过去，后端打包、解包并挂上 `/public-works/` 预览，
+ * 传完就能在作品详情页直接打开，不用再找台服务器部署。
+ */
+export async function uploadWorkFolder(
+  accessToken: string,
+  files: File[],
+  folderName: string,
+  options: { title?: string; ownerUserId?: string; publishAsExample?: boolean; submitForReview?: boolean } = {},
+): Promise<CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: ExternalWorkUploadMode; deployment: WorkDeployment | null }> {
+  const body = new FormData();
+  for (const file of files) {
+    // webkitRelativePath 才是文件夹里的真实相对路径；直接传 file.name 会把子目录压平，
+    // css/ 与 js/ 下的同名文件会互相覆盖。
+    const relative = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+    body.append("files", file);
+    body.append("paths", relative.startsWith(folderName + "/") ? relative : `${folderName}/${relative}`);
+  }
+  if (options.title?.trim()) body.append("title", options.title.trim());
+  if (options.ownerUserId?.trim()) body.append("ownerUserId", options.ownerUserId.trim());
+  if (options.publishAsExample) body.append("publishAsExample", "true");
+  body.append("submitForReview", String(options.submitForReview ?? true));
+  const response = await fetch(apiUrl("/works/upload-folder"), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { detail?: unknown } | null;
+    const detail = typeof payload?.detail === "string" ? payload.detail : "作品文件夹上传失败";
+    throw new Error(detail);
+  }
+  return await response.json() as CreativeWork & { artifact: { filename: string; contentType: string; size: number }; uploadMode: ExternalWorkUploadMode; deployment: WorkDeployment | null };
+}
+
+/**
+ * 整包作品（文件夹上传）的静态预览地址。
+ *
+ * 后端把文件夹解包到 ``/public-works/<asset>/<签名>/<entry>``：
+ * - 要补 API 基址（本地是 8000，线上是 /api），不能直接塞进 iframe；
+ * - 预览签名由后端出载荷时算在**路径**里，前端只补基址，不要再拼 ``?t=`` ——
+ *   查询串传不到子资源，``css/`` 与 ``js/`` 会 404，页面只剩没样式的裸文字。
+ */
+export function publicWorkPreviewUrl(previewUrl: string): string {
+  if (!previewUrl.startsWith("/public-works/")) return previewUrl;
+  return apiUrl(previewUrl);
+}
+
+/** 该作品是否是文件夹上传（整包托管）的作品。 */
+export function isFolderWork(previewUrl: string): boolean {
+  return previewUrl.startsWith("/public-works/");
+}
+
 export async function prepareWorkDeployment(accessToken: string, assetId: string): Promise<WorkDeployment> { return await platformRequest<WorkDeployment>(`/works/${encodeURIComponent(assetId)}/deployments/prepare`, accessToken, {}); }
 export async function listWorkDeployments(accessToken: string, assetId: string): Promise<WorkDeployment[]> { const response = await fetch(apiUrl(`/works/${encodeURIComponent(assetId)}/deployments`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取部署记录"); return (await response.json() as { deployments: WorkDeployment[] }).deployments; }
 export async function publishWorkDeployment(accessToken: string, assetId: string, deploymentId: string, previewUrl: string): Promise<{ deployment: WorkDeployment; work: CreativeWork }> { return await platformRequest<{ deployment: WorkDeployment; work: CreativeWork }>(`/works/${encodeURIComponent(assetId)}/deployments/${encodeURIComponent(deploymentId)}/publish`, accessToken, { previewUrl }, "PUT"); }

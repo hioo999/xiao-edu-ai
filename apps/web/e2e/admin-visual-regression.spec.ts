@@ -35,6 +35,15 @@ async function loginAsAdmin(page: Page) {
       expiresAt: "2099-01-01T00:00:00.000Z",
     }));
   });
+  // 接口一律断成网络错误，不能让它回 401：`src/session-expiry.ts` 会拦下任何 401，
+  // 清会话并整页跳 `/admin/sign-in?expired=1`，外壳直接消失，布局就量不到了。
+  // 断网后页面进入「连接异常」态 —— 外壳与表格骨架仍在，正好量布局（本用例不依赖后端数据）。
+  await page.route("**/*", (route) => {
+    const request = route.request();
+    const isApiCall = request.resourceType() === "fetch" || request.resourceType() === "xhr";
+    const sameOrigin = new URL(request.url()).origin === new URL(page.url()).origin;
+    return isApiCall && !sameOrigin ? route.abort() : route.continue();
+  });
 }
 
 async function openAdminRoute(page: Page, route: string) {

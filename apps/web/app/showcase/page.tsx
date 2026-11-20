@@ -4,7 +4,7 @@ import { ArrowLeft, BookOpen, Bot, Code2, FileText, Heart, Image as ImageIcon, M
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, favoriteWork, likeWork, listShowcaseWorks } from "../../src/api-client";
+import { CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, favoriteWork, isFolderWork, likeWork, listShowcaseWorks, publicWorkPreviewUrl } from "../../src/api-client";
 import { resolveWorkCover, videoFrameSrc } from "../../src/work-cover";
 import { useWorkMediaUrl } from "../components/use-work-media-url";
 import styles from "./showcase.module.css";
@@ -73,7 +73,16 @@ function WorkCover({ work, compact = false }: { work: CreativeWork; compact?: bo
       {cover.layer === "video-frame" && imageSource ? (
         <video src={videoFrameSrc(imageSource)} preload="metadata" muted playsInline style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
       ) : cover.layer === "poster" && work.kind === "webpage" && work.previewUrl ? (
-        <iframe className={styles.coverPreview} style={{ width: "100%", height: "100%", minHeight: 190, border: 0, pointerEvents: "none" }} title={`${work.title}自动封面`} src={work.previewUrl} sandbox="allow-scripts allow-same-origin" tabIndex={-1} />
+        // 整包作品托管在 API 域名下，直接塞库里值会落到网站自身的路径上 404；
+        // 且它跑的是老师上传的脚本，不能给 allow-same-origin（否则能读本站登录令牌）。
+        <iframe
+          className={styles.coverPreview}
+          style={{ width: "100%", height: "100%", minHeight: 190, border: 0, pointerEvents: "none" }}
+          title={`${work.title}自动封面`}
+          src={isFolderWork(work.previewUrl) ? publicWorkPreviewUrl(work.previewUrl) : work.previewUrl}
+          sandbox={isFolderWork(work.previewUrl) ? "allow-scripts" : "allow-scripts allow-same-origin"}
+          tabIndex={-1}
+        />
       ) : imageSource ? (
         <img src={imageSource} alt={`${work.title}作品封面`} />
       ) : (

@@ -29,6 +29,7 @@ import {
   regenerateWorkSummary,
   restoreWork,
   uploadExternalWork,
+  uploadWorkFolder,
   WorkDeployment,
   WorkOrigin,
 } from "../../../../src/api-client";
@@ -133,6 +134,8 @@ export function AssetsImportPanel() {
   const [uploadError, setUploadError] = useState("");
   const [lastUploaded, setLastUploaded] = useState<{ assetId: string; title: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  /** 整个文件夹上传：老师交的作品通常是 index.html + css/ + js/ + assets/。 */
+  const folderInput = useRef<HTMLInputElement>(null);
   const confirm = useConfirm();
 
   /** ``append = true`` 时接着往后取，用于「加载更多」；否则从头取。 */
@@ -394,6 +397,36 @@ export function AssetsImportPanel() {
     finally { setUploading(false); }
   }
 
+  async function uploadFolder() {
+    const session = currentSession();
+    const files = Array.from(folderInput.current?.files ?? []);
+    if (!session || files.length === 0) return setStatus("请先选择作品文件夹（里面要有 index.html）。");
+    // 顶层目录名当作品名：老师选「太阳系大冒险」这个文件夹时，标题就该是这个。
+    const first = (files[0] as File & { webkitRelativePath?: string }).webkitRelativePath ?? "";
+    const folderName = first.includes("/") ? first.split("/")[0] : "作品文件夹";
+    setUploading(true);
+    setUploadError("");
+    setLastUploaded(null);
+    try {
+      const result = await uploadWorkFolder(session.accessToken, files, folderName, {
+        title: uploadTitle,
+        ownerUserId: targetStudentId,
+        publishAsExample: publishExample && !targetStudentId,
+        submitForReview: true,
+      });
+      setLastUploaded({ assetId: result.assetId, title: result.title || folderName });
+      setUploadTitle("");
+      if (folderInput.current) folderInput.current.value = "";
+      const published = result.reviewState === "approved";
+      setStatus(
+        `已导入 ${files.length} 个文件，入口页 ${result.previewUrl.split("/").pop() || "index.html"}。` +
+        (published ? "已上架，作品墙可以直接打开。" : "已进入「待处理」，点「发布」后作品墙即可打开；编辑资料里可以先看预览。"),
+      );
+      await refresh();
+    } catch (error) { setUploadError(error instanceof Error ? error.message : "作品文件夹导入失败。"); }
+    finally { setUploading(false); }
+  }
+
   async function publishDeployment(deployment: WorkDeployment) {
     const session = currentSession();
     const previewUrl = (publishUrls[deployment.deploymentId] ?? deployment.publishedUrl).trim();
@@ -552,8 +585,8 @@ export function AssetsImportPanel() {
       </AdminSection>
 
       <AdminSection
-        title="添加作品文件"
-        description="HTML 用于静态网页，ZIP 用于保存含数据库或后端的 Web 工程；PDF / DOCX / PPTX 作为课件进展厅，导入后会自动生成封面与简介。"
+        title="添加作品"
+        description="单个文件：HTML 做静态网页，ZIP 保存 Web 工程，PDF / DOCX / PPTX 当课件（导入后自动生成封面与简介）。整个文件夹：index.html + css / js / 图片一起传，传完就能在作品详情页直接打开。"
         toolbar={<Link className="admin-primary-button" href="/admin/courses">上传课件</Link>}
       >
         <div className="settings-form">
@@ -562,6 +595,15 @@ export function AssetsImportPanel() {
           <label className="admin-checkbox-row"><input type="checkbox" checked={publishExample} disabled={Boolean(targetStudentId)} onChange={(event) => setPublishExample(event.target.checked)} /> 导入后直接精选上架（不勾则先进「待处理」，在作品管理点发布）</label>
           <label>选择文件（可多选）<input ref={fileInput} type="file" multiple accept=".html,.htm,.zip,.pdf,.docx,.pptx,text/html,application/zip,application/pdf" /></label>
           <button type="button" className="admin-primary-button" disabled={uploading} onClick={() => void upload()}>{uploading ? "正在上传…" : "添加到作品库"}</button>
+          <label className="admin-wide-field">
+            上传整个文件夹（整包作品：index.html + css / js / 图片 / 字体，单包 ≤ 200MB）
+            {/* webkitdirectory 不在标准属性表里，React 也只认小写形式；直接写会被 TS 拒。 */}
+            <input ref={folderInput} type="file" multiple {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} />
+            <small style={{ color: "var(--adm-label-2)", fontSize: 11 }}>
+              入口页优先取根目录的 index.html；文件夹里的 .php / .exe 之类会被直接拒收。顶层目录名会自动当作作品名。
+            </small>
+          </label>
+          <button type="button" className="admin-secondary-button" disabled={uploading} onClick={() => void uploadFolder()}>{uploading ? "正在上传…" : "上传整个文件夹"}</button>
         </div>
         {uploadError && <div className="admin-feedback" role="alert">{uploadError}</div>}
         {lastUploaded && <div className="admin-empty-action"><span>下一步：为「{lastUploaded.title}」补全标题、封面、年级和展示范围。</span><Link className="admin-primary-button" href={`/admin/showcase?edit=${encodeURIComponent(lastUploaded.assetId)}`}>去编辑这件作品的资料 →</Link></div>}

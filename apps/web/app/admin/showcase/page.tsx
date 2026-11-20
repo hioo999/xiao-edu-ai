@@ -331,11 +331,15 @@ export default function ShowcaseAdminPage() {
       >
         {saveError && <div className="admin-feedback admin-feedback--danger" role="alert" style={{ marginBottom: 12 }}>{saveError}</div>}
         {editing?.coverError && <div className="admin-feedback admin-feedback--danger" style={{ marginBottom: 12 }}>最近一次自动生成封面失败：{editing.coverError}。可以上传封面图手工补一张。</div>}
+        {editing && <p style={{ margin: "0 0 12px", fontSize: "var(--adm-fs-caption1)" }}>
+          <a className="admin-button--quiet" href={`/works/${editing.assetId}`} target="_blank" rel="noreferrer">在新窗口打开这件作品 →</a>
+          <span style={{ marginLeft: 8, color: "var(--adm-label-2)" }}>整包上传的作品在这里能直接看到运行效果，不必先发布。</span>
+        </p>}
         {editing && (
           <form id="work-edit-form" className="showcase-admin__grid" onSubmit={saveMetadata} key={editing.assetId}>
             <label className="admin-wide-field">作品名称<input name="title" required defaultValue={editing.title} /></label>
-            <label className="admin-wide-field">作品简介<textarea name="summary" rows={3} maxLength={600} defaultValue={editing.summary ?? ""} placeholder="一句话说清这件作品是什么；展厅卡片和详情页都会显示" /></label>
-            <label className="admin-wide-field">作品说明（每行一步）<textarea name="steps" rows={4} defaultValue={editing.processSteps.join("\n")} placeholder={"作品主题\n作品亮点\n使用说明"} /></label>
+            <label className="admin-wide-field">简介（一句话，展厅卡片上显示）<textarea name="summary" rows={2} maxLength={600} defaultValue={editing.summary ?? ""} placeholder="一句话说清这件作品是什么；展厅卡片和详情页都会显示" /></label>
+            <label className="admin-wide-field">作品描述（每行一条，详情页按条列出）<textarea name="steps" rows={4} defaultValue={editing.processSteps.join("\n")} placeholder={"作品主题\n作品亮点\n使用说明"} /></label>
 
             <label className="admin-wide-field">作品预览地址<input name="previewUrl" defaultValue={editing.previewUrl} placeholder="预览文件地址" /></label>
             <label className="admin-wide-field">封面图片地址<input name="coverUrl" defaultValue={editing.coverUrl} placeholder="封面图地址" /></label>

@@ -549,3 +549,93 @@
 
 `/admin/courses` 的 tab 参数是 `materials|courses|review`（不是 `manage`），
 用错值会静默落回「课件」tab —— 写验收脚本时踩到过一次。
+
+## 19 整包作品：上传整个文件夹 + 自带样式脚本能跑起来（2026-11-20 夜）
+
+海鸥的要求原话是：「所有上架的产品在后台必须要列出来……应该有标题、描述、简介、
+上传整个文件夹、封面图，然后也可以删除也可以编辑」。前三项与删除/编辑上一批已通，
+这一批补的是**上传整个文件夹**——老师交上来的作品从来不是一个 html 文件，而是
+`index.html` + `css/` + `js/` + `assets/` 一整套。
+
+### 19.1 为什么要自己解包
+
+只收单文件等于让老师把整包压成 zip 传上来，然后展厅点开是空的（只能下载）；
+要么自己找台服务器部署再回来登记地址。所以后端必须「传完就能打开」：
+
+| 层 | 落点 |
+| --- | --- |
+| 打包 | `POST /works/upload-folder`：前端逐文件带 `files` + `paths`（`webkitRelativePath`），后端 `zipfile` 打包，前端不必装 zip 库 |
+| 剥顶层目录 | `strip_shared_root()`：浏览器给的路径一律 `我的作品/index.html`，顶层留着入口就落到 `/public-works/<id>/我的作品/`，相对引用整体错层 |
+| 解包 | `PublicWorkStore.unpack()` 摊到 `PUBLIC_WORK_STORAGE_PATH/<asset_id>/`，`pick_entry()` 认入口 |
+| 服务 | `GET /public-works/<asset_id>/<path>`，扩展名白名单 + 路径穿越拦截 + zip 炸弹上限 |
+| 清理 | `purge` 时 `public_store.remove()`，只删库不删目录会让下次同编号上传读到旧文件 |
+| 入库 | 与单文件共用 `_register_upload()` 下半段（建作品→迁移→存档→富化→回载荷），两份实现迟早分叉 |
+
+安全边界按「全站唯一一处把外部文件放进浏览器执行」的标准守：`.php/.jsp/.cgi` 与可执行
+一律不收；HTML 响应带 `Content-Security-Policy: sandbox`（不透明源，读不到本站
+localStorage 里的令牌），`/public-works/` **不写** `X-Frame-Options`（否则本地跨源预览被挡成白屏），
+详情页 iframe 的 `sandbox` 也**不含** `allow-same-origin`。
+
+### 19.2 撞到的真缺陷：首页能开，样式和脚本全 404
+
+第一版把预览令牌放在查询串里（`index.html?t=<会话令牌>`），本地端到端一跑就露馅：
+
+```
+PASS 详情页 iframe 渲染出整包首页
+FAIL 外部 CSS 生效 — 32px          （默认字号，说明 site.css 没进来）
+FAIL 外部 JS 生效（点击有反馈） — —
+```
+
+原因不是打包错，而是**令牌根本传不到子资源**：`index.html` 里写的是相对引用
+`css/site.css`，浏览器解析时保留目录、**丢掉查询串**，子资源请求就成了匿名访问，
+未发布作品统一 404。curl 逐条验过：已发布 200/200/200，未发布 404/404/404 ——
+页面只剩没样式的裸文字，看着像「作品坏了」。
+
+修法：签名放进**路径**，不放查询串。
+
+| 项 | 处理 |
+| --- | --- |
+| 签名 | `preview_signature(asset_id)` = HMAC-SHA256(asset_id)[:24]，密钥取 `PUBLIC_WORK_PREVIEW_SECRET` → `PROVIDER_ENCRYPTION_KEY` → 固定兜底，**不落库** |
+| 地址 | 载荷出站时 `display_preview_url()` 换成 `/public-works/<id>/<sig>/<entry>`，库里仍然存干净地址（`/public-works/<id>/<entry>`） |
+| 校验 | `split_signature()` 认出首段签名并 `hmac.compare_digest`，通过则放行未发布作品；否则退回原判定（已发布匿名可读 / `?t=` 令牌 / 否则 404） |
+| 前端 | `publicWorkPreviewUrl()` 只补 API 基址，**不再拼 `?t=`**；展厅自动封面与分享页也走同一个函数 |
+| 密钥轮换 | 地址每次响应现算，换密钥不影响已发布作品，也不用洗数据 |
+
+`?t=` 保留但降级为「接口层预览/curl 调试」用：子资源走不通它，整包预览只能靠路径签名。
+这条写进注释，避免下次有人又把它当成 iframe 的正解。
+
+另外顺手补了两个漏网的 iframe：展厅卡片的自动封面（`app/showcase/page.tsx`）与
+分享页（`app/share/[token]/page.tsx`）此前直接把 `previewUrl` 塞进 `src`，对整包作品是
+「网站自身路径 404」；封面 iframe 的 `sandbox` 也从 `allow-scripts allow-same-origin`
+改成整包作品只给 `allow-scripts`。
+
+### 19.3 视觉回归用例的前提过期了
+
+跑视觉回归时 2 条全红，报 `.admin-shell` 找不到。截图显示被踢回了
+`/admin/sign-in?expired=1` —— 用例塞的是假令牌 `e2e-token`，而 `src/session-expiry.ts`
+在 fetch 层拦任何 401 就清会话整页跳登录页。也就是说「接口 401 时页面仍是完整外壳」
+这个前提已经不成立（守卫是后来加的）。
+
+修法不是改守卫，而是让用例回到它本来的意思「不依赖后端」：`loginAsAdmin()` 里加一层
+`page.route`，把跨源的 fetch/xhr 一律 `abort()`（网络错误，不是 401）。页面进入
+「连接异常」态，外壳与表格骨架都在，正好量布局。
+
+### 19.4 验证
+
+| 层 | 结果 |
+| --- | --- |
+| 后端 | **1088 passed**（新增 3 条：子资源靠路径签名才通、已发布用干净地址也通、签名只碰整包作品且换作品不通用） |
+| 前端 | **200/200**（新增「每个整包 iframe 都走同一个基址函数」） |
+| 类型 | `tsc --noEmit` 干净 |
+| 视觉回归 | 2/2（11 路由 × 五档宽度，改法见 19.3） |
+| 本地端到端 | **9/9**：登录 → 选整个文件夹（4 个文件）→ 上传成功并提示下一步 → 作品库列出 → 接口查到 → 详情页 iframe 渲染首页 → **外部 CSS 生效 44px** → **外部 JS 点击有反馈「太阳系有 8 颗行星」** → 编辑抽屉含名称/简介/描述/封面 |
+| 已知残留 | 本地 9 条 404 全部是 `/works/<id>/media/cover`（无图像模型，`coverError: 没有可用的图像生成模型`），与文件夹链路无关 |
+
+### 19.5 顺带发现的既有问题（未改，记在这）
+
+`resolveWorkCover()` 的四级回退第一级是 `coverMediaUrl || coverUrl`，而
+`asset_payload` 无条件返回 `coverMediaUrl = /works/<id>/media/cover` ——
+于是 `poster`（网页首屏当封面）与 `image-preview` 两级**永远走不到**，
+没有封面的网页作品在墙上只会显示占位块。19.2 里给 poster 分支补的
+「整包作品也走 API 基址」因此暂时是备用路径。要修得先定：
+`coverMediaUrl` 该不该无条件给（前端拿不到「封面没生成」这个事实）。

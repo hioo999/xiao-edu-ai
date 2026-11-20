@@ -460,6 +460,16 @@ class CreativeAssetCatalog:
             raise KeyError(asset_id)
         return asset
 
+    def find_any(self, asset_id: str) -> CreativeAsset | None:
+        """按编号取一件作品，不要求机构，取到已删除的也返回。
+
+        ``/public-works/`` 静态托管是匿名入口，请求里没有机构上下文，没法用
+        :meth:`get`。可见性判定交给调用方（那里有 ``is_published`` 与会话），
+        这里只负责「存在就给我」，免得为了一个公开路由去扫全表。
+        """
+        self._sync_from_storage()
+        return self._assets.get(asset_id)
+
     def list_for_owner(self, owner_user_id: str, organization_id: str) -> list[CreativeAsset]:
         self._sync_from_storage()
         return [asset for asset in self._assets.values() if asset.owner_user_id == owner_user_id and asset.organization_id == organization_id and not asset.deleted_at]
@@ -778,6 +788,10 @@ class PostgresCreativeAssetCatalog(CreativeAssetCatalog):
     def get(self, asset_id: str, organization_id: str, *, include_deleted: bool = False) -> CreativeAsset:
         self._refresh()
         return super().get(asset_id, organization_id, include_deleted=include_deleted)
+
+    def find_any(self, asset_id: str) -> CreativeAsset | None:
+        self._refresh()
+        return super().find_any(asset_id)
 
     def list_for_owner(self, owner_user_id: str, organization_id: str) -> list[CreativeAsset]:
         self._refresh()

@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
-import { apiUrl, CreativeWork, getPublicShare } from "../../../src/api-client";
+import { apiUrl, CreativeWork, getPublicShare, isFolderWork, publicWorkPreviewUrl } from "../../../src/api-client";
 
 function sharedMediaUrl(url: string, token: string, assetId: string): string {
   if (url.startsWith("/shares/public/")) return apiUrl(url);
+  // 整包作品（文件夹上传）：地址要补 API 基址，预览签名已在路径里。
+  if (url.startsWith("/public-works/")) return publicWorkPreviewUrl(url);
   const match = url.match(/^\/works\/([^/]+)\/media\/(cover|preview)$/);
   if (match?.[1] === assetId) return apiUrl(`/shares/public/${encodeURIComponent(token)}/media/${match[2]}`);
   return url;

@@ -30,6 +30,7 @@ from .agents.student_routes import create_student_workspace_router
 from .projects.routes import create_project_router
 from .projects.catalog import CreativeAssetCatalog, PostgresCreativeAssetCatalog
 from .projects.asset_routes import create_asset_router
+from .projects.public_works import PublicWorkStore, create_public_work_router
 from .sharing.links import PostgresShareLinkService, ShareLinkService
 from .sharing.routes import create_share_router
 from .projects.artifact_storage import WorkArtifactStore
@@ -173,9 +174,16 @@ def create_app(
         # Keep DENY everywhere else; SAMEORIGIN still blocks third-party framing.
         # 课件详情页也要在 iframe 里内联预览 PDF，所以 /document 与 /document/outline
         # 一并放行，否则登录态详情页会被 DENY 拦掉（匿名展厅本来就在 /gallery/ 下）。
-        frameable = request.url.path.startswith("/gallery/") or request.url.path.endswith("/document") or request.url.path.endswith("/outline")
-        response.headers["X-Frame-Options"] = "SAMEORIGIN" if frameable else "DENY"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        frameable = request.url.path.startswith("/gallery/") or request.url.path.startswith("/public-works/") or request.url.path.endswith("/document") or request.url.path.endswith("/outline")
+        # /public-works/ 一律不写 X-Frame-Options：它的响应自带 CSP sandbox（不透明源），
+        # 而 SAMEORIGIN 会挡掉本地 3000 框 8000 的跨源预览。挡 XSS 靠 sandbox，
+        # 挡别的站嵌入本来就没意义 —— 已发布作品等于公开链接。
+        if not request.url.path.startswith("/public-works/"):
+            response.headers["X-Frame-Options"] = "SAMEORIGIN" if frameable else "DENY"
+        # 整包作品的预览地址可能带 ?t=<会话令牌>，这类页面一旦把 Referer 传给第三方
+        # 就等于把令牌抄给了别人；/public-works/ 自己回 no-referrer，别被这里覆盖掉。
+        if not request.url.path.startswith("/public-works/"):
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         logging.getLogger("platform.request").info(
             "request completed",
@@ -214,13 +222,19 @@ def create_app(
     # 展示媒体与富化任务账本在 gallery / asset 两处都要用，必须共用同一个实例：
     # 老师手传的封面只有同一个 ShowcaseMediaStore 认得，展厅代理才读得到。
     showcase_media_store = ShowcaseMediaStore(os.getenv("SHOWCASE_MEDIA_STORAGE_PATH", "var/showcase-media"))
+    # 文件夹上传的静态站点与 asset 路由共用同一个根目录实例：上传时解包、purge 时清目录，
+    # 两处若各建一个实例，根目录靠环境变量兜住也容易在测试里分叉。
+    public_work_store = PublicWorkStore(os.getenv("PUBLIC_WORK_STORAGE_PATH", "var/public-works"))
     enrichment_jobs = PostgresEnrichmentJobStore(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else EnrichmentJobStore(os.getenv("PLATFORM_DB_PATH", "var/platform.db"))
     application.include_router(create_asset_router(
         service, creative_assets, settings, audit, classrooms, work_artifacts, work_interactions, deployments,
         showcase_media=showcase_media_store, html_service=workspace, shares=shares,
         providers=models, model_gateway=gateway, media_gateway=MediaProviderGateway(models), model_call_log=calls,
-        enrichment_jobs=enrichment_jobs,
+        enrichment_jobs=enrichment_jobs, public_work_store=public_work_store,
     ))
+    # 整包作品的只读托管。放在 /works 之外：它没有机构上下文，
+    # 匿名靠 is_published 判定，登录态靠 ?t= 令牌放行未发布件。
+    application.include_router(create_public_work_router(service, creative_assets, public_work_store))
     application.include_router(create_share_router(service, shares, creative_assets, artifact_store=work_artifacts, classrooms=classrooms, generated_files=generated_files, audit_log=audit))
     application.include_router(create_tenant_router(service))
     application.include_router(create_course_router(service, course_materials, courses, audit, classrooms, staff_lifecycle))

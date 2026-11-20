@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { apiUrl, commentOnWork, CreativeWork, createShare, currentSession, DocumentOutline, favoriteWork, fetchWorkMedia, protectedMediaPath, getWork, getWorkInteractions, getWorkOutline, likeWork, listWorkShares, resolveWorkMediaUrl, revokeShare, submitWork, withdrawWork, WorkComment, WorkShareLink, workDocumentUrl } from "../../../src/api-client";
+import { apiUrl, commentOnWork, CreativeWork, createShare, currentSession, DocumentOutline, favoriteWork, fetchWorkMedia, isFolderWork, protectedMediaPath, publicWorkPreviewUrl, getWork, getWorkInteractions, getWorkOutline, likeWork, listWorkShares, resolveWorkMediaUrl, revokeShare, submitWork, withdrawWork, WorkComment, WorkShareLink, workDocumentUrl } from "../../../src/api-client";
 import { videoFrameSrc } from "../../../src/work-cover";
 import { FullscreenButton, useFullscreenPreview } from "../../components/fullscreen-preview";
 import { WorkDocumentPreview } from "../../components/work-document-preview";
@@ -55,7 +55,13 @@ function WorkPreview({ work, html }: { work: CreativeWork; html: string | null }
   if (work.kind === "image" && cover) return coverSource ? <div className="work-detail__player" ref={containerRef}><img className="work-detail__media" src={coverSource} alt={`${work.title}作品预览`} />{playerBar("AI 绘画作品", "全屏查看")}</div> : <p>正在加载作品图片…</p>;
   if (work.kind === "video" && work.previewUrl) return previewSource ? <div className="work-detail__player" ref={containerRef}><video className="work-detail__media" controls autoPlay muted playsInline src={videoFrameSrc(previewSource)}>你的浏览器暂不支持视频播放。</video>{playerBar("视频作品 · 点击播放", "全屏观看")}</div> : <p>正在加载作品视频…</p>;
   if (work.kind === "music" && work.previewUrl) return <div className="work-detail__audio"><span>♫</span>{previewSource ? <audio controls src={previewSource}>你的浏览器暂不支持音频播放。</audio> : <p>正在加载作品音乐…</p>}{work.lyrics ? <details open><summary>查看歌词</summary><pre className="work-detail__lyrics">{work.lyrics}</pre></details> : <small>这首歌暂未返回歌词。</small>}</div>;
-  if (work.kind === "webpage" && work.previewUrl) return <div className="work-detail__player" ref={containerRef}><iframe className="work-detail__iframe" title={`${work.title}在线预览`} allow="fullscreen" sandbox="allow-forms allow-modals allow-popups allow-scripts allow-same-origin" src={work.previewUrl} />{playerBar("作品正在运行中 · 可以直接操作", "全屏玩")}</div>;
+  if (work.kind === "webpage" && work.previewUrl) {
+    // 文件夹上传的作品托管在 API 的 /public-works/ 下：地址要补基址。
+    // 预览签名已在后端出载荷时放进路径里（子资源才跟得上），前端不再拼查询串。
+    const folder = isFolderWork(work.previewUrl);
+    const src = folder ? publicWorkPreviewUrl(work.previewUrl) : work.previewUrl;
+    return <div className="work-detail__player" ref={containerRef}><iframe className="work-detail__iframe" title={`${work.title}在线预览`} allow="fullscreen" sandbox={folder ? "allow-forms allow-modals allow-popups allow-scripts" : "allow-forms allow-modals allow-popups allow-scripts allow-same-origin"} src={src} />{playerBar("作品正在运行中 · 可以直接操作", "全屏玩")}</div>;
+  }
   if (work.kind === "webpage" && html) return <div className="work-detail__player" ref={containerRef}><iframe className="work-detail__iframe" title={`${work.title}预览`} allow="fullscreen" sandbox="allow-scripts" srcDoc={html} />{playerBar("作品正在运行中 · 可以直接操作", "全屏玩")}</div>;
   return <div className="work-detail__cover" style={{ background: "linear-gradient(145deg, #7e8df5, #55d7e8 55%, #fff0a8)" }}><span>{work.kind}</span><strong>{work.kind === "webpage" ? "⌘" : work.kind === "image" ? "◉" : work.kind === "music" ? "♫" : "▶"}</strong><small>作品预览</small></div>;
 }
