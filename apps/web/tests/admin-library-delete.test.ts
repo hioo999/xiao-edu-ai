@@ -21,6 +21,9 @@ test("the library page deletes works through the shared confirm dialog", async (
   assert.match(library, /confirmText: "移入回收站"/);
   // 删完列表立刻少一行，不用手动刷新
   assert.match(library, /setWorks\(\(items\) => items\.filter\(\(item\) => item\.assetId !== work\.assetId\)\)/);
+  // 确认框节点必须挂进 JSX：只调 confirm.ask() 不渲染 confirm.node，
+  // 点删除会「什么都不弹」，看着像按钮坏了（生产上真踩过一次）。
+  assert.match(library, /\{confirm\.node\}/);
 });
 
 test("every row exposes both edit and delete", async () => {

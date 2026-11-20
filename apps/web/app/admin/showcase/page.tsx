@@ -417,6 +417,8 @@ export default function ShowcaseAdminPage() {
         </label>
       </Drawer>
       {toast.node}
+      {/* 确认框节点必须挂上去，否则 confirm.ask() 只是设了状态、页面什么都不弹（点删除像没反应）。 */}
+      {confirm.node}
     </>
   );
 }
