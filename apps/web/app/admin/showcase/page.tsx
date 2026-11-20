@@ -3,11 +3,11 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
-import { Drawer, Tabs, useAdminToast } from "../components/admin-ui-kit";
+import { Drawer, Tabs, useAdminToast, useConfirm } from "../components/admin-ui-kit";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { AssetsImportPanel } from "../components/panels/assets-panel";
 import { useQueryValue, useTabFromQuery } from "../components/use-query-tab";
-import { batchReviewWorks, CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, getOrganizationSettings, OrganizationSettings, resubmitWork, reviewWork, saveOrganizationSettings, updateWorkMetadata, uploadWorkMedia } from "../../../src/api-client";
+import { batchReviewWorks, CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, deleteWork, getOrganizationSettings, OrganizationSettings, resubmitWork, reviewWork, saveOrganizationSettings, updateWorkMetadata, uploadWorkMedia } from "../../../src/api-client";
 import { listReviewWorks } from "../../../src/api-client";
 
 const kindLabels: Record<string, string> = { webpage: "网页", image: "图片", video: "视频", music: "音乐", html: "网页" };
@@ -33,6 +33,7 @@ export default function ShowcaseAdminPage() {
   const [rejectNote, setRejectNote] = useState("");
   const [rulesOpen, setRulesOpen] = useState(false);
   const toast = useAdminToast();
+  const confirm = useConfirm();
 
   const loadWorks = async (): Promise<CreativeWork[]> => {
     const session = currentSession();
@@ -137,6 +138,34 @@ export default function ShowcaseAdminPage() {
     setRejectNote("");
   }
 
+  /**
+   * 删除作品：移入回收站（软删），30 天内可恢复。
+   *
+   * 作品库是管理员看全部作品的那一页，删除放这里才符合直觉 —— 之前只有
+   * 「作品管理」页（/admin/assets）才有删除，从作品库进去根本找不到。
+   * 彻底删除仍留在回收站里做，避免在这一页误操作掉文件与评论。
+   */
+  function remove(work: CreativeWork) {
+    const session = currentSession();
+    if (!session) return setStatus("请先使用教师或管理员账号登录。");
+    confirm.ask({
+      title: `删除「${work.title}」？`,
+      description: "作品会移入回收站，30 天内可以恢复；展厅与分享链接会立即失效。",
+      confirmText: "移入回收站",
+      destructive: true,
+      run: async () => {
+        try {
+          await deleteWork(session.accessToken, work.assetId, "管理员在作品库删除");
+          setWorks((items) => items.filter((item) => item.assetId !== work.assetId));
+          setSelected((prev) => prev.filter((id) => id !== work.assetId));
+          toast.show("作品已移入回收站");
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "删除失败，请确认管理员权限。");
+        }
+      },
+    });
+  }
+
   async function saveMetadata(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const session = currentSession();
@@ -225,6 +254,7 @@ export default function ShowcaseAdminPage() {
                 <button type="button" onClick={() => void review(work.assetId, "approved", work.featured)}>发布</button>
                 <button type="button" onClick={() => void review(work.assetId, "approved", true)}>发布并精选</button>
               </>}
+          <button type="button" className="is-danger" onClick={() => remove(work)}>删除</button>
         </>
       ),
     },
