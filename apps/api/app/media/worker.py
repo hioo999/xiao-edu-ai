@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 import httpx
 
 from apps.api.app.core.deployment import deployment_storage_from_env
+from apps.api.app.core.observability import configure_structured_logging
 from apps.api.app.models.keys import resolve_provider_encryption_keys
 from apps.api.app.models.registry import ModelCapability, PostgresProviderRegistry, ProviderRegistry, SecretVault
 from apps.api.app.models.calls import ModelCallLog, PostgresModelCallLog
@@ -234,6 +235,11 @@ def build_worker() -> MediaGenerationWorker:
 
 
 def main() -> None:
+    # 不配日志的话，worker 容器 ``docker logs`` 是空的：root 没有 handler，
+    # INFO 全丢，只有 WARNING 以上走 lastResort 打到 stderr。于是「账号停用后
+    # 取消了哪条任务」「这轮为什么失败」在生产上查不到任何痕迹 —— 这条链路
+    # 恰是最需要事后对账的那类。与 API 用同一套 JSON 格式，CLS 可直接检索。
+    configure_structured_logging()
     worker = build_worker()
     interval_seconds = float(os.getenv("MEDIA_WORKER_INTERVAL_SECONDS", "3"))
     while True:

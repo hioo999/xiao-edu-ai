@@ -57,11 +57,12 @@
 - 判定必须放 worker，不能挂后台停用入口：停用有三条路（staff/provisioning/交接）加「到期」这条不操作的，挂 hook 必漏。`MediaOwnerGate` 每次现查 `platform_users`，**不要复用 AuthService 的进程内缓存**（缓存里还是旧副本，正是要防的 bug）。
 - 查不到账号 → 不动任务（库清空/迁移中间态不能当全网封号）；gate 抛异常 → 本轮照常执行，绝不清空队列。
 - `POST /media/jobs/{id}/operations/retry` 在主人停用/到期时直接 409，别让老师看到「排队中→秒失败」。
+- **worker 容器默认日志是空的**：`main()` 里没 `configure_structured_logging()` 时 INFO 全丢，`docker logs` 0 行 —— 取消任务、失败原因都没痕迹。已在 `main()` 开头接上（与 API 同一套 JSON 格式）。
 - `api_route(methods=["GET","HEAD"])` 会撞出重复 operationId（Starlette 自动补 HEAD）；只写 GET 又不补 HEAD（FastAPI APIRoute 与 Starlette Route 行为不同）→ HEAD 用 `add_api_route(..., include_in_schema=False)` 单挂。`public_works.py`、`files.py` 两处已改。
 
 ## 4 环境与验证
 - 本地：`PLATFORM_DB_PATH=var/platform.db python -m uvicorn apps.api.app.main:app --host 127.0.0.1 --port 8000`。
-- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1098 passed**；前端 `corepack pnpm --dir apps/web test`（202）/ `exec tsc --noEmit`。
+- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1099 passed**；前端 `corepack pnpm --dir apps/web test`（202）/ `exec tsc --noEmit`。
 - Py3.11 禁 f-string 内反斜杠，`ast.parse` 拦不住，须用 `python:3.11-slim` 跑 `compileall`；查路由走 `create_app().openapi()["paths"]`。
 - 供应商：`PROVIDER_ENCRYPTION_KEY` 本机与线上同一把，跨环境只传密文；compose 读 `PUBLIC_APP_BASE_URL=/api`（不是 `PUBLIC_API_BASE_URL`）；生成物 401 是设计，前端 `useWorkMediaUrl` 取 blob。线上仅 deepseek-chat + doubao-seedream，音视频与音乐空（`volc_music` 未部署）。真实供应商、收费音视频与外网压测一律单列，不能模拟代替。
 

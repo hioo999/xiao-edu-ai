@@ -373,6 +373,14 @@ worker 是唯一真正执行任务的进程，也是唯一在「提交之前」�
 正常账号照常出图、查不到不误杀、已在跑的不掐、gate 抛异常时不清空队列）+ `test_media_routes.py`
 1 条（停用/到期两次 409、恢复后 202）。后端全量 **1098 passed**。
 
+**生产验收（真库、真 worker）**：在 worker 容器里插一个停用的测试学生 + 一条 music 排队任务
+（线上没有音乐供应商，即使守卫失效也不会产生费用），下一轮（3 秒）看到
+`state=failed / attempts=0 / external=None / error=账号已停用，任务已取消，积分已退回`，
+`usage_reservations` 归零；随后删掉测试账号与任务，复核 0 残留。（第一轮验收还撞出一个
+运维盲区：worker 容器 `docker logs` 是 0 行 —— `main()` 没配日志，INFO 全丢。已在 `main()`
+开头接 `configure_structured_logging()`，第二轮验收日志里就能看到
+`账号不可用，已取消排队任务 job-…：账号已停用…`。）
+
 **顺手修掉的告警**：全量跑出两条 `Duplicate Operation ID`（`public_works.py` 与 `files.py`），
 根因是 `api_route(methods=["GET", "HEAD"])` —— Starlette 的 Route 会自动给 GET 补 HEAD，
 于是 HEAD 被算两次；而只写 GET 时 FastAPI 的 APIRoute 又**不**补 HEAD（实测 HEAD 直接 405）。

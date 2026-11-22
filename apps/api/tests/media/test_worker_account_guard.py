@@ -209,3 +209,18 @@ def test_gate_failure_does_not_sweep_the_queue(tmp_path) -> None:
 
     assert processed == 1
     assert ledger.get(job.job_id).state is JobState.SUCCEEDED
+
+
+def test_worker_entry_configures_logging() -> None:
+    """main() 必须先配日志，否则容器日志是空的（INFO 全丢）。
+
+    main() 是死循环，没法直接调用，所以这条只能查源码：没有
+    ``configure_structured_logging()`` 时，生产上「取消了哪条任务」查不到任何痕迹。
+    """
+    import inspect
+
+    from apps.api.app.media import worker as worker_module
+
+    source = inspect.getsource(worker_module.main)
+    assert "configure_structured_logging()" in source
+    assert source.index("configure_structured_logging()") < source.index("build_worker()")

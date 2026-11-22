@@ -63,6 +63,8 @@ const ROUTES = [
   ["/admin/settings", "admin", "admin-settings"],
   ["/admin/polish", "admin", "admin-polish"],
   ["/admin/sign-in", "anon", "admin-signin"],
+  ["/setup", "anon", "setup"],
+  ["/share/reviewshare01", "anon", "share"],
 ];
 
 const VIEWPORTS = [
