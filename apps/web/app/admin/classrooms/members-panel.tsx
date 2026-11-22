@@ -2,8 +2,10 @@
 
 import { FormEvent, useEffect, useState } from "react";
 
+import { useConfirm } from "../components/admin-ui-kit";
 import {
   ClassroomEnrollmentResult,
+  ClassroomWithdrawalResult,
   currentSession,
   enrollClassroomStudent,
   listClassroomStaff,
@@ -12,6 +14,7 @@ import {
   TeacherAssignmentDraft,
   TeacherAssignmentRole,
   updateClassroomStaff,
+  withdrawClassroomStudent,
 } from "../../../src/api-client";
 
 const roleLabels: Record<TeacherAssignmentRole, string> = { lead: "主讲", assistant: "助教", substitute: "代课" };
@@ -31,10 +34,16 @@ function toApiDateTime(value: string): string | null {
 }
 
 export function ClassroomMembersPanel({ classId, onClose }: { classId: string; onClose: () => void }) {
+  const confirm = useConfirm();
   // 入班 / 转班
   const [enrollStudentId, setEnrollStudentId] = useState("");
   const [enrollReason, setEnrollReason] = useState("");
   const [enrollResult, setEnrollResult] = useState<ClassroomEnrollmentResult | null>(null);
+  // 退班
+  const [withdrawStudentId, setWithdrawStudentId] = useState("");
+  const [withdrawReason, setWithdrawReason] = useState("");
+  const [withdrawResult, setWithdrawResult] = useState<ClassroomWithdrawalResult | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
   // 任教关系
   const [assignments, setAssignments] = useState<TeacherAssignmentDraft[]>([]);
   const [staffLoading, setStaffLoading] = useState(true);
@@ -74,6 +83,7 @@ export function ClassroomMembersPanel({ classId, onClose }: { classId: string; o
 
   useEffect(() => {
     setEnrollResult(null);
+    setWithdrawResult(null);
     setMemberships(null);
     resetAssignmentForm();
     void loadStaff();
@@ -98,8 +108,41 @@ export function ClassroomMembersPanel({ classId, onClose }: { classId: string; o
     }
   }
 
-  function resetAssignmentForm() {
-    setAssignmentTeacherId("");
+  async function runWithdraw(studentId: string) {
+    const session = currentSession();
+    if (!session) return notify("请先登录管理员账号。", "alert");
+    setWithdrawing(true);
+    try {
+      const result = await withdrawClassroomStudent(session.accessToken, classId, studentId, withdrawReason.trim());
+      setWithdrawResult(result);
+      notify(`已退班：学生 ${result.studentId} 已离开 ${result.classId}，账号上不再挂着班级。`);
+      setWithdrawStudentId("");
+      setWithdrawReason("");
+      if (membershipStudentId.trim() === studentId) void loadMemberships(studentId, false);
+    } catch (error) {
+      setWithdrawResult(null);
+      notify(`退班失败：${error instanceof Error ? error.message : "请稍后重试。"}`, "alert");
+    } finally {
+      setWithdrawing(false);
+    }
+  }
+
+  function submitWithdraw(event: FormEvent) {
+    event.preventDefault();
+    const session = currentSession();
+    if (!session || !withdrawStudentId.trim()) return notify("请填写要退班的学生标识并登录管理员账号。", "alert");
+    if (session.role !== "platform_admin" && session.role !== "organization_admin") return notify("退班仅机构管理员或平台管理员可以操作。", "alert");
+    const studentId = withdrawStudentId.trim();
+    confirm.ask({
+      title: `让 ${studentId} 退出 ${classId}？`,
+      description: "该生会从班级成员里移除，账号上也不再挂这个班，之后进不去这个课堂。成员历史里会留下一条「已离开」记录，作品与积分不受影响。",
+      confirmText: "确认退班",
+      destructive: true,
+      run: () => runWithdraw(studentId),
+    });
+  }
+
+  function resetAssignmentForm() {    setAssignmentTeacherId("");
     setAssignmentRole("lead");
     setValidFrom("");
     setValidUntil("");
@@ -147,16 +190,15 @@ export function ClassroomMembersPanel({ classId, onClose }: { classId: string; o
     }
   }
 
-  async function submitMemberships(event: FormEvent) {
-    event.preventDefault();
+  async function loadMemberships(studentId: string, announce = true) {
     const session = currentSession();
-    if (!session || !membershipStudentId.trim()) return notify("请填写要查询的学生标识。", "alert");
+    if (!session) return notify("请先登录管理员账号。", "alert");
     setMembershipLoading(true);
     setMemberships(null);
     try {
-      const list = await listStudentMemberships(session.accessToken, membershipStudentId.trim());
+      const list = await listStudentMemberships(session.accessToken, studentId);
       setMemberships(list);
-      notify(list.length ? `已读取学生 ${membershipStudentId.trim()} 的 ${list.length} 条班级成员历史。` : "该学生暂无班级成员历史。");
+      if (announce) notify(list.length ? `已读取学生 ${studentId} 的 ${list.length} 条班级成员历史。` : "该学生暂无班级成员历史。");
     } catch (error) {
       notify(`读取班级成员历史失败：${error instanceof Error ? error.message : "请稍后重试。"}`, "alert");
     } finally {
@@ -164,8 +206,15 @@ export function ClassroomMembersPanel({ classId, onClose }: { classId: string; o
     }
   }
 
+  function submitMemberships(event: FormEvent) {
+    event.preventDefault();
+    if (!membershipStudentId.trim()) return notify("请填写要查询的学生标识。", "alert");
+    void loadMemberships(membershipStudentId.trim());
+  }
+
   return (
     <>
+      {confirm.node}
       {feedback && <div className={feedbackKind === "alert" ? "admin-feedback admin-feedback--danger" : "admin-feedback"} role={feedbackKind}>{feedback}</div>}
 
       <section className="admin-drawer__section">
@@ -187,6 +236,30 @@ export function ClassroomMembersPanel({ classId, onClose }: { classId: string; o
           {enrollResult.previousClassId
             ? `这是转班：原班级 ${enrollResult.previousClassId} 的成员关系已结束。`
             : "这是该学生的首次入班。"}
+        </div>}
+      </section>
+
+      <section className="admin-drawer__section">
+        <h3>退班</h3>
+        <p>结束该生在本班的在读关系，账号上不再挂着这个班。作品与积分保留，成员历史里留下一条「已离开」。</p>
+        <form className="admin-field-grid" onSubmit={submitWithdraw}>
+          <label className="admin-field">学生标识（用户 ID 或账号）
+            <input value={withdrawStudentId} onChange={(event) => setWithdrawStudentId(event.target.value)} placeholder="例如 student-001" required />
+          </label>
+          <label className="admin-field">退班原因（可选）
+            <input value={withdrawReason} onChange={(event) => setWithdrawReason(event.target.value)} placeholder="例如：转学 / 结课" />
+          </label>
+          <div className="admin-field--wide admin-drawer__row">
+            <button className="admin-primary-button is-danger" type="submit" disabled={withdrawing}>
+              {withdrawing ? "退班中…" : `退班离开 ${classId}`}
+            </button>
+          </div>
+        </form>
+        {withdrawResult && <div className="admin-feedback" role="status">
+          学生 {withdrawResult.studentId} 已于 {new Date(withdrawResult.withdrawnAt).toLocaleString("zh-CN")} 退出 {withdrawResult.classId}。
+          {withdrawResult.membershipClosed
+            ? "班级成员关系已结束，成员历史里能看到这条记录。"
+            : "该生此前只有账号上的班级、没有成员关系记录（存量数据），本次按退班处理，历史里暂无「在读 → 已离开」这一段。"}
         </div>}
       </section>
 

@@ -125,6 +125,52 @@ class AssistanceManager:
         self._persist_lifecycle()
         return record
 
+    def withdraw_student(self, student_id: str, class_id: str, *, reason: str = "") -> MembershipRecord | None:
+        """结束学生在 class_id 的在读关系。没有该班的活动关系时返回 None，由调用方决定怎么回话。"""
+        current = next((item for item in self.memberships if item.student_id == student_id and item.left_at is None), None)
+        if current is None or current.class_id != class_id:
+            return None
+        closed = MembershipRecord(current.student_id, current.organization_id, current.class_id, current.joined_at, datetime.now(timezone.utc), reason)
+        self.memberships = [item if item is not current else closed for item in self.memberships]
+        self._persist_lifecycle()
+        return closed
+
+    def reopen_membership(self, record: MembershipRecord) -> None:
+        """退班事务的补偿动作：把刚结束的那条关系恢复成在读，joined_at 不变，不留第二条历史。"""
+        reopened = MembershipRecord(record.student_id, record.organization_id, record.class_id, record.joined_at, None, record.reason)
+        matched = False
+        updated: list[MembershipRecord] = []
+        for item in self.memberships:
+            if item.student_id == reopened.student_id and item.joined_at == reopened.joined_at:
+                updated.append(reopened)
+                matched = True
+            else:
+                updated.append(item)
+        self.memberships = updated if matched else [reopened, *updated]
+        self._persist_lifecycle()
+
+    def forget_presence(self, class_id: str, student_id: str) -> None:
+        """退班后清掉该生在课堂里的在线状态与协助授权，别让他还挂在「在线学生」名单上。"""
+        self.presence.pop((class_id, student_id), None)
+        for key in [key for key in self.grants if key[0] == class_id and key[2] == student_id]:
+            del self.grants[key]
+
+    def append_memberships(self, entries: Iterable[tuple[str, str, str]], *, reason: str = "") -> list[MembershipRecord]:
+        """批量补录成员关系（student_id, organization_id, class_id）。已有在读者的直接跳过，不产生第二条历史。"""
+        now = datetime.now(timezone.utc)
+        active = {item.student_id for item in self.memberships if item.left_at is None}
+        added: list[MembershipRecord] = []
+        for student_id, organization_id, class_id in entries:
+            if student_id in active:
+                continue
+            record = MembershipRecord(student_id, organization_id, class_id, now, None, reason)
+            self.memberships.insert(0, record)
+            active.add(student_id)
+            added.append(record)
+        if added:
+            self._persist_lifecycle()
+        return added
+
     def memberships_for_student(self, student_id: str) -> list[MembershipRecord]:
         return [item for item in self.memberships if item.student_id == student_id]
 

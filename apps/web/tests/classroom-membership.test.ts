@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-import { enrollClassroomStudent, listClassroomStaff, listStudentMemberships, updateClassroomStaff } from "../src/api-client.ts";
+import { enrollClassroomStudent, listClassroomStaff, listStudentMemberships, updateClassroomStaff, withdrawClassroomStudent } from "../src/api-client.ts";
 
 function stubFetch(handler: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
   const original = globalThis.fetch;
@@ -32,6 +32,30 @@ test("enroll endpoint surfaces backend 404 detail instead of a swallowed generic
   const restore = stubFetch(async () => new Response(JSON.stringify({ detail: "student not found" }), { status: 404 }));
   try {
     await assert.rejects(() => enrollClassroomStudent("token", "class-2", "missing"), /student not found/);
+  } finally { restore(); }
+});
+
+test("POST /classrooms/{id}/members/{sid}/withdraw ends the membership and reports membershipClosed", async () => {
+  const calls: { url: string; method: string; body: string }[] = [];
+  const restore = stubFetch(async (input, init) => {
+    calls.push({ url: String(input), method: init?.method ?? "GET", body: String(init?.body ?? "") });
+    return new Response(JSON.stringify({ studentId: "student-001", classId: "class-2", previousClassId: "class-2", withdrawnAt: "2026-01-01T00:00:00+00:00", reason: "转学", membershipClosed: true }), { status: 200 });
+  });
+  try {
+    const result = await withdrawClassroomStudent("token", "class-2", "student-001", "转学");
+    assert.equal(result.classId, "class-2");
+    assert.equal(result.membershipClosed, true);
+    assert.equal(result.withdrawnAt, "2026-01-01T00:00:00+00:00");
+    assert.equal(calls[0].method, "POST");
+    assert.match(calls[0].url, /\/classrooms\/class-2\/members\/student-001\/withdraw$/);
+    assert.match(calls[0].body, /"reason":"转学"/);
+  } finally { restore(); }
+});
+
+test("withdraw surfaces the backend 409 detail naming the student's real class", async () => {
+  const restore = stubFetch(async () => new Response(JSON.stringify({ detail: "该学生当前不在 class-1（现在 class-9），不需要退班" }), { status: 409 }));
+  try {
+    await assert.rejects(() => withdrawClassroomStudent("token", "class-1", "student-001"), /现在 class-9/);
   } finally { restore(); }
 });
 
@@ -125,8 +149,11 @@ test("members panel covers enrollment, staff roles/validity and student membersh
   assert.match(panel, /学生班级成员历史/);
   assert.match(panel, /item\.leftAt/);
   assert.match(panel, /item\.reason/);
-  // 没有独立退班端点，不假装做了退班
-  assert.doesNotMatch(panel, /退班|removeStudent|leaveClassroom/);
+  // 退班：独立入口 + 二次确认 + 存量学生的 membershipClosed=false 说法
+  assert.match(panel, /withdrawClassroomStudent/);
+  assert.match(panel, /退班/);
+  assert.match(panel, /membershipClosed/);
+  assert.match(panel, /confirm\.node/);
 });
 
 test("members panel guards privileged writes and submits the full assignment list", async () => {

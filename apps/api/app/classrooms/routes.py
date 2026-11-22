@@ -1,7 +1,7 @@
 from contextlib import nullcontext
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from datetime import date, time, datetime
+from datetime import date, time, datetime, timezone
 
 from apps.api.app.auth.dependencies import require_role, require_session
 from apps.api.app.auth.access import TeachingAccess
@@ -38,6 +38,10 @@ class TeacherAssignmentDetailsRequest(BaseModel):
 
 class EnrollStudentRequest(BaseModel):
     studentId: str
+    reason: str = ""
+
+
+class WithdrawStudentRequest(BaseModel):
     reason: str = ""
 
 
@@ -258,6 +262,41 @@ def create_classroom_router(auth_service: AuthService, manager: AssistanceManage
             record = manager.enroll_student(student.user_id, student.organization_id, class_id, reason=request.reason)
             auth_service.set_class(student.user_id, student.organization_id, class_id)
             return {"studentId": student.user_id, "classId": record.class_id, "previousClassId": previous if previous != class_id else None, "joinedAt": record.joined_at.isoformat()}
+
+    @router.post("/{class_id}/members/{student_id}/withdraw")
+    def withdraw_student(class_id: str, student_id: str, request: WithdrawStudentRequest, session: SessionContext = Depends(require_role(require_session(auth_service), "organization_admin", "platform_admin"))) -> dict[str, object]:
+        with (staff_lifecycle.lock if staff_lifecycle else nullcontext()):
+            if staff_lifecycle:
+                staff_lifecycle.require_active_session(session)
+            classroom = classroom_for(class_id, session)
+            student = auth_service.user_for_id(student_id)
+            if student is None or student.role != "student" or student.organization_id != classroom.organization_id:
+                raise HTTPException(status_code=404, detail="student not found")
+            # 两个真相源都以「成员关系优先、账号班级兜底」的顺序取当前班，与 TeachingAccess 一致。
+            current = manager.active_class_for_student(student.user_id) or student.class_id
+            if current != class_id:
+                raise HTTPException(status_code=409, detail=f"该学生当前不在 {class_id}（现在 {current or '未分班'}），不需要退班")
+            reason = request.reason.strip()
+            closed = manager.withdraw_student(student.user_id, class_id, reason=reason)
+            # 先关成员关系、再清账号班级；后者失败就把前者补回来，不留「关系断了但账号还指着旧班」的半截状态。
+            try:
+                auth_service.set_class(student.user_id, student.organization_id, None)
+            except KeyError as exc:
+                if closed is not None:
+                    manager.reopen_membership(closed)
+                raise HTTPException(status_code=409, detail="退班没有完成，班级成员关系已回滚，请重试") from exc
+            manager.forget_presence(class_id, student.user_id)
+            if audit_log:
+                audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="classroom.member_withdrawn", target_type="student", target_id=student.user_id)
+            return {
+                "studentId": student.user_id,
+                "classId": class_id,
+                "withdrawnAt": (closed.left_at if closed else datetime.now(timezone.utc)).isoformat(),
+                "reason": reason,
+                # 存量学生只有账号班级、没有成员关系记录，退班照样生效，但要如实告诉调用方历史里没东西可关。
+                "membershipClosed": closed is not None,
+                "previousClassId": class_id,
+            }
 
     @router.get("/students/{student_id}/memberships")
     def student_memberships(student_id: str, session: SessionContext = Depends(teacher_dependency)) -> dict[str, object]:

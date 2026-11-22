@@ -916,6 +916,11 @@ async function classroomDetailRequest<T>(path: string, accessToken: string, meth
 export async function enrollClassroomStudent(accessToken: string, classId: string, studentId: string, reason = ""): Promise<ClassroomEnrollmentResult> {
   return await classroomDetailRequest<ClassroomEnrollmentResult>(`/classrooms/${encodeURIComponent(classId)}/members`, accessToken, "POST", { studentId, reason });
 }
+export interface ClassroomWithdrawalResult { studentId: string; classId: string; previousClassId: string; withdrawnAt: string; reason: string; membershipClosed: boolean; }
+/** POST /classrooms/{id}/members/{studentId}/withdraw：退班同时清掉成员关系与账号上的班级；membershipClosed=false 表示存量学生只有账号班级、历史里本来就没记录。 */
+export async function withdrawClassroomStudent(accessToken: string, classId: string, studentId: string, reason = ""): Promise<ClassroomWithdrawalResult> {
+  return await classroomDetailRequest<ClassroomWithdrawalResult>(`/classrooms/${encodeURIComponent(classId)}/members/${encodeURIComponent(studentId)}/withdraw`, accessToken, "POST", { reason });
+}
 /** GET /classrooms/{id}/staff：读取当前生效的任教关系（主讲 / 助教 / 代课及有效期）。 */
 export async function listClassroomStaff(accessToken: string, classId: string): Promise<TeacherAssignmentDetail[]> {
   return (await classroomDetailRequest<{ assignments: TeacherAssignmentDetail[] }>(`/classrooms/${encodeURIComponent(classId)}/staff`, accessToken, "GET")).assignments;

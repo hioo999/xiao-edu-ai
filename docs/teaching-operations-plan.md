@@ -31,7 +31,7 @@
 | 阶段 | 文档口径 | 代码实际（2026-11-06 复核） | 证据路径 / 关键符号 |
 |---|---|---|---|
 | 1 | 已通过回归 | 一致，已通过回归 | 本文件「第一阶段实现记录」的验证入口与本轮验证结果 |
-| 2 | 成员历史、转班、代课关系待实施 | 成员历史、入班/转班、主讲/助教/代课+有效期均已实现；仍缺独立退班端点、存量 `class_id` 未回填成成员记录、个人自助改资料/改密、在途生成任务处置规则、班级校验与初始积分模板 | `apps/api/app/classrooms/assistance.py:52-59,116-133`、`GET /classrooms/students/{id}/memberships`；入班/转班 `apps/api/app/classrooms/routes.py:248-260`；主讲/助教/代课+有效期 `apps/api/app/classrooms/assistance.py:62-74`、`apps/api/app/classrooms/routes.py:231-246` |
+| 2 | 成员历史、转班、代课关系待实施 | 成员历史、入班/转班/退班、主讲/助教/代课+有效期均已实现；存量 `class_id` 已按启动回填补成成员记录（班级不存在的只报不补）；仍缺个人自助改资料/改密、班级校验与初始积分模板 | `apps/api/app/classrooms/assistance.py:52-59,116-176`、`GET /classrooms/students/{id}/memberships`；入班/转班/退班 `apps/api/app/classrooms/routes.py:248-300`；回填 `apps/api/app/classrooms/backfill.py`；主讲/助教/代课+有效期 `apps/api/app/classrooms/assistance.py:62-74`、`apps/api/app/classrooms/routes.py:231-246` |
 | 3 | 待实施 | 已实现：课程版本冻结、结课归档、作业关联作品并快照版本、教师退回重做、课程导出 ZIP/HTML | `apps/api/app/courses/catalog.py:59-77,128,198,229`、`apps/api/app/courses/learning.py:36-38,52-55,213-222`、`apps/api/app/courses/learning_routes.py:87,139`、`apps/api/app/courses/exporter.py` |
 | 4 | 待实施 | 已实现：逐笔不可改流水、退款、后台发放与余额、学生余额与明细、期初结转；**边界**：生成请求 HTTP 层没有幂等键，同一请求重发会再扣一次，这条仍缺 | `apps/api/app/usage/service.py:41-68,242-259`（流水）、`:543-624`（退款）；`apps/web/app/admin/quotas/page.tsx:249-319`、`apps/web/app/student/reports/page.tsx:48-57`；`POST /usage/entries/opening-balance`；幂等缺口 `apps/api/app/models/routes.py:91`、`apps/api/app/agents/routes.py:160` 每次现造 uuid |
 | 5 | 待实施 | 7 项中 5 项已完成：分享越权、下载串版本、分享撤销、回收站、外部作品分类；剩三态分离与版本审核，已单独立项见 `docs/plans/2026-11-06-asset-tri-state-and-version-review-design.md` | `apps/api/app/projects/catalog.py:72-85,119-140,262-269` |
@@ -120,8 +120,8 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 npm run test:e2e -- --workers=1 --time
 ## 第二阶段剩余任务
 
 1. 完善账号资料更新和个人安全设置；工作人员专用密码、启停、有效期、下线及教学交接已交付。（2026-11-06 复核：未实现。只有 `GET /auth/me` 只读，改密全是管理员替别人改，个人自助改资料/改密仍未做）
-2. 增加带时间范围的班级成员关系与历史记录，兼容迁移现有用户的 class_id。（2026-11-06 复核：部分实现。带时间范围的成员关系与历史已做，见 `apps/api/app/classrooms/assistance.py:52-59,116-133`；存量 `class_id` 未回填成成员记录，靠 `or student.class_id` 兜底）
-3. 增加入班、退班和转班事务；保留原班学习和作品上下文，不修改历史记录的归属。（2026-11-06 复核：部分实现。入班/转班已做（`apps/api/app/classrooms/routes.py:248-260`），独立退班端点未做；「保留原班学习和作品上下文」是明确取舍不做，见 `docs/plans/2026-11-05-scope-freeze-and-rollout.md:53-58`）
+2. 增加带时间范围的班级成员关系与历史记录，兼容迁移现有用户的 class_id。（2026-11-06 复核：部分实现。带时间范围的成员关系与历史已做，见 `apps/api/app/classrooms/assistance.py:52-59,116-133`；存量 `class_id` 未回填成成员记录，靠 `or student.class_id` 兜底。**2026-11-22 补**：回填已做，启动时 `backfill_memberships()` 给「账号有班、无成员关系」的学生补一条记录（`reason` 写明是存量回填），`or student.class_id` 不再是唯一依据；班级本身不存在的只记 warning 不补，见 `apps/api/app/classrooms/backfill.py`）
+3. 增加入班、退班和转班事务；保留原班学习和作品上下文，不修改历史记录的归属。（2026-11-06 复核：部分实现。入班/转班已做（`apps/api/app/classrooms/routes.py:248-260`），独立退班端点未做；「保留原班学习和作品上下文」是明确取舍不做，见 `docs/plans/2026-11-05-scope-freeze-and-rollout.md:53-58`。**2026-11-22 补**：退班已做，`POST /classrooms/{id}/members/{sid}/withdraw` 同时结束成员关系与清空账号班级，账号更新失败会回滚成员关系；后台「成员与任教」抽屉有独立入口与二次确认）
 4. 教师任教关系增加主讲、助教、临时代课和有效期。（2026-11-06 复核：已实现。见 `apps/api/app/classrooms/assistance.py:62-74`、`apps/api/app/classrooms/routes.py:231-246`）
 5. 在已有停用、会话撤销与班级/课程交接基础上，补齐未来到期提醒及未完成生成任务的运营处理规则。（2026-11-06 复核：部分实现。到期提醒 `GET /organizations/{org}/staff/expiring` 与前端「即将到期提醒」已做；在途生成任务处置规则未做）
 6. 批量开户采用可校验的班级与初始积分模板配置；积分实发与账本接第四阶段。（2026-11-06 复核：部分实现。初始积分实发与账本已做（见阶段 4 复核 `apps/api/app/usage/service.py:41-68,242-259`、`POST /usage/entries/opening-balance`）；班级仍是自由文本、可校验的初始积分模板配置未做）

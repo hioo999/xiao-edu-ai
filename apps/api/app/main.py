@@ -21,6 +21,7 @@ from .media.routes import create_media_router
 from .media.queue import build_media_job_queue
 from .media.files import GeneratedFileAccess, create_generated_file_router
 from .classrooms.assistance import AssistanceManager, PostgresAssistanceManager
+from .classrooms.backfill import backfill_memberships
 from .classrooms.routes import create_classroom_router
 from .projects.html_service import HtmlWorkspaceService, PostgresHtmlWorkspaceService
 from .projects.html_dispatcher import HtmlModelDispatcher
@@ -132,6 +133,26 @@ def create_app(
             sweep_logger.warning("启动清理有 %d 笔预留处理失败，已跳过，明细见上方 warning", swept["skipped"])
     except Exception:
         sweep_logger.error("启动清理遗留预留失败，已跳过，本次启动不做清理", exc_info=True)
+    # 存量学生只写了 platform_users.class_id，成员关系表里一条都没有（本地库 30 人、线上同批）。
+    # 这里补一次，`active_class_for_student(...) or user.class_id` 的兜底才不再是唯一依据。
+    # 注入的 manager 是测试夹具，保持原样不动。
+    if assistance_manager is None:
+        backfill_logger = logging.getLogger("platform.classrooms")
+        try:
+            backfilled = backfill_memberships(classrooms, [user for user in (service.user_for_id(user_id) for user_id in service.student_user_ids()) if user is not None])
+            backfill_logger.info(
+                "成员关系回填：补录 %d 条，跳过（未分班 %d / 班级不存在 %d / 已有关系 %d）",
+                backfilled["created"],
+                backfilled["skippedNoClass"],
+                len(backfilled["skippedUnknownClass"]),
+                len(backfilled["conflicts"]),
+            )
+            if backfilled["skippedUnknownClass"]:
+                backfill_logger.warning("这些学生账号上的班级并不存在，未回填：%s", ", ".join(backfilled["skippedUnknownClass"][:20]))
+            if backfilled["conflicts"]:
+                backfill_logger.warning("成员关系与账号班级不一致（以成员关系为准，未改动）：%s", backfilled["conflicts"][:20])
+        except Exception:
+            backfill_logger.error("成员关系回填失败，已跳过，本次启动不回填", exc_info=True)
     reports = report_service or (PostgresReportService(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else ReportService(storage_path=os.getenv("PLATFORM_DB_PATH")))
     moderation = moderation_service or ModerationService(store=ModerationPolicyStore(os.getenv("PLATFORM_DB_PATH")))
     creative_assets = creative_asset_catalog or (PostgresCreativeAssetCatalog(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else CreativeAssetCatalog(os.getenv("PLATFORM_DB_PATH")))

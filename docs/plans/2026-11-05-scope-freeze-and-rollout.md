@@ -337,7 +337,7 @@ P2-2 验收闭环（2026-11-06 中午，真实库副本生产预演 + 全角色 
 | HTTP 幂等键 | **部分**（2026-11-22 核实）：`agents/dispatch` 已接 `Idempotency-Key`（`apps/api/app/usage/idempotency.py`：`derive_idempotency_suffix` + `get_cached_result`/`cache_result`）；**`POST /media/jobs` 未接**，重试会重复建任务并重复预留积分 —— 与刚做的账号守卫同一条积分链路，建议紧接着做 | `apps/api/app/agents/routes.py:151-180`、`apps/api/app/usage/idempotency.py`、`apps/api/app/media/routes.py` 建任务段 | 小 | 沿用 dispatch 的既有口径即可，不必再定 |
 | 期初账本缺口 / 存量学生决策 | **待拍板（原定性不成立）** | 本文「已知缺口 4」的「2026-11-06 订正」段（实测缺口恒为 0、「期初缺口长期非 0」原判断不成立）；`docs/plans/2026-11-06-open-decisions-and-budget.md`（D2 / F7 决策选项）；`apps/api/app/usage/service.py:293`（`record_initial_grant` 去重条件）、`POST /usage/entries/opening-balance`（`apps/api/app/usage/routes.py:415`） | 待估 | 改之前先定存量学生怎么处理，见第 156 行 |
 | 调用级成本归因字段 | 未完成 | `apps/api/app/models/calls.py:9-15`（5 列）、`apps/api/app/usage/service.py:65`（11 列），缺 provider/model/token/关联 ID；本文第 183 行 | 待估 | 字段口径与账本迁移方式，需定 |
-| 退班事务 + class_id 回填 | 未完成 | `apps/api/app/classrooms/routes.py:248-260`（入班/转班已做、独立退班未做）；`or student.class_id` 兜底；教学运营计划阶段 2 复核段 | 待估 | 「保留原班上下文」取舍不做已定，见本文 `:53-58` |
+| 退班事务 + class_id 回填 | **已落地（2026-11-22）**：`POST /classrooms/{id}/members/{sid}/withdraw` 一处关成员关系、清账号班级，失败回滚；启动时给「账号有班、无成员关系」的存量学生补记录 | `apps/api/app/classrooms/routes.py`（withdraw）、`assistance.py:withdraw_student/reopen_membership/append_memberships/forget_presence`、`classrooms/backfill.py`、`main.py` 启动回填、`apps/web/app/admin/classrooms/members-panel.tsx` | 待估 | 已定：退班只清班级归属，作品与积分不动；班级不存在的学生只报不补（见 8.3） |
 | 成员任教后台入口 | 部分，本轮正在补 | `apps/web/app/admin/users/staff-lifecycle-panel.tsx`、`apps/web/e2e/staff-lifecycle.spec.ts`；教学运营计划第 7 项复核 | 待估 | 成员/任教三个新接口的后台表单口径，需定 |
 | 在途生成任务处置 | **已落地（保守版，2026-11-22）**：排队中的任务在账号停用/到期后取消并退回积分；已提交供应商的任务放它跑完 | `apps/api/app/media/account_gate.py`、`worker.py:_cancel_unusable_owners`、`routes.py:owner_unavailable_reason`、`tests/media/test_worker_account_guard.py` | 待估 | 已定：排队退费、在途跑完（钱已花出去，掐断是双输）；详见下方订正 |
 | 个人自助改密 / 改资料 | 未完成 | `GET /auth/me` 只读；教学运营计划第 1 项复核 | 待估 | 是否纳入 V1 范围，需定 |
@@ -416,3 +416,70 @@ worker 是唯一真正执行任务的进程，也是唯一在「提交之前」�
 于是 HEAD 被算两次；而只写 GET 时 FastAPI 的 APIRoute 又**不**补 HEAD（实测 HEAD 直接 405）。
 最终写法：GET 进 schema，HEAD 单独 `add_api_route(..., include_in_schema=False)`，并在
 `test_public_works.py` 加一条守卫用例（GET/HEAD 都 200、schema 里只有 get、无重复 ID 告警）。
+
+### 8.3 「退班事务 + class_id 回填」落地（2026-11-22）
+
+原判定只写到「入班/转班已做、独立退班未做」。真实缺口比这句话大一层：**退班这条路根本不存在**，
+而后台界面只能入班，不能把学生移出去。班主任看错人、学生转学、分班调错，都只能改库。
+
+#### 为什么不能只加一个「删成员」接口
+
+班级归属有两个真相源：`classroom_memberships`（带时间范围的历史）与 `platform_users.class_id`（账号上那一刻的班）。
+`TeachingAccess` 的取值顺序是「活动成员关系优先，账号班级兜底」：
+
+```
+class_id = active_class_for_student(student_id) or user.class_id
+```
+
+只关成员关系不清账号字段 → 学生页面还挂着旧班（兜底把它捡回来）；
+只清账号字段不关成员关系 → 成员历史里他还是「在读」，按班统计仍然算他一个。
+两种半截状态都会骗人，所以退班必须**两处一起走**，走不完就回滚。
+
+| 步骤 | 动作 | 失败时 |
+| --- | --- | --- |
+| 1 | 校验：学生存在、属于本机构、当前班确实是 `{class_id}` | 404 / 409，一个字都不改 |
+| 2 | 关活动成员关系（`left_at` = now、写入原因） | 未落盘则整体失败 |
+| 3 | `auth_service.set_class(..., None)` 清账号班级 | 抛错就把第 2 步补回来（`reopen_membership`，`joined_at` 不变、不留第二条历史），回 409 |
+| 4 | 清该生在课堂里的在线状态与协助授权 | 不影响归属，丢了也就丢了 |
+
+`auth_service` 与 `classroom_memberships` 各开各的 sqlite 连接，跨不了真事务 —— 所以是
+「顺序 + 补偿」，不是分布式事务。第 3 步的失败路径有单测专门钉住（`test_withdraw_rolls_back_membership_when_account_update_fails`）。
+
+**退班不是停用**：账号照常能登、作品和积分一分不动，只是不再属于这个班。学生端课程页本来就有
+「老师还没有为你分配班级。」的空态，退班后落到那里，不需要新文案。
+
+#### 存量 class_id 回填
+
+现状（2026-11-22 实测）：本地库 30 个学生只在 `platform_users.class_id` 写着 `class-001`，
+`classroom_memberships` **一条都没有**；线上库 2 个学生、0 个课堂、0 条成员关系，其中一个学生的
+`class_id` 是 `xt-e2e-class`（E2E 残留）。也就是说 `or student.class_id` 这个兜底一直是唯一依据，
+成员历史页对他们永远是空的。
+
+启动时补一次（`apps/api/app/classrooms/backfill.py`，与 `sweep_orphan_reservations` 同一处置风格：
+失败只记 error，不阻断启动），三条克制原则：
+
+| 情况 | 处置 | 理由 |
+| --- | --- | --- |
+| 账号有班、班级存在、没有活动关系 | 补一条成员记录，`reason` 写「存量回填：账号上有班级，缺成员关系记录」 | 纯增益，历史页终于有东西；`joined_at` 只能记回填时刻，如实写成回填 |
+| 已有活动关系 | 跳过；若与账号班级不一致，只记 warning 报冲突 | 成员关系是权威，不能为对齐账号去改历史 |
+| 账号上的班级**不存在** | 跳过 + warning 点名 | 补一条指向空气的记录等于把问题藏起来。这类学生要的是「重新入班到真实课堂」或「清掉班号」，属于人的决定，不该在启动时替人拍 |
+
+**刻意没做的两件事**：① 不自动清掉悬空的 `class_id`（课堂上一次被误删/库只恢复了一半时，
+自动清空等于把全校学生变成未分班，与「查不到账号不动任务」同一条理由）；② 不自动补建缺失的课堂
+（谁是这个班的老师无从推断）。线上那条 `xt-e2e-class` 就按这条口径留着报 warning，
+处理方式是后台建真实课堂后把学生入班，`set_class` 会覆盖掉旧值。
+
+#### 验收
+
+- 后端新增 11 条（`apps/api/tests/classrooms/test_classroom_withdrawal.py`）：退班后两处都清、
+  学生进不去课堂但账号可用、跨班退班 409 且不动数据、存量学生 `membershipClosed=false` 也能退、
+  非管理员 403、第 3 步失败回滚、在线状态与协助授权被清、重启后仍持久（sqlite 落盘）、
+  回填补录 / 跳过已有关系 / 报冲突 / 跳过不存在的班。
+- 前端新增 2 条（`apps/web/tests/classroom-membership.test.ts`）：withdraw 的 URL 与请求体、
+  409 的 detail 透传；同时把原来那条「不假装做了退班」的断言反过来，改成断言入口、二次确认与
+  `membershipClosed` 两种说法。
+- 全量：后端 **1111 passed**（基线 1100）、前端 **207/207**、`tsc` 干净。
+- 真机（本地副本库，非生产）：入班 → 退班 → 再退一次 409
+  （`该学生当前不在 class-demo（现在 未分班），不需要退班`）；落盘核对
+  `platform_users.class_id = None`、`classroom_memberships` 一条带 `left_at` 与原因、
+  `audit_records` 有 `classroom.member_withdrawn`。重启后回填幂等（仍是「补录 0 / 班级不存在 30」）。
