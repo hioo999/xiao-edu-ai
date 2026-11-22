@@ -1,0 +1,5610 @@
+[
+  {
+    "route": "/",
+    "role": "student",
+    "slug": "home",
+    "count": 8,
+    "items": [
+      {
+        "sel": "div.student-showcase__grid > a.showcase-card.showcase-card--0 > div.showcase-card__cover > b",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 48,
+        "risky": true
+      },
+      {
+        "sel": "div.student-showcase__grid > a.showcase-card.showcase-card--1 > div.showcase-card__cover > b",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 48,
+        "risky": true
+      },
+      {
+        "sel": "div.student-showcase__grid > a.showcase-card.showcase-card--2 > div.showcase-card__cover > b",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 48,
+        "risky": true
+      },
+      {
+        "sel": "div.student-showcase__grid > a.showcase-card.showcase-card--3 > div.showcase-card__cover > b",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 48,
+        "risky": true
+      },
+      {
+        "sel": "div.student-showcase__grid > a.showcase-card.showcase-card--0 > div.showcase-card__cover > b",
+        "text": "▶",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 48,
+        "risky": true
+      },
+      {
+        "sel": "div.student-showcase__grid > a.showcase-card.showcase-card--1 > div.showcase-card__cover > b",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 48,
+        "risky": true
+      },
+      {
+        "sel": "div.student-showcase__grid > a.showcase-card.showcase-card--2 > div.showcase-card__cover > b",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 48,
+        "risky": true
+      },
+      {
+        "sel": "div.student-showcase__grid > a.showcase-card.showcase-card--3 > div.showcase-card__cover > b",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 48,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/login",
+    "role": "anon",
+    "slug": "login",
+    "count": 2,
+    "items": [
+      {
+        "sel": "main.auth-page > section.auth-panel > div.auth-card > span.auth-card__mascot",
+        "text": "✦",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 23,
+        "risky": true
+      },
+      {
+        "sel": "section.auth-panel > div.auth-card > form > button",
+        "text": "进入我的创作岛  →",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(255,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 15,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/showcase",
+    "role": "student",
+    "slug": "showcase",
+    "count": 134,
+    "items": [
+      {
+        "sel": "main.showcase-module__wu3_Ha__page > section.showcase-module__wu3_Ha__toolbar > div.showcase-module__wu3_Ha__classRow > span.showcase-module__wu3_Ha__classLabel",
+        "text": "学科",
+        "fg": "rgb(113, 128, 155)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.95,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.showcase-module__wu3_Ha__page > section.showcase-module__wu3_Ha__toolbar > div.showcase-module__wu3_Ha__classRow > span.showcase-module__wu3_Ha__classLabel",
+        "text": "用途",
+        "fg": "rgb(113, 128, 155)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.95,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.showcase-module__wu3_Ha__page > section.showcase-module__wu3_Ha__toolbar > div.showcase-module__wu3_Ha__filterRow > label.showcase-module__wu3_Ha__gradeFilter",
+        "text": "适用年级全部年级3-4 年级5-6 年级",
+        "fg": "rgb(113, 128, 155)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.95,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.showcase-module__wu3_Ha__page > section.showcase-module__wu3_Ha__featuredSection > div.showcase-module__wu3_Ha__sectionHeading > p",
+        "text": "老师挑选的好点子，先从这里开始逛。",
+        "fg": "rgb(123, 137, 163)",
+        "bg": "rgb(244,250,253)",
+        "cr": 3.35,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__featuredCard > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet.showcase-module__wu3_Ha__coverCompact > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(253,254,255)",
+        "cr": 1.01,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.showcase-module__wu3_Ha__featuredGrid > a.showcase-module__wu3_Ha__featuredCard > div > span",
+        "text": "精选作品",
+        "fg": "rgb(231, 125, 66)",
+        "bg": "rgb(253,254,255)",
+        "cr": 2.81,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.showcase-module__wu3_Ha__featuredGrid > a.showcase-module__wu3_Ha__featuredCard > div > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(123, 137, 163)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.5,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__featuredCard > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet.showcase-module__wu3_Ha__coverCompact > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(253,254,255)",
+        "cr": 1.01,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.showcase-module__wu3_Ha__featuredGrid > a.showcase-module__wu3_Ha__featuredCard > div > span",
+        "text": "精选作品",
+        "fg": "rgb(231, 125, 66)",
+        "bg": "rgb(253,254,255)",
+        "cr": 2.81,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.showcase-module__wu3_Ha__featuredGrid > a.showcase-module__wu3_Ha__featuredCard > div > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(123, 137, 163)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.5,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__featuredCard > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet.showcase-module__wu3_Ha__coverCompact > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(253,254,255)",
+        "cr": 1.01,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.showcase-module__wu3_Ha__featuredGrid > a.showcase-module__wu3_Ha__featuredCard > div > span",
+        "text": "精选作品",
+        "fg": "rgb(231, 125, 66)",
+        "bg": "rgb(253,254,255)",
+        "cr": 2.81,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.showcase-module__wu3_Ha__featuredGrid > a.showcase-module__wu3_Ha__featuredCard > div > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(123, 137, 163)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.5,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__featuredCard > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet.showcase-module__wu3_Ha__coverCompact > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(253,254,255)",
+        "cr": 1.01,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.showcase-module__wu3_Ha__featuredGrid > a.showcase-module__wu3_Ha__featuredCard > div > span",
+        "text": "精选作品",
+        "fg": "rgb(231, 125, 66)",
+        "bg": "rgb(253,254,255)",
+        "cr": 2.81,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.showcase-module__wu3_Ha__featuredGrid > a.showcase-module__wu3_Ha__featuredCard > div > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(123, 137, 163)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.5,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.showcase-module__wu3_Ha__page > section.showcase-module__wu3_Ha__gallerySection > div.showcase-module__wu3_Ha__sectionHeading > p",
+        "text": "找到喜欢的作品，可以收藏起来慢慢研究。",
+        "fg": "rgb(123, 137, 163)",
+        "bg": "rgb(244,250,253)",
+        "cr": 3.35,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "图片创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "一只卡通小火箭飞过彩虹",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "第二版",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "图片创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "太空小猫",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "做一个海底世界网页",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "图片创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "太空小猫",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "视频创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-5 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "一支神笔画出明亮的彩虹，适合儿童奇幻故事。",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "视频创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-4 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "一本魔法书缓缓翻开，发出温暖的光。",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "第一版",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "图片创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "太空小猫",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "第二版",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "视频创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "4-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "森林中的城堡在夜晚亮起金色灯光。",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "第一版",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span",
+        "text": "网页创作",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/gallery",
+    "role": "student",
+    "slug": "gallery",
+    "count": 168,
+    "items": [
+      {
+        "sel": "main.showcase-module__wu3_Ha__page > section.showcase-module__wu3_Ha__toolbar > div.showcase-module__wu3_Ha__classRow > span.showcase-module__wu3_Ha__classLabel",
+        "text": "学科",
+        "fg": "rgb(113, 128, 155)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.95,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.showcase-module__wu3_Ha__page > section.showcase-module__wu3_Ha__toolbar > div.showcase-module__wu3_Ha__classRow > span.showcase-module__wu3_Ha__classLabel",
+        "text": "用途",
+        "fg": "rgb(113, 128, 155)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.95,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.showcase-module__wu3_Ha__page > section.showcase-module__wu3_Ha__gallerySection > div.showcase-module__wu3_Ha__sectionHeading > p",
+        "text": "共 34 件 · 点击卡片即可打开",
+        "fg": "rgb(123, 137, 163)",
+        "bg": "rgb(244,250,253)",
+        "cr": 3.35,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "玉兔登月记",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "web-世说新语-xiao",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "植物大战僵尸_一年级数学大作战_3D增强版",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "web-一年级数学-xiao",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "汉字探险岛",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "pride-and-prejudice",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "1 场景歌",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "西游记81难剧本闯关",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "snake-game",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "班级宠物养成积分系统_v2",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "山形解码：无人机测绘与等高线探究",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "tank-battle",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > span.showcase-module__wu3_Ha__playBadge",
+        "text": "▶",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(139,146,165)",
+        "cr": 3.11,
+        "need": 4.5,
+        "size": 16,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-5 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "一支神笔画出明亮的彩虹，适合儿童奇幻故事。",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "super-mario",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "极地救援·温度小英雄",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_blue > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "web-广西英语-5年级",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > span.showcase-module__wu3_Ha__playBadge",
+        "text": "▶",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(139,146,165)",
+        "cr": 3.11,
+        "need": 4.5,
+        "size": 16,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-4 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "一本魔法书缓缓翻开，发出温暖的光。",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "树木朋友大闯关",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "龟兔赛跑终极版",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "3D 太阳系",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "web-古诗文旅行-xiao",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "飞天梦·时间轴宣讲卡_修改版",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "植物大战僵尸_一年级数学大作战_3D增强版 (1)",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "3D通电螺线管磁场模拟器",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "tower-defense",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "web-AI识别展台-xiao",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_pink > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "唤醒沉睡千年的声音-埙的故事-互动闯关",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "木兰诗-离线单文件",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "小学语文 · 易错读音字词·抢答大作战 教学游戏",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_mint > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "sanguo-defense",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > span.showcase-module__wu3_Ha__playBadge",
+        "text": "▶",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(139,146,165)",
+        "cr": 3.11,
+        "need": 4.5,
+        "size": 16,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "4-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "森林中的城堡在夜晚亮起金色灯光。",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "小蝌蚪找妈妈_池塘探险剧场",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "web-水浒外传-xiao",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_amber > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > span.gallery-module__V1A5-W__coverIcon",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 3,
+        "size": 42,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > strong.gallery-module__V1A5-W__coverTitle",
+        "text": "index",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 17,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cover.showcase-module__wu3_Ha__cover_violet > div.showcase-module__wu3_Ha__coverPlaceholder > small",
+        "text": "网页作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > div.showcase-module__wu3_Ha__cardMeta > span",
+        "text": "3-6 年级",
+        "fg": "rgb(125, 139, 164)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "article.showcase-module__wu3_Ha__card > a.showcase-module__wu3_Ha__cardMain > div.showcase-module__wu3_Ha__cardBody > p",
+        "text": "教师导入的 PBL 项目作品",
+        "fg": "rgb(117, 133, 161)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.72,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.showcase-module__wu3_Ha__page > section.gallery-module__V1A5-W__cta > div > span",
+        "text": "登录后用一句话，就能做出属于你的网页、图片和故事。",
+        "fg": "rgb(104, 121, 155)",
+        "bg": "rgb(253,254,255)",
+        "cr": 4.33,
+        "need": 4.5,
+        "size": 14,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/gallery/asset-c0fc846728f9",
+    "role": "student",
+    "slug": "gallery-detail",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/works/asset-fb9c7daf9d3a",
+    "role": "student",
+    "slug": "work-detail",
+    "count": 4,
+    "items": [
+      {
+        "sel": "div.work-detail-page__layout > section.work-detail__preview > div.work-detail__cover > strong",
+        "text": "⌘",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(253,254,255)",
+        "cr": 1.01,
+        "need": 3,
+        "size": 108,
+        "risky": true
+      },
+      {
+        "sel": "div.work-detail-page__layout > section.work-detail__preview > div.work-detail__cover > small",
+        "text": "作品预览",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(253,254,255)",
+        "cr": 1.01,
+        "need": 4.5,
+        "size": 13.3333,
+        "risky": true
+      },
+      {
+        "sel": "main.work-detail-page > div.work-detail-page__layout > article.work-detail__content > p.work-detail__student",
+        "text": "✦ 小小创作者 · 适合 3-6 年级",
+        "fg": "rgb(121, 135, 166)",
+        "bg": "rgb(253,254,255)",
+        "cr": 3.57,
+        "need": 4.5,
+        "size": 16,
+        "risky": true
+      },
+      {
+        "sel": "article.work-detail__content > section > div.work-comment-list > p.work-comment-empty",
+        "text": "老师点评会出现在这里；喜欢这件作品可以点一颗小心心。",
+        "fg": "rgb(139, 153, 181)",
+        "bg": "rgb(253,254,255)",
+        "cr": 2.85,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/workspace/chat",
+    "role": "student",
+    "slug": "workspace-chat",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/workspace/html",
+    "role": "student",
+    "slug": "workspace-html",
+    "count": 1,
+    "items": [
+      {
+        "sel": "section.workspace-grid > aside.chat-panel > div.panel-heading.panel-heading--chat > span.panel-heading__title",
+        "text": "当前网页",
+        "fg": "rgb(123, 139, 169)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 12.5,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/workspace/image",
+    "role": "student",
+    "slug": "workspace-image",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/workspace/music",
+    "role": "student",
+    "slug": "workspace-music",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/workspace/video",
+    "role": "student",
+    "slug": "workspace-video",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/agents",
+    "role": "student",
+    "slug": "agents",
+    "count": 2,
+    "items": [
+      {
+        "sel": "div.student-agent-layout > section.student-agent-editor > label > small",
+        "text": "每次创作都会使用这里的指令，并延续当前对话。",
+        "fg": "rgb(126, 139, 162)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 10.8333,
+        "risky": true
+      },
+      {
+        "sel": "div.student-agent-layout > section.student-agent-editor > label > small",
+        "text": "图片、歌曲和视频使用老师在后台开启的对应能力，视频时长由老师设定。",
+        "fg": "rgb(126, 139, 162)",
+        "bg": "rgb(254,255,255)",
+        "cr": 3.43,
+        "need": 4.5,
+        "size": 10.8333,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/inspiration",
+    "role": "student",
+    "slug": "inspiration",
+    "count": 16,
+    "items": [
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--html > div.feature-card__topline > span.feature-card__number",
+        "text": "入门",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--html > div.feature-card__topline > span.feature-card__number",
+        "text": "进阶",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--html > div.feature-card__topline > span.feature-card__number",
+        "text": "入门",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--html > div.feature-card__topline > span.feature-card__number",
+        "text": "挑战",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--image > div.feature-card__topline > span.feature-card__number",
+        "text": "入门",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--image > div.feature-card__topline > span.feature-card__number",
+        "text": "进阶",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--image > div.feature-card__topline > span.feature-card__number",
+        "text": "进阶",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--music > div.feature-card__topline > span.feature-card__number",
+        "text": "入门",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--music > div.feature-card__topline > span.feature-card__number",
+        "text": "进阶",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--music > div.feature-card__topline > span.feature-card__number",
+        "text": "挑战",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--text > div.feature-card__topline > span.feature-card__number",
+        "text": "入门",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--text > div.feature-card__topline > span.feature-card__number",
+        "text": "进阶",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--text > div.feature-card__topline > span.feature-card__number",
+        "text": "挑战",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--video > div.feature-card__topline > span.feature-card__number",
+        "text": "入门",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--video > div.feature-card__topline > span.feature-card__number",
+        "text": "进阶",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.student-home__grid > article.feature-card.feature-card--video > div.feature-card__topline > span.feature-card__number",
+        "text": "挑战",
+        "fg": "rgb(148, 163, 184)",
+        "bg": "rgb(254,255,255)",
+        "cr": 2.56,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/projects",
+    "role": "student",
+    "slug": "projects",
+    "count": 5,
+    "items": [
+      {
+        "sel": "html > body > main.catalog-shell.catalog-shell--topbar > p.example-note",
+        "text": "作品夹正在等你的第一个作品。先看看平台准备的示例作品，登录后你的新作品会自动出现",
+        "fg": "rgb(114, 131, 164)",
+        "bg": "rgb(244,250,253)",
+        "cr": 3.63,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.project-list > article.project-row > div.project-info > span",
+        "text": "示例作品 · 网页",
+        "fg": "rgb(103, 232, 249)",
+        "bg": "rgb(254,254,255)",
+        "cr": 1.44,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.project-list > article.project-row > div.project-info > span",
+        "text": "示例作品 · 图片",
+        "fg": "rgb(103, 232, 249)",
+        "bg": "rgb(254,254,255)",
+        "cr": 1.44,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.project-list > article.project-row > div.project-info > span",
+        "text": "示例作品 · 音乐",
+        "fg": "rgb(103, 232, 249)",
+        "bg": "rgb(254,254,255)",
+        "cr": 1.44,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.project-list > article.project-row > div.project-info > span",
+        "text": "示例作品 · 视频",
+        "fg": "rgb(103, 232, 249)",
+        "bg": "rgb(254,254,255)",
+        "cr": 1.44,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/courses",
+    "role": "student",
+    "slug": "courses",
+    "count": 3,
+    "items": [
+      {
+        "sel": "html > body > main.catalog-shell.catalog-shell--topbar > p.example-note",
+        "text": "这里会出现老师发布给你的课程。下面是平台准备的示例课程，登录学生账号后可继续学习",
+        "fg": "rgb(114, 131, 164)",
+        "bg": "rgb(244,250,253)",
+        "cr": 3.63,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.catalog-shell.catalog-shell--topbar > div.course-grid > article.course-card.course-card--cyan > span",
+        "text": "3 个学习步骤",
+        "fg": "rgb(103, 232, 249)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1.45,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.catalog-shell.catalog-shell--topbar > div.course-grid > article.course-card.course-card--violet > span",
+        "text": "3 个学习步骤",
+        "fg": "rgb(103, 232, 249)",
+        "bg": "rgb(254,255,255)",
+        "cr": 1.45,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/assets",
+    "role": "student",
+    "slug": "assets",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/student/reports",
+    "role": "student",
+    "slug": "student-reports",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/play",
+    "role": "student",
+    "slug": "play",
+    "count": 4,
+    "items": [
+      {
+        "sel": "body > main.game-hub > header.game-hub__header > a.game-hub__back",
+        "text": "← 回到网页创作",
+        "fg": "rgb(100, 119, 157)",
+        "bg": "rgb(244,250,253)",
+        "cr": 4.27,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.game-hub > section.game-hub__hero > div > p",
+        "text": "HTML 创作小站 · GAME LAB",
+        "fg": "rgb(255, 119, 146)",
+        "bg": "rgb(244,250,253)",
+        "cr": 2.4,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.game-hub > section.game-hub__hero > div > strong",
+        "text": "先打开一个游戏，观察它怎么动、怎么得分，再用一句话做出属于你的网页小游戏！",
+        "fg": "rgb(113, 130, 160)",
+        "bg": "rgb(244,250,253)",
+        "cr": 3.69,
+        "need": 4.5,
+        "size": 15,
+        "risky": true
+      },
+      {
+        "sel": "main.game-hub > section.game-hub__hero > div.game-hub__mascot > i",
+        "text": "✨",
+        "fg": "rgb(255, 201, 86)",
+        "bg": "rgb(244,250,253)",
+        "cr": 1.45,
+        "need": 3,
+        "size": 31,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/teacher",
+    "role": "teacher",
+    "slug": "teacher-home",
+    "count": 11,
+    "items": [
+      {
+        "sel": "main.teacher-shell > div.teacher-overview-grid > article > p",
+        "text": "0 名学生在线 · 0 人需要帮助",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(244,250,253)",
+        "cr": 3.74,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.teacher-shell > div.teacher-overview-grid > article > p",
+        "text": "审核通过后可进入学生作品展示墙",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(244,250,253)",
+        "cr": 3.74,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.teacher-shell > div.teacher-overview-grid > article > p",
+        "text": "可继续编辑、发布或导出课程资料",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(244,250,253)",
+        "cr": 3.74,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.backoffice-nav-grid > a > div > p",
+        "text": "快速查看今天的教学安排。",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(254,254,255)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.backoffice-nav-grid > a > div > p",
+        "text": "管理班级、学生和课堂状态。",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(254,254,255)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.backoffice-nav-grid > a > div > p",
+        "text": "查看在线状态和辅导需求。",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(254,254,255)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.backoffice-nav-grid > a > div > p",
+        "text": "创建和编辑 AI 课程。",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(254,254,255)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.backoffice-nav-grid > a > div > p",
+        "text": "编排步骤、任务和挑战。",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(254,254,255)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.backoffice-nav-grid > a > div > p",
+        "text": "审核学生生成内容和分享。",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(254,254,255)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.backoffice-nav-grid > a > div > p",
+        "text": "查看班级和学生成长数据。",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(254,254,255)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.backoffice-nav-grid > a > div > p",
+        "text": "导出课程、作品和报告。",
+        "fg": "rgb(113, 129, 158)",
+        "bg": "rgb(254,254,255)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/teacher/classroom",
+    "role": "teacher",
+    "slug": "teacher-classroom",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/classes",
+    "role": "teacher",
+    "slug": "teacher-classes",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/courses",
+    "role": "teacher",
+    "slug": "teacher-courses",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/flows",
+    "role": "teacher",
+    "slug": "teacher-flows",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/review",
+    "role": "teacher",
+    "slug": "teacher-review",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/reports",
+    "role": "teacher",
+    "slug": "teacher-reports",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/exports",
+    "role": "teacher",
+    "slug": "teacher-exports",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin",
+    "role": "admin",
+    "slug": "admin-home",
+    "count": 9,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__header > div.admin-section__toolbar > a.admin-primary-button",
+        "text": "去配置",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.capability-status-grid > article > small",
+        "text": "学生可正常创作",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(239,244,247)",
+        "cr": 3.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.capability-status-grid > article > b.is-missing",
+        "text": "待配置",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(239,244,247)",
+        "cr": 4.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.capability-status-grid > article > small",
+        "text": "学生端会提示老师配置",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(239,244,247)",
+        "cr": 3.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.capability-status-grid > article > b.is-missing",
+        "text": "待配置",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(239,244,247)",
+        "cr": 4.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.capability-status-grid > article > small",
+        "text": "学生端会提示老师配置",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(239,244,247)",
+        "cr": 3.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.capability-status-grid > article > b.is-missing",
+        "text": "待配置",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(239,244,247)",
+        "cr": 4.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.capability-status-grid > article > small",
+        "text": "学生端会提示老师配置",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(239,244,247)",
+        "cr": 3.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/organizations",
+    "role": "admin",
+    "slug": "admin-orgs",
+    "count": 6,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-page-layout__body > div.admin-tabs > button > b",
+        "text": "61",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "批量创建",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > form.settings-form > div.admin-wide-field > button.admin-primary-button",
+        "text": "创建账号",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__content > form.settings-form > button.admin-primary-button",
+        "text": "生成并预览结果",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-pagination > div.admin-pagination__pages > button.is-active",
+        "text": "1",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/users",
+    "role": "admin",
+    "slug": "admin-users",
+    "count": 5,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "账号目录61",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-page-layout__body > div.admin-tabs > button.is-active > b",
+        "text": "61",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(246,249,250)",
+        "cr": 1.06,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div > span > span > span.status-chip.status-chip--muted",
+        "text": "已停用",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,232,234)",
+        "cr": 4.43,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-pagination > div.admin-pagination__pages > button.is-active",
+        "text": "1",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/providers",
+    "role": "admin",
+    "slug": "admin-providers",
+    "count": 19,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > header.admin-page-layout__header > div.admin-page-layout__actions > a.admin-secondary-button",
+        "text": "查看调用记录",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "供应商与模型",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-capability-grid > button.admin-capability.is-active > span.admin-capability__body > em",
+        "text": "deepseek",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(251,252,253)",
+        "cr": 3.76,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-capability-grid > button.admin-capability > span.admin-capability__body > em",
+        "text": "未选择服务商",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(243,247,249)",
+        "cr": 3.58,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-capability-grid > button.admin-capability > span.status-chip.admin-capability__count.status-chip--warn",
+        "text": "待配置",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-capability-grid > button.admin-capability > span.admin-capability__body > em",
+        "text": "未选择服务商",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(243,247,249)",
+        "cr": 3.58,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-capability-grid > button.admin-capability > span.status-chip.admin-capability__count.status-chip--warn",
+        "text": "待配置",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-capability-grid > button.admin-capability > span.admin-capability__body > em",
+        "text": "未选择服务商",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(243,247,249)",
+        "cr": 3.58,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-capability-grid > button.admin-capability > span.status-chip.admin-capability__count.status-chip--warn",
+        "text": "待配置",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-split.admin-split--aside-left > div.admin-slot-list > button.admin-slot > span.status-chip",
+        "text": "空",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.47,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-split.admin-split--aside-left > div.admin-slot-list > button.admin-slot > span.status-chip",
+        "text": "空",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.47,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-split.admin-split--aside-left > div.admin-form-panel > div.admin-tabs > button.is-active",
+        "text": "服务商预设",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(248,250,251)",
+        "cr": 1.04,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-form-panel > div.admin-field-grid > label.admin-field.admin-field--wide > span.admin-field__hint",
+        "text": "选择已有模型，或手动添加服务商提供的模型名称",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(241,245,247)",
+        "cr": 3.53,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-form-panel > div.admin-field-grid > label.admin-field.admin-field--wide > span.admin-field__hint",
+        "text": "仅加密保存，保存后不会再显示",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(241,245,247)",
+        "cr": 3.53,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-split.admin-split--aside-left > div.admin-form-panel > div.admin-form-actions > button.admin-primary-button",
+        "text": "确认配置",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(241,245,247)",
+        "cr": 1.1,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-split.admin-split--aside-left > div.admin-form-panel > p.admin-field__hint",
+        "text": "安全说明：学生与老师不会接触 API Key，密钥只以加密形式保存在服务端。",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(241,245,247)",
+        "cr": 3.53,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__toolbar > div.admin-stat-inline > span > b.is-warning",
+        "text": "3",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(230,238,242)",
+        "cr": 4.18,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-pagination > div.admin-pagination__pages > button.is-active",
+        "text": "1",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/quotas",
+    "role": "admin",
+    "slug": "admin-quotas",
+    "count": 7,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > header.admin-page-layout__header > div.admin-page-layout__actions > a.admin-secondary-button",
+        "text": "查看调用记录",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "额度与积分",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__header > div.admin-section__toolbar > div.admin-toolbar > button.admin-primary-button",
+        "text": "发放积分",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-log-table > div > span > span.log-warning",
+        "text": "failed",
+        "fg": "rgb(183, 121, 31)",
+        "bg": "rgb(243,247,249)",
+        "cr": 3.37,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-log-table > div > span > span.log-success",
+        "text": "succeeded",
+        "fg": "rgb(22, 138, 85)",
+        "bg": "rgb(243,247,249)",
+        "cr": 4.05,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-log-table > div > span > span.log-success",
+        "text": "succeeded",
+        "fg": "rgb(22, 138, 85)",
+        "bg": "rgb(243,247,249)",
+        "cr": 4.05,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/moderation",
+    "role": "admin",
+    "slug": "admin-moderation",
+    "count": 4,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "策略与检测",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__content > div.settings-form > button.admin-primary-button",
+        "text": "保存策略",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__content > div.settings-form > button.admin-primary-button",
+        "text": "开始检测",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/audit",
+    "role": "admin",
+    "slug": "admin-audit",
+    "count": 4,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "审计日志",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__header > div.admin-section__toolbar > button.admin-primary-button",
+        "text": "导出全部 CSV",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-pagination > div.admin-pagination__pages > button.is-active",
+        "text": "1",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/operations",
+    "role": "admin",
+    "slug": "admin-operations",
+    "count": 4,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > header.admin-page-layout__header > div.admin-page-layout__actions > a.admin-secondary-button",
+        "text": "查看调用记录",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "系统运行时",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__header > div.admin-section__toolbar > div.admin-toolbar > button.admin-primary-button",
+        "text": "刷新状态",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/showcase",
+    "role": "admin",
+    "slug": "admin-showcase",
+    "count": 10,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > header.admin-page-layout__header > div.admin-page-layout__actions > button.admin-primary-button",
+        "text": "添加作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "作品列表50",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-page-layout__body > div.admin-tabs > button.is-active > b",
+        "text": "50",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(246,249,250)",
+        "cr": 1.06,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__content > div.admin-heading-actions > span.status-chip.status-chip--muted",
+        "text": "每行 4 件",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(217,224,228)",
+        "cr": 4.1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__content > div.admin-heading-actions > span.status-chip.status-chip--muted",
+        "text": "共 2 行",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(217,224,228)",
+        "cr": 4.1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__content > div.admin-heading-actions > span.status-chip.status-chip--muted",
+        "text": "精选优先",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(217,224,228)",
+        "cr": 4.1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__content > div.admin-heading-actions > span.status-chip.status-chip--muted",
+        "text": "全部类型",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(217,224,228)",
+        "cr": 4.1,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div > span > span > span.status-chip.status-chip--warn",
+        "text": "待处理",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-pagination > div.admin-pagination__pages > button.is-active",
+        "text": "1",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/courses",
+    "role": "admin",
+    "slug": "admin-courses",
+    "count": 6,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > header.admin-page-layout__header > div.admin-page-layout__actions > button.admin-primary-button",
+        "text": "上传课件",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "课程管理0",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-page-layout__body > div.admin-tabs > button.is-active > b",
+        "text": "0",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(246,249,250)",
+        "cr": 1.06,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-page-layout__body > div.admin-tabs > button > b",
+        "text": "0",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__header > div.admin-section__toolbar > button.admin-primary-button",
+        "text": "新建课程",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/classrooms",
+    "role": "admin",
+    "slug": "admin-classrooms",
+    "count": 3,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > header.admin-page-layout__header > div.admin-page-layout__actions > button.admin-primary-button",
+        "text": "新建课堂",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-log-table > div > span > span",
+        "text": "—",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(243,247,249)",
+        "cr": 3.58,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/assets",
+    "role": "admin",
+    "slug": "admin-assets",
+    "count": 68,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > header.admin-page-layout__header > div.admin-page-layout__actions > button.admin-primary-button",
+        "text": "添加作品",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-page-layout__body > div.admin-tabs > button > b",
+        "text": "50",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "批量导入",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__header > div.admin-section__toolbar > a.admin-primary-button",
+        "text": "上传课件",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "section.admin-section.admin-panel > div.admin-section__content > div.settings-form > button.admin-primary-button",
+        "text": "添加到作品库",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div > span > span > span.status-chip.status-chip--warn",
+        "text": "待处理",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "无封面",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip.status-chip--warn",
+        "text": "缺简介",
+        "fg": "rgb(162, 96, 63)",
+        "bg": "rgb(236,228,223)",
+        "cr": 3.91,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "span > span > span.admin-inline-actions > span.status-chip",
+        "text": "历史标题",
+        "fg": "rgb(93, 109, 100)",
+        "bg": "rgb(228,233,234)",
+        "cr": 4.49,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > div.admin-pagination > div.admin-pagination__pages > button.is-active",
+        "text": "1",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/jobs",
+    "role": "admin",
+    "slug": "admin-jobs",
+    "count": 3,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > header.admin-page-layout__header > div.admin-page-layout__actions > a.admin-secondary-button",
+        "text": "查看调用记录",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "生成任务",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/agents",
+    "role": "admin",
+    "slug": "admin-agents",
+    "count": 2,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > header.admin-page-layout__header > div.admin-page-layout__actions > button.admin-primary-button",
+        "text": "新建智能体",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/inspiration",
+    "role": "admin",
+    "slug": "admin-inspiration",
+    "count": 2,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > form.settings-form > div.admin-wide-field.admin-heading-actions > button.admin-primary-button",
+        "text": "发布灵感卡",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/settings",
+    "role": "admin",
+    "slug": "admin-settings",
+    "count": 3,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "基础设置",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "div.admin-section__content > form.settings-form > div.admin-wide-field > button.admin-primary-button",
+        "text": "保存系统设置",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(230,238,242)",
+        "cr": 1.17,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/polish",
+    "role": "admin",
+    "slug": "admin-polish",
+    "count": 12,
+    "items": [
+      {
+        "sel": "section.admin-main > header.admin-topbar > div.admin-topbar__actions > span.admin-avatar",
+        "text": "管",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(244,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "main.admin-page.admin-page-layout > div.admin-page-layout__body > div.admin-tabs > button.is-active",
+        "text": "提示词模板",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(243,247,249)",
+        "cr": 1.08,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "article.admin-form-panel > div.admin-field-grid > label.admin-field.admin-field--wide > small.admin-field__hint",
+        "text": "告诉模型如何处理学生输入，支持多段文字和换行。",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(241,245,247)",
+        "cr": 3.53,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div > article.admin-form-panel > div.admin-inline-actions > button.admin-primary-button",
+        "text": "保存模板",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(241,245,247)",
+        "cr": 1.1,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "article.admin-form-panel > div.admin-field-grid > label.admin-field.admin-field--wide > small.admin-field__hint",
+        "text": "告诉模型如何处理学生输入，支持多段文字和换行。",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(241,245,247)",
+        "cr": 3.53,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div > article.admin-form-panel > div.admin-inline-actions > button.admin-primary-button",
+        "text": "保存模板",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(241,245,247)",
+        "cr": 1.1,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "article.admin-form-panel > div.admin-field-grid > label.admin-field.admin-field--wide > small.admin-field__hint",
+        "text": "告诉模型如何处理学生输入，支持多段文字和换行。",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(241,245,247)",
+        "cr": 3.53,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div > article.admin-form-panel > div.admin-inline-actions > button.admin-primary-button",
+        "text": "保存模板",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(241,245,247)",
+        "cr": 1.1,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "article.admin-form-panel > div.admin-field-grid > label.admin-field.admin-field--wide > small.admin-field__hint",
+        "text": "告诉模型如何处理学生输入，支持多段文字和换行。",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(241,245,247)",
+        "cr": 3.53,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div > article.admin-form-panel > div.admin-inline-actions > button.admin-primary-button",
+        "text": "保存模板",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(241,245,247)",
+        "cr": 1.1,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      },
+      {
+        "sel": "article.admin-form-panel > div.admin-field-grid > label.admin-field.admin-field--wide > small.admin-field__hint",
+        "text": "告诉模型如何处理学生输入，支持多段文字和换行。",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(241,245,247)",
+        "cr": 3.53,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      },
+      {
+        "sel": "div > article.admin-form-panel > div.admin-inline-actions > button.admin-primary-button",
+        "text": "保存模板",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(241,245,247)",
+        "cr": 1.1,
+        "need": 4.5,
+        "size": 13,
+        "risky": true
+      }
+    ]
+  },
+  {
+    "route": "/admin/sign-in",
+    "role": "anon",
+    "slug": "admin-signin",
+    "count": 2,
+    "items": [
+      {
+        "sel": "main.auth-page.auth-page--admin > section.auth-illustration > a.auth-illustration__brand > span",
+        "text": "✦",
+        "fg": "rgb(255, 255, 255)",
+        "bg": "rgb(234,240,239)",
+        "cr": 1.15,
+        "need": 4.5,
+        "size": 16,
+        "risky": true
+      },
+      {
+        "sel": "body > main.auth-page.auth-page--admin > section.auth-illustration > p.auth-illustration__footer",
+        "text": "和 AI 伙伴一起，完成今天的小小创作。",
+        "fg": "rgb(119, 133, 124)",
+        "bg": "rgb(234,240,239)",
+        "cr": 3.35,
+        "need": 4.5,
+        "size": 12,
+        "risky": true
+      }
+    ]
+  }
+]

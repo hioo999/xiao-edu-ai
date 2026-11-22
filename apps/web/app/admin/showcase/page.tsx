@@ -216,7 +216,7 @@ export default function ShowcaseAdminPage() {
       render: (work) => (
         <span>
           <strong style={{ fontWeight: 500 }}>{work.title}</strong>
-          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 11 }}>{work.assetId}</small>
+          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 12 }}>{work.assetId}</small>
         </span>
       ),
     },
@@ -232,7 +232,7 @@ export default function ShowcaseAdminPage() {
             {stateLabels[work.reviewState] ?? work.reviewState}
           </span>
           {work.reviewState === "rejected" && work.reviewNote
-            ? <small style={{ display: "block", marginTop: 4, color: "var(--adm-label-2)", fontSize: 11 }} title={work.reviewNote}>下架原因：{work.reviewNote}</small>
+            ? <small style={{ display: "block", marginTop: 4, color: "var(--adm-label-2)", fontSize: 12 }} title={work.reviewNote}>下架原因：{work.reviewNote}</small>
             : null}
         </span>
       ),

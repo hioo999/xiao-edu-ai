@@ -167,7 +167,7 @@ export default function ClassroomsPage() {
       render: (row) => (
         <span>
           <strong style={{ fontWeight: 500 }}>{row.classId}</strong>
-          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 11, marginTop: 2 }}>{row.teacherCount} 位教师</small>
+          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 12, marginTop: 2 }}>{row.teacherCount} 位教师</small>
         </span>
       ),
     },

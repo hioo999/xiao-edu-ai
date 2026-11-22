@@ -55,8 +55,8 @@
   padding: 6px 10px;
   border-radius: 999px;
   color: #fff;
-  background: rgba(48, 38, 94, .72);
-  font-size: 11px;
+  background: rgba(48, 38, 94, .82);
+  font-size: 12px;
   font-weight: 900;
   letter-spacing: .02em;
   backdrop-filter: blur(8px);
@@ -279,7 +279,7 @@
   margin-top: 14px;
   padding: 12px 14px;
   border-radius: 14px;
-  color: #6b7a99;
+  color: #5c6b85;
   background: #fff8e6;
   font-size: 13px;
   line-height: 1.7;

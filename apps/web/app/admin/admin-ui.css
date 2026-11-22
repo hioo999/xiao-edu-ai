@@ -55,7 +55,7 @@
   --adm-sage: #a9c4b2;
   --adm-warm: #c98a5f;
 
-  --adm-fs-caption2: 11px;
+  --adm-fs-caption2: 12px;
   --adm-fs-caption1: 12px;
   --adm-fs-footnote: 13px;
   --adm-fs-subhead: 15px;
@@ -279,15 +279,15 @@
   top: 50%;
   right: 8px;
   transform: translateY(-50%);
-  min-width: 18px;
+  min-width: 20px;
   padding: 0 5px;
   border-radius: 999px;
   background: var(--adm-orange);
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 18px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -419,7 +419,7 @@
 
 .admin-live-dot {
   display: inline-flex;
-  height: 28px;
+  height: 32px;
   align-items: center;
   gap: 7px;
   padding: 0 12px;
@@ -453,18 +453,25 @@
 
 .admin-user-label {
   display: inline-flex;
+  min-height: 32px;
   align-items: center;
   gap: 5px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
   color: var(--adm-label-2);
+  background: transparent;
+  font: inherit;
   font-size: var(--adm-fs-caption1);
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .admin-avatar {
   display: grid;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   place-items: center;
   border-radius: 50%;
   color: #fff;
@@ -475,7 +482,7 @@
 
 .admin-logout {
   display: inline-flex;
-  height: 28px;
+  height: 32px;
   align-items: center;
   gap: 5px;
   padding: 0 12px;
@@ -498,7 +505,7 @@
 /* 主题开关：默认明亮，点一下切暗；窄屏只留图标 */
 .admin-theme-toggle {
   display: inline-flex;
-  height: 28px;
+  height: 32px;
   align-items: center;
   gap: 5px;
   padding: 0 12px;
@@ -525,7 +532,7 @@
 
 @media (max-width: 560px) {
   .admin-theme-toggle {
-    width: 28px;
+    width: 32px;
     justify-content: center;
     padding: 0;
   }
@@ -1163,7 +1170,7 @@
 .admin-log-table > div > span:last-child button,
 .admin-log-table > div > span:last-child a {
   display: inline-flex;
-  height: 28px;
+  height: 32px;
   align-items: center;
   padding: 0 10px;
   border: 1px solid rgba(60, 80, 70, 0.14);
@@ -1804,8 +1811,8 @@
 }
 
 .admin-pagination__pages button {
-  min-width: 30px;
-  height: 30px;
+  min-width: 32px;
+  height: 32px;
   padding: 0 9px;
   border: 1px solid rgba(60, 80, 70, 0.12);
   border-radius: 999px;
@@ -3086,7 +3093,7 @@
 }
 
 .admin-mini-row__actions .admin-button--quiet {
-  height: 28px;
+  height: 32px;
   padding: 0 10px;
   font-size: var(--adm-fs-caption1);
 }
@@ -3446,3 +3453,49 @@
   border-color: rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.07);
 }
+
+/* 窄屏表格：常显细滚动条，让「可以左右滑」这件事看得见 */
+@media (max-width: 900px) {
+  .admin-log-table {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(31, 77, 58, 0.34) transparent;
+  }
+  .admin-log-table::-webkit-scrollbar { height: 8px; }
+  .admin-log-table::-webkit-scrollbar-track { background: transparent; }
+  .admin-log-table::-webkit-scrollbar-thumb {
+    border-radius: 99px;
+    background: rgba(31, 77, 58, 0.3);
+  }
+  .admin-log-table::-webkit-scrollbar-thumb:hover { background: rgba(31, 77, 58, 0.45); }
+}
+
+/* 窄屏提示：表格是横向可滚的，但 macOS 的滚动条默认不显示，
+   不写这一句用户会以为「状态/操作」这两列不存在。 */
+.admin-scroll-hint { display: none; }
+
+@media (max-width: 900px) {
+  .admin-scroll-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 0 8px;
+    padding: 7px 12px;
+    border: 1px dashed rgba(31, 77, 58, 0.22);
+    border-radius: 999px;
+    color: var(--adm-label-2);
+    background: rgba(255, 255, 255, 0.6);
+    font-size: var(--adm-fs-caption2);
+  }
+}
+
+/* 同上：后台表格里的 <small> 承载 ID、时间等次级信息，不能低于 12px */
+.admin-shell small { font-size: max(12px, 0.86em); }
+
+/* 窄屏只剩头像和角色字，按钮会被压到 24px 宽 */
+@media (max-width: 900px) {
+  .admin-user-label { min-width: 32px; justify-content: center; }
+}
+
+/* 空态里的文字入口（去作品管理 →） */
+.admin-empty-action a,
+.admin-empty-action button { display: inline-flex; align-items: center; min-height: 32px; }

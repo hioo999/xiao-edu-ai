@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 
 import { WORK_PURPOSES, WORK_SUBJECTS } from "../../src/api-client";
 import { fetchGalleryWorks, GalleryWork, galleryMediaUrl } from "../../src/gallery";
-import { resolveWorkCover, videoFrameSrc, workIntroText } from "../../src/work-cover";
+import { resolveWorkCover, videoFrameSrc, workCoverHue, workIntroText } from "../../src/work-cover";
 import styles from "../showcase/showcase.module.css";
 import detail from "./gallery.module.css";
 
@@ -49,8 +50,12 @@ function Cover({ work }: { work: GalleryWork }) {
   const tone = coverTone(work);
   const cover = resolveWorkCover(work);
   const source = galleryMediaUrl(cover.source);
+  const placeholderHue = source ? null : workCoverHue(`${work.assetId}${work.title}`);
   return (
-    <div className={`${styles.cover} ${styles[`cover_${tone}`]}`}>
+    <div
+      className={`${styles.cover} ${styles[`cover_${tone}`]}`}
+      style={placeholderHue === null ? undefined : ({ "--cover-hue": `${placeholderHue}deg` } as CSSProperties)}
+    >
       {cover.layer === "video-frame" ? (
         <video
           className={detail.coverVideo}

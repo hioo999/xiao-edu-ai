@@ -457,7 +457,7 @@ export default function CoursesAdminPage() {
       render: (course) => (
         <span>
           <strong style={{ fontWeight: 500 }}>{course.title}</strong>
-          {course.summary && <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 11 }}>{course.summary}</small>}
+          {course.summary && <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 12 }}>{course.summary}</small>}
         </span>
       ),
     },
@@ -509,7 +509,7 @@ export default function CoursesAdminPage() {
       render: (course) => (
         <span>
           <strong style={{ fontWeight: 500 }}>{course.title}</strong>
-          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 11 }}>{course.summary || "无简介"}</small>
+          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 12 }}>{course.summary || "无简介"}</small>
         </span>
       ),
     },

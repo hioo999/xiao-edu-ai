@@ -36,9 +36,15 @@ interface HomeWork {
   favoriteCount?: number;
 }
 
-/** 海报兜底时的背景；有真封面时返回 undefined，交给 .showcase-card__cover 自己的样式。 */
+/**
+ * 占位海报的背景色。
+ *
+ * 判断依据必须是「有没有真图」，不能只看 layer：layer 还有 cover/image-preview
+ * 等层级，一旦某层算出来却不给 source，封面就会既没图也没底色——白底上压一个
+ * 白色 48px 图标，等于一张空白卡（实测 1:1 对比度）。
+ */
 function coverBackground(work: HomeWork, index: number): string | undefined {
-  return resolveWorkCover(work).layer === "poster" ? COVER_GRADIENTS[index % COVER_GRADIENTS.length] : undefined;
+  return resolveWorkCover(work).source ? undefined : COVER_GRADIENTS[index % COVER_GRADIENTS.length];
 }
 
 function ShowcaseCover({ work, guest }: { work: HomeWork; guest: boolean }) {

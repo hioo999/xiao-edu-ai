@@ -76,6 +76,25 @@ export function videoFrameSrc(source: string): string {
   return hashIndex >= 0 ? `${trimmed.slice(0, hashIndex)}#t=0.5` : `${trimmed}#t=0.5`;
 }
 
+/**
+ * 占位封面的色相偏移量（度）。
+ *
+ * 同一种作品类型（课件、绘画……）共用一套渐变色，几十张卡片排在一起会糊成
+ * 一整片色块，看不出这是「50 件作品」还是「1 件作品重排了 50 次」。这里用
+ * 标题做确定性散列，在同一色系内做 ±26° 的微调：既有区分度，又不破坏按类型
+ * 建立的色彩认知（课件永远是紫系，不会忽然变成绿系）。
+ *
+ * 只对没有真实封面的占位块生效——真图不能染色。
+ */
+export function workCoverHue(seed: string, spread = 26): number {
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) % 100000;
+  }
+  const half = spread;
+  return (hash % (half * 2 + 1)) - half;
+}
+
 /** 卡片一句介绍：优先老师/AI 写的简介，其次创作想法，最后给一句兜底。 */
 export function workIntroText(work: {
   summary?: string | null;

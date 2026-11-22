@@ -78,7 +78,7 @@ export function AuditPanel() {
       render: (row) => (
         <span>
           {row.target_type}
-          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 11, marginTop: 2, wordBreak: "break-all" }}>
+          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 12, marginTop: 2, wordBreak: "break-all" }}>
             {row.target_id}
           </small>
         </span>

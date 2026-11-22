@@ -1,6 +1,6 @@
 .html-workspace.workspace-shell {
   --html-ink: #283d69;
-  --html-muted: #60739b;
+  --html-muted: #5c6b85;
   --html-line: #dce9f7;
   min-width: 0;
   padding: 20px var(--creation-pad, clamp(14px, 3vw, 36px)) 40px !important;
@@ -33,7 +33,7 @@
 .html-workspace .workspace-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; }
 .html-workspace .workspace-actions a,
 .html-workspace .workspace-actions button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 6px; padding: 9px 12px; border: 2px solid #fff !important; border-radius: 13px; color: #555ca6 !important; background: #f0efff !important; box-shadow: 0 4px 0 #dfdcf5; font-size: 12px; font-weight: 900; text-decoration: none; cursor: pointer; }
-.html-workspace .workspace-actions button:first-of-type { color: #fff !important; background: #6d70dd !important; box-shadow: 0 4px 0 #5658bb; }
+.html-workspace .workspace-actions button:first-of-type { color: #fff !important; background: #5a51d6 !important; box-shadow: 0 4px 0 #5658bb; }
 .html-workspace .workspace-actions button:hover,
 .html-workspace .workspace-actions a:hover { transform: translateY(-2px); }
 
@@ -76,14 +76,14 @@
 .html-workspace .chat-progress__head { display: flex; align-items: center; gap: 8px; color: #4b4fa6; font-size: 13px; }
 .html-workspace .chat-progress__head strong { flex: 1 1 auto; }
 .html-workspace .chat-progress__head em { color: #7b8ba9; font-size: 12px; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
-.html-workspace .chat-progress__spinner { display: inline-block; width: 15px; height: 15px; border: 2px solid #d8dcff; border-top-color: #6d70dd; border-radius: 50%; animation: html-progress-spin .9s linear infinite; }
+.html-workspace .chat-progress__spinner { display: inline-block; width: 15px; height: 15px; border: 2px solid #d8dcff; border-top-color: #5a51d6; border-radius: 50%; animation: html-progress-spin .9s linear infinite; }
 @keyframes html-progress-spin { to { transform: rotate(360deg); } }
 .html-workspace .chat-progress__steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .html-workspace .chat-progress__steps li { display: flex; align-items: center; gap: 7px; color: #97a3bd; font-size: 12.5px; font-weight: 800; }
 .html-workspace .chat-progress__steps li.is-done { color: #3f9a70; }
 .html-workspace .chat-progress__steps li.is-active { color: #4b4fa6; }
 .html-workspace .chat-progress__dot { display: inline-block; width: 9px; height: 9px; border: 2px solid #cbd4e8; border-radius: 50%; }
-.html-workspace .chat-progress__steps li.is-active .chat-progress__dot { border-color: #6d70dd; background: #6d70dd; box-shadow: 0 0 0 4px #e7e6ff; }
+.html-workspace .chat-progress__steps li.is-active .chat-progress__dot { border-color: #5a51d6; background: #5a51d6; box-shadow: 0 0 0 4px #e7e6ff; }
 .html-workspace .chat-progress__track { overflow: hidden; height: 5px; border-radius: 999px; background: #e8edfa; }
 .html-workspace .chat-progress__track span { display: block; width: 38%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #8f8ef0, #6db9ea); animation: html-progress-slide 1.4s ease-in-out infinite; }
 @keyframes html-progress-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
@@ -110,7 +110,7 @@
 .html-workspace .prompt-box textarea:focus { outline: 3px solid #c8edff; border-color: #6cbde9 !important; }
 .html-workspace__composer-actions { display: flex; gap: 9px; justify-content: flex-end; }
 .html-workspace .prompt-box button { display: inline-flex; min-height: 42px; align-items: center; padding: 9px 16px; border: 0 !important; border-radius: 13px !important; color: #645bc2 !important; background: #eeebff !important; box-shadow: none !important; font-size: 13px; cursor: pointer; }
-.html-workspace .prompt-box button:last-child { color: #fff !important; background: #6975e7 !important; box-shadow: 0 4px 0 #535ebd !important; }
+.html-workspace .prompt-box button:last-child { color: #fff !important; background: #5a51d6 !important; box-shadow: 0 4px 0 #535ebd !important; }
 .html-workspace button:disabled { cursor: not-allowed; opacity: .55; box-shadow: none !important; }
 .html-workspace .web-example-pager { display: grid; gap: 7px; padding: 11px 16px 13px; border-top: 2px solid #edf4ff; }
 .html-workspace .web-example-pager__head { display: flex; align-items: center; gap: 8px; }
@@ -119,7 +119,7 @@
 .html-workspace .web-example-page button { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 6px; min-height: 64px; padding: 9px; border: 1px solid #e5ecfa; border-radius: 13px; color: var(--html-ink); background: #f8faff; box-shadow: none; text-align: left; cursor: pointer; }
 .html-workspace .web-example-page button span { grid-row: span 2; display: grid; width: 24px; height: 24px; place-items: center; border-radius: 8px; background: #e9e5ff; font-size: 15px; }
 .html-workspace .web-example-page button b { font-size: 12px; }
-.html-workspace .web-example-page button small { display: -webkit-box; overflow: hidden; color: #7585a4; font-size: 10px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.html-workspace .web-example-page button small { display: -webkit-box; overflow: hidden; color: #5c6b85; font-size:12px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .html-workspace .web-example-page button:hover { border-color: #a8a8ef; background: #f2f0ff; transform: translateY(-2px); }
 .html-workspace .web-example-pager__nav { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
 .html-workspace .web-example-pager__nav span { color: var(--html-muted); font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -127,7 +127,7 @@
 .html-workspace .web-example-arrow:disabled { cursor: not-allowed; opacity: .4; }
 .html-workspace .workspace-tabs { gap: 8px; padding: 13px 16px; border-bottom: 2px solid #edf4ff !important; }
 .html-workspace .workspace-tabs button { min-height: 40px; padding: 8px 19px; border-radius: 12px !important; font-size: 14px; }
-.html-workspace .workspace-tabs button.is-active { color: #fff !important; background: #6d70dd !important; }
+.html-workspace .workspace-tabs button.is-active { color: #fff !important; background: #5a51d6 !important; }
 .html-workspace .html-preview { min-height: 620px !important; border: 0 !important; border-radius: 0 0 22px 22px; }
 .html-workspace .tutorial-panel { min-height: 560px; padding: 26px; color: var(--html-muted); }
 .html-workspace .tutorial-panel h2 { color: var(--html-ink); }

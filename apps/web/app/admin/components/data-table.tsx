@@ -84,6 +84,7 @@ export function DataTable<T>({
   return (
     <>
       {toolbar}
+      <p className="admin-scroll-hint" aria-hidden="true">左右滑动表格，查看状态与操作 →</p>
       <div className="admin-log-table" role="table" style={style} aria-label={rowActionsLabel}>
         <div className="admin-log-head" role="row">
           {selectable && (

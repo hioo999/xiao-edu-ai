@@ -167,7 +167,7 @@ export default function UsersAdminPage() {
         <span>
           <strong style={{ fontWeight: 500 }}>{row.username}</strong>
           {row.userId && row.userId !== row.username && (
-            <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 11 }}>{row.userId}</small>
+            <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 12 }}>{row.userId}</small>
           )}
         </span>
       ),
@@ -180,7 +180,7 @@ export default function UsersAdminPage() {
       render: (row) => (
         <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <span className={`status-chip ${row.enabled ? "status-chip--good" : "status-chip--muted"}`}>{row.enabled ? "已启用" : "已停用"}</span>
-          <small style={{ color: "var(--adm-label-2)", fontSize: 11 }}>
+          <small style={{ color: "var(--adm-label-2)", fontSize: 12 }}>
             {row.expiresAt ? `至 ${new Date(row.expiresAt).toLocaleDateString("zh-CN")}` : "永久"}
           </small>
         </span>
@@ -230,13 +230,14 @@ export default function UsersAdminPage() {
         {tab === "directory" && <>
           {expiringStaff.length > 0 && (
             <AdminSection title="即将到期提醒" description="以下工作人员将在 7 天内失去登录和教学写入权限；教师请先完成交接。">
+              <p className="admin-scroll-hint" aria-hidden="true">左右滑动表格，查看状态与操作 →</p>
               <div className="admin-log-table" data-cols="5">
                 <div className="admin-log-head"><span>账号</span><span>角色</span><span>剩余时间</span><span>未完成任务</span><span>操作</span></div>
                 {expiringStaff.map((item) => (
                   <div key={item.userId}>
                     <span>{item.username}</span>
                     <span>{item.role === "teacher" ? "教师" : "机构管理员"}</span>
-                    <span>{item.daysRemaining === 0 ? "今天到期" : `${item.daysRemaining} 天后`}<small style={{ color: "var(--adm-label-2)", fontSize: 11, display: "block" }}>{new Date(item.expiresAt).toLocaleDateString("zh-CN")}</small></span>
+                    <span>{item.daysRemaining === 0 ? "今天到期" : `${item.daysRemaining} 天后`}<small style={{ color: "var(--adm-label-2)", fontSize: 12, display: "block" }}>{new Date(item.expiresAt).toLocaleDateString("zh-CN")}</small></span>
                     <span>{item.pendingTaskCount ? `${item.pendingTaskCount} 个生成任务` : "无"}</span>
                     <span><button type="button" onClick={() => setManagedUsername(item.username)}>打开管理</button></span>
                   </div>

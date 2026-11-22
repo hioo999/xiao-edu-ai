@@ -512,7 +512,7 @@ export function AssetsImportPanel() {
           <span>
             <span className={`status-chip ${tone}`}>{state}{work.featured ? " · 精选" : ""}</span>
             {work.reviewState === "rejected" && work.reviewNote
-              ? <small style={{ display: "block", marginTop: 4, color: "var(--adm-label-2)", fontSize: 11 }} title={work.reviewNote}>下架原因：{work.reviewNote}</small>
+              ? <small style={{ display: "block", marginTop: 4, color: "var(--adm-label-2)", fontSize: 12 }} title={work.reviewNote}>下架原因：{work.reviewNote}</small>
               : null}
           </span>
         );
@@ -599,7 +599,7 @@ export function AssetsImportPanel() {
             上传整个文件夹（整包作品：index.html + css / js / 图片 / 字体，单包 ≤ 200MB）
             {/* webkitdirectory 不在标准属性表里，React 也只认小写形式；直接写会被 TS 拒。 */}
             <input ref={folderInput} type="file" multiple {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} />
-            <small style={{ color: "var(--adm-label-2)", fontSize: 11 }}>
+            <small style={{ color: "var(--adm-label-2)", fontSize: 12 }}>
               入口页优先取根目录的 index.html；文件夹里的 .php / .exe 之类会被直接拒收。顶层目录名会自动当作作品名。
             </small>
           </label>

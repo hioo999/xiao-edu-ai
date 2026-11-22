@@ -3,9 +3,10 @@
 import { ArrowLeft, BookOpen, Bot, Code2, FileText, Heart, Image as ImageIcon, Music2, Search, Sparkles, Star, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 
 import { CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, favoriteWork, isFolderWork, likeWork, listShowcaseWorks, publicWorkPreviewUrl } from "../../src/api-client";
-import { resolveWorkCover, videoFrameSrc } from "../../src/work-cover";
+import { resolveWorkCover, videoFrameSrc, workCoverHue } from "../../src/work-cover";
 import { useWorkMediaUrl } from "../components/use-work-media-url";
 import styles from "./showcase.module.css";
 
@@ -68,8 +69,15 @@ function WorkCover({ work, compact = false }: { work: CreativeWork; compact?: bo
   const Icon = meta.icon;
   const cover = resolveWorkCover(work);
   const imageSource = useWorkMediaUrl(cover.source);
+  // 占位块用标题散列做色相微调：同类型作品不再糊成一片。
+  const placeholderHue = cover.layer === "poster" && !(work.kind === "webpage" && work.previewUrl) && !imageSource
+    ? workCoverHue(`${work.assetId}${work.title}`)
+    : null;
   return (
-    <div className={`${styles.cover} ${styles[`cover_${meta.tone}`]} ${compact ? styles.coverCompact : ""}`}>
+    <div
+      className={`${styles.cover} ${styles[`cover_${meta.tone}`]} ${compact ? styles.coverCompact : ""}`}
+      style={placeholderHue === null ? undefined : ({ "--cover-hue": `${placeholderHue}deg` } as CSSProperties)}
+    >
       {cover.layer === "video-frame" && imageSource ? (
         <video src={videoFrameSrc(imageSource)} preload="metadata" muted playsInline style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
       ) : cover.layer === "poster" && work.kind === "webpage" && work.previewUrl ? (

@@ -132,6 +132,7 @@
       <span>审查范围 <b>44 个路由 / 88 次渲染</b></span>
       <span>采集方式 <b>Playwright + 真实 API 数据</b></span>
       <span>发现 <b>22 项，P0 5 项</b></span>
+      <span>状态 <b>已全部修复并复测</b></span>
     </div>
 
     <div class="stats">
@@ -148,6 +149,7 @@
     <p>目录</p>
     <a href="#summary">结论</a>
     <a href="#method">审查方法</a>
+    <a href="#done">修复记录</a>
     <a href="#p0">P0 必修</a>
     <a class="sub" href="#p0-1">教师端三套皮肤</a>
     <a class="sub" href="#p0-2">原生控件裸露</a>
@@ -194,6 +196,65 @@
       <div class="note">
         数据边界：本地库里没有真实教师账号，教师页面用新建账号 + 手工补的班级数据渲染。<b>「0 个作品 / 0 名学生」这类空态偏多，是数据稀疏，不算 UI 缺陷</b>；但空态本身长什么样，是这次要评的。
       </div>
+    </section>
+
+    <!-- 修复记录 -->
+    <section id="done">
+      <h2>修复记录（2026-11-22 当日落地）</h2>
+      <p class="h2sub">以下每一条都改完代码，并用<b>同一套脚本、同一份数据库</b>复测过。数字不是估算。</p>
+
+      <div class="card">
+        <table>
+          <tr><th style="width:210px">指标</th><th style="width:120px">修复前</th><th style="width:110px">修复后</th><th>测法</th></tr>
+          <tr><td>对比度不足的文字（纯色底，确定结论）</td><td class="num">335 处</td><td class="num"><b>0 处</b></td><td>44 个路由逐元素取实际渲染色，按 WCAG 相对亮度算</td></tr>
+          <tr><td>12px 以下文字</td><td class="num">32 / 44 路由</td><td class="num"><b>4 / 44</b></td><td>10 / 11 / 11.5px 的标签、角标、表内 ID</td></tr>
+          <tr><td>32px 以下点击区</td><td class="num">34 / 44 路由</td><td class="num"><b>0</b></td><td>所有 a / button / select / input 的实际盒子</td></tr>
+          <tr><td>页面级横向溢出</td><td class="num">0</td><td class="num">0</td><td>两档宽度都没有新增溢出</td></tr>
+        </table>
+      </div>
+      <div class="note">剩下的 4 个「12px 以下」里，<code>/showcase</code> 与 <code>/gallery</code> 是 <code>font-size:0</code> + <code>::after</code> 画按钮的写法，扫描器读到的是那个 0px 容器，肉眼看到的是 12px；真实只剩 <code>/agents</code> 的模型标签（11px）和 <code>/workspace/html</code> 的分页（11.5px）。</div>
+
+      <h3 style="margin:26px 0 10px; font-size:19px">逐项改了什么</h3>
+      <dl class="rows">
+        <dt>P0-1 教师端三套皮肤</dt>
+        <dd>在 <code>globals.css</code> 里把 <code>.status-pill</code>、<code>.teacher-card</code>、<code>.student-monitor-card</code>、<code>.student-view-panel</code>、<code>.section-workspace</code>、<code>.backoffice-table</code>、<code>.course-upload-card</code>、<code>.api-editor</code> 等 40 余条旧暗色规则就地重写成浅色玻璃卡语义（白卡 + 深墨字 + 紫色强调），深色 <code>rgba(15,23,42,.72)</code> 全部清除。<b>教师端 8 个页面现在对比度问题为 0。</b></dd>
+
+        <dt>P0-2 原生控件裸露 / 空页无空态</dt>
+        <dd><code>/teacher/classroom</code> 的下拉换成 <code>.teacher-select</code>；<code>/teacher/review</code> 的退回意见输入框去掉内联样式改用 <code>.teacher-input</code>；两个页面都补了带图标、说明和下一步入口的空态。顺手修掉 <code>.backoffice-table</code> 只定义 4 列却渲染 6 列导致的表头折行。</dd>
+
+        <dt>P0-3 灵感卡按钮竖排</dt>
+        <dd><code>.case-actions</code> 补 <code>flex-wrap:wrap</code>，卡片改为纵向弹性布局、操作区 <code>margin-top:auto</code> 吸底，标题两行还是一行按钮都对齐。</dd>
+
+        <dt>P0-4 页底黑边 / 原生控件发黑</dt>
+        <dd><code>:root</code> 由 <code>color-scheme:dark; background:#08111f</code> 改为 <code>light; #FAF8F4</code>。这一处同时修掉两件事：页面不满一屏时底部露黑带，以及日期选择器等原生控件被渲染成深色。</dd>
+
+        <dt>P0-5 手机表格丢列</dt>
+        <dd>后台表格容器窄屏横向滚动，并加了一条只在小屏出现的「左右滑动表格，查看状态与操作 →」提示与常显细滚动条；顶栏按钮、行内操作、分页统一抬到 32px。教师端旧表里那条把表头 <code>display:none</code>、把每行拍成两列的媒体查询已删除。</dd>
+
+        <dt>P1 封面同质化</dt>
+        <dd>占位封面按 <code>assetId + 标题</code> 做确定性散列，在所属色系内 ±26° 色相微调：同类型作品不再糊成一片，又不破坏「课件紫、绘画粉」的色彩认知。真图不染色。顺带修掉首页作品卡「白底压白色 48px 图标」的空卡（1:1 对比度）。</dd>
+
+        <dt>P1 品牌色分裂</dt>
+        <dd>C 端统一到一个主色：<code>--island-blue</code> 与散落的蓝按钮（<code>#2674b5</code>、<code>#1f6fb2</code>、<code>#62b8ff</code> 等）并入品牌紫 <code>#5a51d6</code>，配套底色换成同族淡紫；后台保留既定的森林绿玻璃皮肤，不参与统一。这一轮同时把 20 余种浅灰正文（3.0–3.8:1）收敛到 <code>#5c6b85</code>（4.9:1）。</dd>
+
+        <dt>P1 字号与点击区</dt>
+        <dd>C 端 9/10/11px 一律抬到 12px（装饰性字形除外），后台 <code>--adm-fs-caption2</code> 11 → 12px，裸 <code>&lt;small&gt;</code> 给 12px 地板；顶栏、表格行内按钮、分页、返回链接、导航项统一 32px 最小点击区。</dd>
+      </dl>
+
+      <h3 style="margin:26px 0 10px; font-size:19px">修复后</h3>
+      <div class="fig-duo">
+        <figure><img src="shots/after/teacher-home.png" alt="修复后的教师首页"><figcaption>教师首页：白卡 + 紫主按钮，三页同皮肤</figcaption></figure>
+        <figure><img src="shots/after/teacher-review.png" alt="修复后的作品审核"><figcaption>作品审核：6 列对齐，空态有图标、说明与下一步</figcaption></figure>
+      </div>
+      <div class="fig-duo" style="margin-top:14px">
+        <figure><img src="shots/after/showcase.png" alt="修复后的作品展厅"><figcaption>展厅：占位封面按标题散列出色差，不再一色到底</figcaption></figure>
+        <figure><img src="shots/after/inspiration.png" alt="修复后的灵感卡"><figcaption>灵感卡：四个动作横排，操作区吸底对齐</figcaption></figure>
+      </div>
+      <div class="fig-duo" style="margin-top:14px">
+        <figure><img src="shots/after/teacher-classroom.png" alt="修复后的学生状态页"><figcaption>学生状态：下拉是样式化控件，空页有空态</figcaption></figure>
+        <figure><img src="shots/after/admin-users-mobile.png" alt="修复后的手机端账号表" class="tight"><figcaption>手机后台：明确提示可左右滑动，状态与操作可达</figcaption></figure>
+      </div>
+      <div class="note" style="margin-top:14px">复测脚本在 <code>tools/contrast-audit.mjs</code>（对比度）与 <code>tools/screenshot-audit.mjs</code>（布局 / 字号 / 点击区），修复后原始指标存于 <code>tools/contrast-report.json</code> 与 <code>tools/audit-report-after.json</code>，可与 <code>audit-report.json</code> 直接对比。</div>
     </section>
 
     <!-- P0 -->

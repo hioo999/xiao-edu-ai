@@ -55,22 +55,33 @@ export default function TeacherReviewPage() {
     <main className="teacher-shell">
       <header className="teacher-home-header"><div><p className="student-home__eyebrow">WORK REVIEW</p><h1>作品审核</h1><p>审核学生作品，通过后进入作品墙，供其他同学学习和点赞。</p></div></header>
       {status && <div className="settings-note">{status}</div>}
-      <div className="teacher-toolbar">
+      {works.length > 0 && <div className="teacher-toolbar">
         <div><strong>{works.length} 个作品</strong></div>
         <div className="teacher-toolbar__actions">
           <input
+            className="teacher-input"
             aria-label="退回意见"
             placeholder="退回意见（退回时必填）"
             value={rejectNote}
             maxLength={400}
             onChange={(event) => setRejectNote(event.target.value)}
-            style={{ minWidth: 240, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--line, #d9d2c6)", background: "#fff", color: "inherit", fontSize: 13 }}
           />
           <button onClick={() => void review("approved", false)}>批量通过</button>
           <button onClick={() => void review("approved", true)}>通过并精选</button>
           <button onClick={() => void review("rejected", false)} disabled={!rejectNote.trim()}>批量退回</button>
         </div>
-      </div>
+      </div>}
+      {works.length === 0 ? (
+        <div className="teacher-empty-state">
+          <span className="teacher-empty-state__icon" aria-hidden="true">✓</span>
+          <h2>暂时没有待审核的作品</h2>
+          <p>学生提交作品后会出现在这里。你可以先去班级管理看看学生进度，或为下一节课准备课程。</p>
+          <div className="teacher-empty-state__actions">
+            <a className="teacher-primary-link" href="/teacher/classes">去班级管理</a>
+            <a className="teacher-secondary-link" href="/teacher/courses">编辑课程</a>
+          </div>
+        </div>
+      ) : (
       <div className="backoffice-table">
         <div><span>全选</span><span>作品</span><span>类型</span><span>学科 / 用途</span><span>状态</span><span>操作</span></div>
         {works.map((work) => <div key={work.assetId}>
@@ -94,8 +105,8 @@ export default function TeacherReviewPage() {
           </span>
           <span><a className="teacher-secondary-link" href={`/works/${work.assetId}`}>查看</a></span>
         </div>)}
-        {works.length === 0 && <div><span>—</span><span>暂无待审核作品</span><span>—</span><span>—</span><span>—</span><span>—</span></div>}
       </div>
+      )}
     </main>
   );
 }

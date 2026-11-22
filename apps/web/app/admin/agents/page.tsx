@@ -118,7 +118,7 @@ export default function AgentsAdminPage() {
       render: (row) => (
         <span>
           <strong style={{ fontWeight: 500 }}>{row.name}</strong>
-          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 11, marginTop: 2 }}>{row.agentId}</small>
+          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 12, marginTop: 2 }}>{row.agentId}</small>
         </span>
       ),
     },
