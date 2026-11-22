@@ -64,9 +64,16 @@
 - 前端 `createMediaJob` 每次调用生成新键（`crypto.randomUUID`，降级时间戳+随机）。**将来做自动重试必须复用同一个键**，否则幂等白做。
 - `api_route(methods=["GET","HEAD"])` 会撞出重复 operationId（Starlette 自动补 HEAD）；只写 GET 又不补 HEAD（FastAPI APIRoute 与 Starlette Route 行为不同）→ HEAD 用 `add_api_route(..., include_in_schema=False)` 单挂。`public_works.py`、`files.py` 两处已改。
 
+## 班级归属两个真相源（2026-11-22）
+- 学生属哪个班有两处：`classroom_memberships`（带时间范围的历史）与 `platform_users.class_id`（账号当前值）。`TeachingAccess` 取值是「活动成员关系优先、账号班级兜底」。**任何改班级的动作必须两处一起走**，只改一边都会骗人：只断关系 → 兜底把旧班捡回来；只清账号 → 历史里仍是「在读」。
+- 退班 `POST /classrooms/{id}/members/{sid}/withdraw`：关关系 → `set_class(None)`，失败用 `reopen_membership` 补回来（joined_at 不变）。两处各开各的 sqlite 连接，跨不了真事务，是「顺序 + 补偿」。退班 ≠ 停用（账号能登、作品积分不动）。
+- 存量回填 `classrooms/backfill.py` 只在生产构造时跑（注入 manager 的测试夹具不动）。只补「班级存在 + 无活动关系」；**班级不存在的只 warning 不补**，也不自动清悬空 `class_id`、不自动建课堂 —— 与「查不到账号不动任务」同一条理由：库只恢复一半时自动修等于把全校变未分班。
+- 遗留：线上 `xttest-001` 挂在不存在的 `xt-e2e-class`，本地 30 人挂不存在的 `class-001`，都要人工决定（清班号 or 建真实课堂后入班）。
+
 ## 4 环境与验证
 - 本地：`PLATFORM_DB_PATH=var/platform.db python -m uvicorn apps.api.app.main:app --host 127.0.0.1 --port 8000`。
-- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1100 passed**；前端 `corepack pnpm --dir apps/web test`（205）/ `exec tsc --noEmit`。
+- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1111 passed**；前端 `corepack pnpm --dir apps/web test`（207）/ `exec tsc --noEmit`。
+- 后端测试里管理员走 `/auth/admin/login`，学生/老师走 `/auth/login`，两个入口互拒对方角色（写用例时最容易踩）。
 - Py3.11 禁 f-string 内反斜杠，`ast.parse` 拦不住，须用 `python:3.11-slim` 跑 `compileall`；查路由走 `create_app().openapi()["paths"]`。
 - 供应商：`PROVIDER_ENCRYPTION_KEY` 本机与线上同一把，跨环境只传密文；compose 读 `PUBLIC_APP_BASE_URL=/api`（不是 `PUBLIC_API_BASE_URL`）；生成物 401 是设计，前端 `useWorkMediaUrl` 取 blob。线上仅 deepseek-chat + doubao-seedream，音视频与音乐空（`volc_music` 未部署）。真实供应商、收费音视频与外网压测一律单列，不能模拟代替。
 
