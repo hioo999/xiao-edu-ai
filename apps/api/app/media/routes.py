@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile, status
 from datetime import datetime, timezone
 from pathlib import Path
 import os
@@ -20,6 +20,7 @@ from apps.api.app.models.registry import ModelCapability, ProviderRegistry
 from apps.api.app.projects.catalog import CreativeAssetCatalog
 from apps.api.app.usage.service import QuotaExceeded, UsageLedger
 from apps.api.app.usage.credits import MEDIA_CREDITS, reserve_media_credits
+from apps.api.app.usage.idempotency import cache_result, derive_idempotency_suffix, get_cached_result
 from apps.api.app.models.calls import ModelCallLog
 from apps.api.app.classrooms.assistance import AssistanceManager
 from apps.api.app.audit.service import AuditLog
@@ -114,7 +115,24 @@ def create_media_router(
             return False
 
     @router.post("", status_code=status.HTTP_202_ACCEPTED)
-    def submit_job(request: MediaJobRequest, session: SessionContext = Depends(creative_dependency)) -> dict[str, str]:
+    def submit_job(request: MediaJobRequest, session: SessionContext = Depends(creative_dependency), idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")) -> dict[str, str]:
+        # 幂等：前端超时重试、网关重放、双击都会把同一个 POST 打两遍，而每次建任务
+        # 都会新造 job_id 并预留一次积分 —— 学生被扣两次、生成两件一样的作品。
+        # 同一个 key 派生固定的编号（``job-<24 位哈希>``），第二次请求直接回放原任务。
+        suffix = derive_idempotency_suffix(session.user_id, "/media/jobs", idempotency_key)
+        if suffix:
+            cached = get_cached_result(suffix)
+            if cached is not None:
+                return cached
+            # 进程内缓存之外再查一次库：api 多副本时缓存不共享，但编号是确定的。
+            try:
+                replay = ledger.get(f"job-{suffix}")
+            except KeyError:
+                replay = None
+            if replay is not None:
+                payload = {"jobId": replay.job_id, "state": replay.state, "statusUrl": f"/media/jobs/{replay.job_id}"}
+                cache_result(suffix, payload)
+                return payload
         capability = {
             Capability.IMAGE.value: ModelCapability.IMAGE,
             Capability.VIDEO.value: ModelCapability.VIDEO,
@@ -146,7 +164,7 @@ def create_media_router(
             if request.videoDurationSeconds is not None and request.videoDurationSeconds != configured_duration:
                 raise HTTPException(status_code=422, detail="视频时长由管理员统一配置")
             video_duration_seconds = configured_duration
-        job = ledger.create(request.kind, session.user_id, organization_id=session.organization_id, prompt=request.prompt, project_id=request.projectId, reference_image_url=request.referenceImageUrl, provider_id=provider_id, title=request.title, lyrics=request.lyrics, aspect_ratio=request.aspectRatio, video_duration_seconds=video_duration_seconds)
+        job = ledger.create(request.kind, session.user_id, organization_id=session.organization_id, prompt=request.prompt, project_id=request.projectId, reference_image_url=request.referenceImageUrl, provider_id=provider_id, title=request.title, lyrics=request.lyrics, aspect_ratio=request.aspectRatio, video_duration_seconds=video_duration_seconds, job_id=f"job-{suffix}" if suffix else None)
         quota_scope = None
         if usage:
             user = auth_service.user_for_id(session.user_id)
@@ -176,7 +194,9 @@ def create_media_router(
                 usage.release(f"{job.job_id}-credits")
             ledger.fail_after_queue(job.job_id, "queue unavailable")
             raise
-        return {"jobId": job.job_id, "state": job.state, "statusUrl": f"/media/jobs/{job.job_id}"}
+        payload = {"jobId": job.job_id, "state": job.state, "statusUrl": f"/media/jobs/{job.job_id}"}
+        cache_result(suffix, payload)
+        return payload
 
     @router.post("/batch", status_code=status.HTTP_202_ACCEPTED)
     def submit_batch(request: MediaBatchRequest, session: SessionContext = Depends(creative_dependency)) -> dict[str, object]:

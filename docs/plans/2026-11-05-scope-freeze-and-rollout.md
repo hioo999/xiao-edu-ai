@@ -334,7 +334,7 @@ P2-2 验收闭环（2026-11-06 中午，真实库副本生产预演 + 全角色 
 |---|---|---|---|---|
 | 三态分离 | 未完成，已单独立项 | `docs/plans/2026-11-06-asset-tri-state-and-version-review-design.md`（本轮创建）；现状见本文 P2-1 分解「三态分离」行 | 4–6 人日（沿用 P2-1 分解） | 三个可写审核入口语义先统一，见 P2-1 分解 |
 | 版本审核 | 未完成，已单独立项 | 同上；现状见 P2-1 分解「版本审核」行 | 5–8 人日（沿用 P2-1 分解） | 存量 asset 无版本可对、`html_service._persist` 全删全插，见 P2-1 分解 |
-| HTTP 幂等键 | 未完成 | `apps/api/app/models/routes.py:91`、`apps/api/app/agents/routes.py:160` 每次现造 uuid；阶段 4 复核边界 | 待估 | 幂等键放请求头还是业务参数、重复请求窗口，需定 |
+| HTTP 幂等键 | **部分**（2026-11-22 核实）：`agents/dispatch` 已接 `Idempotency-Key`（`apps/api/app/usage/idempotency.py`：`derive_idempotency_suffix` + `get_cached_result`/`cache_result`）；**`POST /media/jobs` 未接**，重试会重复建任务并重复预留积分 —— 与刚做的账号守卫同一条积分链路，建议紧接着做 | `apps/api/app/agents/routes.py:151-180`、`apps/api/app/usage/idempotency.py`、`apps/api/app/media/routes.py` 建任务段 | 小 | 沿用 dispatch 的既有口径即可，不必再定 |
 | 期初账本缺口 / 存量学生决策 | **待拍板（原定性不成立）** | 本文「已知缺口 4」的「2026-11-06 订正」段（实测缺口恒为 0、「期初缺口长期非 0」原判断不成立）；`docs/plans/2026-11-06-open-decisions-and-budget.md`（D2 / F7 决策选项）；`apps/api/app/usage/service.py:293`（`record_initial_grant` 去重条件）、`POST /usage/entries/opening-balance`（`apps/api/app/usage/routes.py:415`） | 待估 | 改之前先定存量学生怎么处理，见第 156 行 |
 | 调用级成本归因字段 | 未完成 | `apps/api/app/models/calls.py:9-15`（5 列）、`apps/api/app/usage/service.py:65`（11 列），缺 provider/model/token/关联 ID；本文第 183 行 | 待估 | 字段口径与账本迁移方式，需定 |
 | 退班事务 + class_id 回填 | 未完成 | `apps/api/app/classrooms/routes.py:248-260`（入班/转班已做、独立退班未做）；`or student.class_id` 兜底；教学运营计划阶段 2 复核段 | 待估 | 「保留原班上下文」取舍不做已定，见本文 `:53-58` |
@@ -380,6 +380,29 @@ worker 是唯一真正执行任务的进程，也是唯一在「提交之前」�
 运维盲区：worker 容器 `docker logs` 是 0 行 —— `main()` 没配日志，INFO 全丢。已在 `main()`
 开头接 `configure_structured_logging()`，第二轮验收日志里就能看到
 `账号不可用，已取消排队任务 job-…：账号已停用…`。）
+
+### 8.2 顺手补上「提交创作任务的幂等键」（2026-11-22）
+
+同一批核对里发现 `POST /media/jobs` 没有接 `Idempotency-Key`（`agents/dispatch` 早就接了，
+两处口径不一致）。它的后果和 8.1 是同一类：学生被扣两次积分。没有键时每次请求都新造
+`job-<uuid12>` 并预留一次积分，浏览器重放、代理超时重试、用户没看到结果又点一次，都会
+变成两件一模一样的作品。按钮上的 `pending` 只挡得住连点，挡不住网络层。
+
+| 层 | 做法 |
+| --- | --- |
+| 键 | `derive_idempotency_suffix(user, "/media/jobs", key)` → 24 位哈希，与 dispatch 同一套实现 |
+| 编号 | 任务号直接由键派生：`job-<哈希>`。同键重放查得到原任务，账本预留也复用同一个 id |
+| 快路径 | 进程内结果缓存（10 分钟 TTL）；缓存不共享也不怕，编号确定，下一层兜得住 |
+| 慢路径 | 缓存未命中就查一次库：`ledger.get("job-<哈希>")` 命中即回放，不新建、不再预留 |
+| 不带键 | 保持原行为（每次新任务）——幂等是可选能力，不能悄悄改掉老客户端的语义 |
+| 批量 | 刻意不带键：`/media/jobs/batch` 是要 N 张独立候选，同一个键会把第 2 张起全回放成第 1 张 |
+
+前端 `createMediaJob()` 每次提交生成一个键（`crypto.randomUUID()`，无该 API 时降级为
+时间戳 + 随机串），经 `platformRequest(..., extraHeaders)` 送出。
+
+**验收**：`test_media_routes.py` 新增 1 条（同键两次同一 jobId 且只有 1 条任务、清空进程内
+缓存后仍回放、换键才是新任务、无键保持每次新建）；前端新增 3 条（extraHeaders 透传、
+键生成与降级、批量刻意不带键）。后端 **1100 passed**、前端 **205/205**。
 
 **顺手修掉的告警**：全量跑出两条 `Duplicate Operation ID`（`public_works.py` 与 `files.py`），
 根因是 `api_route(methods=["GET", "HEAD"])` —— Starlette 的 Route 会自动给 GET 补 HEAD，

@@ -189,8 +189,8 @@ export async function signOut(accessToken: string | null | undefined): Promise<v
   clearSession();
 }
 
-async function platformRequest<T>(path: string, accessToken: string, body: object, method = "POST"): Promise<T> {
-  const response = await fetch(apiUrl(path), { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(body) });
+async function platformRequest<T>(path: string, accessToken: string, body: object, method = "POST", extraHeaders: Record<string, string> = {}): Promise<T> {
+  const response = await fetch(apiUrl(path), { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}`, ...extraHeaders }, body: JSON.stringify(body) });
   if (!response.ok) {
     const payload = await response.json().catch(() => null) as { detail?: string } | null;
     const detail = payload?.detail;
@@ -231,8 +231,18 @@ export async function listPromptPolishPolicies(accessToken: string): Promise<Pro
 export async function savePromptPolishPolicy(accessToken: string, capability: PromptPolishPolicy["capability"], policy: Pick<PromptPolishPolicy, "instruction" | "enabled">): Promise<PromptPolishPolicy> { const response = await fetch(apiUrl(`/prompt-polish/policies/${capability}`), { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(policy) }); if (!response.ok) throw new Error("保存润色策略失败"); return await response.json() as PromptPolishPolicy; }
 export async function resetPromptPolishPolicy(accessToken: string, capability: PromptPolishPolicy["capability"]): Promise<PromptPolishPolicy> { const response = await fetch(apiUrl(`/prompt-polish/policies/${capability}/reset`), { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("恢复默认润色策略失败"); return await response.json() as PromptPolishPolicy; }
 
+/** 一次提交用的幂等键：浏览器重放、代理重试、用户连点都靠它去重。 */
+function idempotencyKey(): string {
+  const cryptoApi = typeof crypto === "undefined" ? undefined : crypto;
+  if (cryptoApi && typeof cryptoApi.randomUUID === "function") return cryptoApi.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export async function createMediaJob(accessToken: string, kind: "image" | "music" | "video", prompt: string, referenceImageUrl?: string, options: { title?: string; lyrics?: string; aspectRatio?: string } = {}): Promise<MediaJob> {
-  return await platformRequest<MediaJob>("/media/jobs", accessToken, { kind, prompt, ...options, ...(referenceImageUrl ? { referenceImageUrl } : {}) });
+  // 带上 Idempotency-Key：网络重试把同一个 POST 打两遍时，服务端按这个键回放
+  // 原任务，不会新造一条、也不会再预留一次积分。按钮已有 pending 防连点，
+  // 这一层防的是「请求已经发出去、用户没看到结果又发了一次」。
+  return await platformRequest<MediaJob>("/media/jobs", accessToken, { kind, prompt, ...options, ...(referenceImageUrl ? { referenceImageUrl } : {}) }, "POST", { "Idempotency-Key": idempotencyKey() });
 }
 export async function createMediaBatch(accessToken: string, prompt: string, referenceImageUrl?: string, options: { title?: string; aspectRatio?: string; count?: number } = {}): Promise<{ batchId: string; jobs: MediaJob[] }> {
   return await platformRequest<{ batchId: string; jobs: MediaJob[] }>("/media/jobs/batch", accessToken, { kind: "image", prompt, ...options, count: options.count ?? 4, ...(referenceImageUrl ? { referenceImageUrl } : {}) });

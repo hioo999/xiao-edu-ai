@@ -214,3 +214,47 @@ def test_requeue_is_refused_for_a_disabled_or_expired_student() -> None:
 
     service.set_expiry("student-001", "org-001", None)
     assert client.post(f"/media/jobs/{job_id}/operations/retry", headers=teacher_headers).status_code == 202
+
+
+def test_media_job_submission_is_idempotent_with_a_key(tmp_path) -> None:
+    """同一个 Idempotency-Key 只建一条任务、只预留一次积分。
+
+    前端超时重试、网关重放、双击都会把同一个 POST 打两遍。没有幂等键时每次
+    都会新造 job_id 并预留一次积分 —— 学生被扣两次，还多出一件重复作品。
+    """
+    import uuid
+
+    from apps.api.app.usage import idempotency
+
+    service = AuthService(users={"student-001": UserRecord("student-001", "org-001", "student", hash_password("password"))})
+    ledger = MediaJobLedger(tmp_path / "jobs.sqlite")
+    client = TestClient(create_app(service, media_ledger=ledger))
+    login = client.post("/auth/login", json={"username": "student-001", "password": "password"})
+    headers = {"Authorization": f"Bearer {login.json()['accessToken']}"}
+    # key 必须每次唯一：结果缓存是模块级全局的，跨用例复用会互相污染
+    key = uuid.uuid4().hex
+    body = {"kind": "music", "prompt": "写给春天"}
+
+    first = client.post("/media/jobs", headers={**headers, "Idempotency-Key": key}, json=body)
+    second = client.post("/media/jobs", headers={**headers, "Idempotency-Key": key}, json=body)
+
+    assert first.status_code == 202
+    assert second.status_code == 202
+    assert first.json()["jobId"] == second.json()["jobId"]
+    assert len(client.get("/media/jobs", headers=headers).json()["jobs"]) == 1
+
+    # 清掉进程内缓存（模拟 api 重启 / 打到另一个副本）：编号是确定的，库里查得到
+    idempotency._result_cache.clear()
+    third = client.post("/media/jobs", headers={**headers, "Idempotency-Key": key}, json=body)
+    assert third.json()["jobId"] == first.json()["jobId"]
+    assert len(client.get("/media/jobs", headers=headers).json()["jobs"]) == 1
+
+    # 换一个 key 才是新任务
+    other = client.post("/media/jobs", headers={**headers, "Idempotency-Key": uuid.uuid4().hex}, json=body)
+    assert other.json()["jobId"] != first.json()["jobId"]
+    assert len(client.get("/media/jobs", headers=headers).json()["jobs"]) == 2
+
+    # 不带 key 保持原行为：每次都是新任务（幂等是可选能力，不能悄悄改变老客户端语义）
+    plain_a = client.post("/media/jobs", headers=headers, json=body)
+    plain_b = client.post("/media/jobs", headers=headers, json=body)
+    assert plain_a.json()["jobId"] != plain_b.json()["jobId"]
