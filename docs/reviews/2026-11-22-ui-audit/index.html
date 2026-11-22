@@ -102,6 +102,13 @@
   .note{border-left:3px solid var(--clay); background:#FDF6EF; padding:14px 18px; border-radius:0 10px 10px 0; font-size:14px; color:#6B4A34; margin:16px 0}
   .good{border-left:3px solid var(--forest); background:var(--forest-soft); padding:14px 18px; border-radius:0 10px 10px 0; font-size:14px; color:#274A38; margin:16px 0}
 
+  /* 第二轮新增：步骤列表与小标题 */
+  h4{font-size:15px; margin:22px 0 8px; letter-spacing:-.01em}
+  .steps{margin:12px 0; padding-left:22px; font-size:14.5px; line-height:1.75; color:var(--ink-2)}
+  .steps li{margin-bottom:7px; padding-left:4px}
+  .steps li::marker{color:var(--clay); font-weight:800}
+  .muted{color:var(--muted); font-size:13.5px}
+
   .batch{display:grid; gap:12px}
   .batch .b{display:grid; grid-template-columns:92px 1fr; gap:16px; padding:16px 18px; border:1px solid var(--line); border-radius:12px; background:var(--card)}
   .batch .b .k{font-size:12px; font-weight:800; letter-spacing:.08em; color:var(--clay)}
@@ -149,7 +156,11 @@
     <p>目录</p>
     <a href="#summary">结论</a>
     <a href="#method">审查方法</a>
-    <a href="#done">修复记录</a>
+    <a href="#done">第一轮修复</a>
+    <a href="#round2">第二轮修复</a>
+    <a class="sub" href="#r2-hover">交互态对比度</a>
+    <a class="sub" href="#r2-dead">死样式清理</a>
+    <a class="sub" href="#r2-token">token 归并</a>
     <a href="#p0">P0 必修</a>
     <a class="sub" href="#p0-1">教师端三套皮肤</a>
     <a class="sub" href="#p0-2">原生控件裸露</a>
@@ -172,7 +183,7 @@
           <li><b>教师端是最需要动的地方</b>：8 个页面里 3 个还是旧暗色主题，表头、状态胶囊、操作按钮用的是给深色背景写的颜色，落在白卡上对比度只有 <b>1.15–1.18:1</b>，字是「看不见」而不是「不好看」。</li>
           <li><b>学生端的骨架能打</b>：登录页、小游戏乐园、网页工作台、AI 对话都成型了；问题集中在卡片占位、信息架构分裂、字号偏小。</li>
           <li><b>后台是最完整的</b>：玻璃皮肤、批量操作禁用态、空态说明都在。硬伤只有一个——手机端表格把状态和操作两列直接丢了。</li>
-          <li><b>没有一个统一的视觉底座</b>：学生紫、教师蓝、后台绿三套品牌色；<code>globals.css</code> 里 1110 处硬编码色、92 个 <code>!important</code>。改一次色要全局搜替，这是后续所有改版的主要成本。</li>
+          <li><b>没有一个统一的视觉底座</b>（<a href="#round2">第二轮已处理</a>）：学生紫、教师蓝、后台绿三套品牌色；<code>globals.css</code> 里 1110 处硬编码色、92 个 <code>!important</code>。改一次色要全局搜替，这是后续所有改版的主要成本。现已收敛为单套 <code>--island-*</code> 12 个变量，CSS 体积减 37%。</li>
         </ol>
       </div>
       <div class="good" style="margin-top:16px">
@@ -255,6 +266,71 @@
         <figure><img src="shots/after/admin-users-mobile.png" alt="修复后的手机端账号表" class="tight"><figcaption>手机后台：明确提示可左右滑动，状态与操作可达</figcaption></figure>
       </div>
       <div class="note" style="margin-top:14px">复测脚本在 <code>tools/contrast-audit.mjs</code>（对比度）与 <code>tools/screenshot-audit.mjs</code>（布局 / 字号 / 点击区），修复后原始指标存于 <code>tools/contrast-report.json</code> 与 <code>tools/audit-report-after.json</code>，可与 <code>audit-report.json</code> 直接对比。</div>
+    </section>
+
+    <!-- 第二轮 -->
+    <section id="round2">
+      <h2>第二轮修复：把「看不见」修到根上</h2>
+      <p class="h2sub">第一轮只扫了默认态，也没解决 <code>globals.css</code> 这个债主。第二轮补这两件事，改动同样全部经过实渲验证。</p>
+
+      <div class="card">
+        <table>
+          <tr><th style="width:230px">指标</th><th style="width:110px">第二轮前</th><th style="width:100px">第二轮后</th><th>测法</th></tr>
+          <tr><td>hover 态对比度不足</td><td class="num">24 处</td><td class="num"><b>0 处</b></td><td>逐元素真实 hover 后取计算色，按 WCAG 算</td></tr>
+          <tr><td><code>globals.css</code> 体积</td><td class="num">124 374 字符</td><td class="num"><b>78 324</b></td><td>整文件字符数，减 <b>37%</b></td></tr>
+          <tr><td>硬编码 hex 数</td><td class="num">1 194</td><td class="num"><b>669</b></td><td>正则计数；余下多为一次性渐变与状态色</td></tr>
+          <tr><td>从未渲染的 class</td><td class="num">193 个</td><td class="num"><b>0</b></td><td>44 路由真实 DOM 的 class 全集求差集</td></tr>
+          <tr><td>后台色系套数</td><td class="num">2 套</td><td class="num"><b>1 套</b></td><td><code>--admin-*</code>（冷蓝）并入 <code>--island-*</code></td></tr>
+          <tr><td>全站焦点环颜色</td><td class="num">4 种</td><td class="num"><b>1 种</b></td><td>品牌紫 <code>--island-blue</code></td></tr>
+        </table>
+      </div>
+
+      <article class="issue" id="r2-hover">
+        <div class="issue-head"><span class="badge p0">P0</span><h3>交互态是审计盲区：hover 一下就看不见了</h3></div>
+        <p>第一轮的对比度扫描只读默认态。补扫 hover / focus 后抓出 24 处，根因是同一个：<b>把当装饰用的亮度色拿去当了交互文字色。</b></p>
+        <table>
+          <tr><th>位置</th><th>hover 变成</th><th>落点底色</th><th>对比度</th></tr>
+          <tr><td>灵感卡「复制提示」<code>.case-actions button:hover</code></td><td>亮青 <code>#67e8f9</code></td><td>白卡 <code>#f4fafd</code></td><td class="num">1.38 : 1</td></tr>
+          <tr><td>儿童端顶栏 4 个导航 <code>.kids-topbar nav a:hover</code></td><td>粉红 <code>#ff6b84</code></td><td>浅底 <code>#f4fafd</code></td><td class="num">2.63 : 1</td></tr>
+        </table>
+        <p>修法不是把颜色调暗了事，而是换成语义正确的档位：亮青 → 品牌紫深版 <code>#4a41b5</code>（<b>7.35:1</b>）；粉红 → 同族深版 <code>#b0334e</code>（<b>5.81:1</b>）。</p>
+        <p class="muted">没有选项目里已有的 <code>#c73f5c</code>，因为它在浅底上只有 4.64:1，刚压 AA 线，低亮度屏和抗锯齿下会掉下去。</p>
+      </article>
+
+      <article class="issue" id="r2-dead">
+        <div class="issue-head"><span class="badge p1">P1</span><h3>54% 的 CSS 类名在代码里根本不存在</h3></div>
+        <p><code>globals.css</code> 是层层打补丁堆出来的：321 个选择器被重复定义，两套主题规则靠 <code>!important</code> 决胜负。清理不能靠 grep 猜，用了两道验证：</p>
+        <ol class="steps">
+          <li>44 路由真实渲染后收集 DOM 里出现过的 class（414 个），与 CSS 引用的（432 个）求差集。</li>
+          <li>再排除模板拼接产生的家族——<code>chat-bubble--${message.role}</code> 这种在源码里没有字面量，只看 grep 会误判成死代码。BEM 块名在源码出现的也一并保护。</li>
+        </ol>
+        <div class="note">这一步踩过坑：第一版判定把 <code>.chat-bubble--student</code> 判成死代码，原因是采集时那个聊天页还没有消息，空态页面看不见「有数据才渲染」的类。加保护后才放到 193 个。</div>
+        <p>最终删掉 <b>511 条规则</b>（476 条整条 + 35 条被状态类庇护的），修剪 39 条选择器列表。<code>provider-*</code>、<code>model-*</code>、<code>agent-builder-*</code> 三整片旧后台样式彻底消失。</p>
+        <p><b>验证方式不是看截图，是比计算样式指纹：</b>44 路由 × 全元素，对 23 个关键属性取指纹，删前删后各采一次，共 10 360 个元素。差异 4 处，全是 <code>&lt;script&gt;</code> 索引位移和 <code>nextjs-portal</code>——开发工具自己的噪音，没有一个真实元素变化。</p>
+      </article>
+
+      <article class="issue" id="r2-token">
+        <div class="issue-head"><span class="badge p1">P1</span><h3>token 不是没有，是定义了没人用</h3></div>
+        <p>第一轮结论说「没有设计 token」，实际查下来 <code>:root</code> 里早有 <code>--island-ink</code>、<code>--island-copy</code>、<code>--island-blue</code>，只是零散字面量满天飞：</p>
+        <table>
+          <tr><th>变量</th><th>值</th><th>之前是字面量</th><th>接回变量后</th></tr>
+          <tr><td><code>--island-ink</code></td><td><code>#263c6d</code></td><td>40 处</td><td>0 处</td></tr>
+          <tr><td><code>--island-copy</code></td><td><code>#5c6b85</code></td><td>47 处</td><td>0 处</td></tr>
+          <tr><td><code>--island-blue</code></td><td><code>#5a51d6</code></td><td>21 处</td><td>0 处</td></tr>
+          <tr><td><code>--island-blue-deep</code>（新增）</td><td><code>#4a41b5</code></td><td>17 处</td><td>0 处</td></tr>
+          <tr><td><code>--island-shade</code>（新增）</td><td><code>#3a32a0</code></td><td>8 处</td><td>0 处</td></tr>
+        </table>
+        <p class="muted"><code>#fff</code> 的 102 处保留字面量：它既当卡片底又当反白字，抽成 <code>--island-line</code> 语义会错位，不如留白。</p>
+
+        <h4>顺带拆掉两套旧皮肤</h4>
+        <p>后台一直并存两套变量：<code>--adm-*</code>（52 个，森林绿玻璃）在 <code>admin-ui.css</code>，只在 <code>/admin/*</code> 加载；<code>--admin-*</code>（15 个，冷蓝）在 <code>globals.css</code>，全站加载。后者还活着，并且挂了条全站规则：</p>
+        <p><code>button:focus-visible,a:focus-visible,…{outline:3px solid var(--admin-ring)}</code> —— 全站焦点环是冷蓝 <code>#9db4ff</code>，跟品牌紫、跟后台森林绿都对不上。<code>.studio</code> 滚动控制按钮还另外写了个 <code>#9dd7fa</code>。现在统一为 <code>var(--island-blue)</code>，<code>--admin-*</code> 整块删除。</p>
+        <p>代价是 1 处可见变化：<code>.settings-form input</code> 的墨色 <code>#172033 → #263c6d</code>。这个表单 admin 用 12 处、教师端建班表单也用，属共用样式，墨色统一是本意（两者对比度分别是 17:1 与 10.9:1，都远超 AA）。指纹比对显示除这 1 处外，其余 10 359 个元素不变。</p>
+      </article>
+
+      <div class="note">
+        第二轮新增脚本：<code>tools/hover-audit.mjs</code>（交互态对比度）、<code>tools/collect-dom-classes.mjs</code>（DOM class 采集）、<code>tools/prune-dead-css.py</code>（按死名单修剪选择器）、<code>tools/style-fingerprint.mjs</code>（计算样式指纹比对，<code>before/after/diff</code> 三个子命令）。
+      </div>
     </section>
 
     <!-- P0 -->
@@ -417,7 +493,7 @@
       </article>
 
       <article class="issue">
-        <div class="issue-head"><span class="badge p1">P1-4</span><h3>没有设计 token：1110 处硬编码色、629 种颜色、92 个 !important</h3></div>
+        <div class="issue-head"><span class="badge p1">P1-4</span><h3>没有设计 token：1110 处硬编码色、629 种颜色、92 个 !important <span style="color:var(--forest)">· 第二轮已处理</span></h3></div>
         <div class="issue-body">
           <table>
             <tr><th>文件</th><th class="num">硬编码颜色</th><th class="num">不同颜色</th></tr>
@@ -432,6 +508,8 @@
             <dd>「把粉色小标题换成暖棕」这种需求要改几十处；同一个灰在五个文件里有五种写法；<code>!important</code> 叠了三层（<code>globals.css</code> 里同一选择器出现两次后置覆盖）。</dd>
             <dt>建议</dt>
             <dd>后台已经有一套 <code>--adm-*</code> token 的成功经验，照抄到学生端：<code>--ink-1/2/3</code>、<code>--surface / --surface-2</code>、<code>--brand</code>、<code>--line</code>、<code>--radius-*</code>、<code>--shadow-*</code>。先只替换色值、不改类名，避免大改。</dd>
+            <dt>第二轮结果</dt>
+            <dd>已经做了：<code>--island-*</code> 扩到 12 个变量、139 处字面量接回、<code>--admin-*</code> 整体并入、511 条死规则删除。硬编码 hex 1194 → 669，<code>globals.css</code> 124 374 → 78 324 字符。剩下的 669 处多为一次性渐变、状态色与 <code>#fff</code>，不再值得继续抽。<b>仍未做的是 <code>--radius-*</code> / <code>--shadow-*</code> 这类非颜色 token</b>，以及类名层面的 BEM 统一。</dd>
           </dl>
         </div>
       </article>
@@ -577,7 +655,8 @@
           <tr><td>分享页真实效果</td><td><b>没验成</b>。注入的分享链接被后端判为无效，只看到「该分享链接已失效」的错误态。需要一条真实的 <code>share_links</code> 记录再看一次。</td></tr>
           <tr><td>教师真实数据下的密度</td><td><b>未验证</b>。本地无真实教师账号，班级 / 作品审核都是空态。学生满班（40 人）时列表会不会挤，要线上账号才能看。</td></tr>
           <tr><td>暗色模式</td><td><b>没审</b>。后台已有亮 / 暗切换和视觉回归用例，这次只看了亮色；学生端没有暗色。</td></tr>
-          <tr><td>动效与交互反馈</td><td><b>静态截图看不出来</b>。加载态、hover、过渡节奏需要录屏或人工过一遍。</td></tr>
+          <tr><td>动效与交互反馈</td><td><b>部分覆盖</b>。第二轮补扫了 hover / focus 态的颜色对比度（24 → 0），但过渡节奏、加载骨架的真实观感仍需录屏或人工过一遍。</td></tr>
+          <tr><td>条件渲染态</td><td><b>没进指纹比对</b>。<code>collect-dom-classes</code> 与 <code>style-fingerprint</code> 都只采默认态：抽屉打开后、弹窗、批量选择、有消息时的聊天页、满班列表，这些状态下的元素没被覆盖。删死样式的判定因此额外做了「BEM 块名在源码出现即保护」的兜底，但严格说仍存残余风险。</td></tr>
           <tr><td>可访问性</td><td><b>部分覆盖</b>。只统计了无 alt 图片与点击区尺寸，没有做键盘焦点顺序和读屏验证。</td></tr>
           <tr><td>线上与本地差异</td><td>本地用 Turbopack dev 渲染，生产构建可能有细微差别（字体加载、图片懒加载时机）。结论按「结构与样式」看是等效的。</td></tr>
         </table>
@@ -589,8 +668,8 @@
 
 <footer>
   <div class="wrap">
-    审查脚本在 <code>tools/screenshot-audit.mjs</code>，原始指标在 <code>tools/audit-report.json</code>（88 条，含每页字号、点击区、溢出、报错明细）。<br>
-    报告生成于 2026-11-22，对象为本地最新源码（未提交改动的工作区状态）。
+    审查脚本在 <code>tools/</code>：<code>screenshot-audit.mjs</code>（布局 / 字号 / 点击区）、<code>contrast-audit.mjs</code>（默认态对比度）、<code>hover-audit.mjs</code>（交互态对比度）、<code>collect-dom-classes.mjs</code>（DOM class 采集）、<code>prune-dead-css.py</code>（死样式修剪）、<code>style-fingerprint.mjs</code>（计算样式指纹）。<br>
+    报告生成于 2026-11-22，两轮修复均已提交：<code>a73d435</code>（第一轮 22 项）、<code>f1c347d</code>（死样式与 hover）、<code>309c3a6</code>（token 接回）、<code>947a80c</code>（变量合并与焦点环）。
   </div>
 </footer>
 
