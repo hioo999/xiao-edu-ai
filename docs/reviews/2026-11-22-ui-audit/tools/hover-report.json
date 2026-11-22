@@ -1,0 +1,222 @@
+[
+  {
+    "route": "/",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/login",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/showcase",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/gallery",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/gallery/asset-c0fc846728f9",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/works/asset-fb9c7daf9d3a",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/workspace/chat",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/workspace/html",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/workspace/image",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/workspace/music",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/workspace/video",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/agents",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/inspiration",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/projects",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/courses",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/assets",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/student/reports",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/play",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/classroom",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/classes",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/courses",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/flows",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/review",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/reports",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/teacher/exports",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/organizations",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/users",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/providers",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/quotas",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/moderation",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/audit",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/operations",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/showcase",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/courses",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/classrooms",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/assets",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/jobs",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/agents",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/inspiration",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/settings",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/polish",
+    "count": 0,
+    "items": []
+  },
+  {
+    "route": "/admin/sign-in",
+    "count": 0,
+    "items": []
+  }
+]
