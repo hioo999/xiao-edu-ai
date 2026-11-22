@@ -1,7 +1,16 @@
 /**
- * UI 审查采样脚本（临时，评审后删除）
- * - 用真实后端数据渲染，前端经 route.fetch 补 CORS 头（等价线上 nginx /api 反代）
- * - 每个路由两档宽度截图 + 采集布局/可访问性硬指标
+ * UI 审查采样脚本（2026-11-22 审查用，保留以便复跑）
+ *
+ * 前置条件：
+ *   1) 本地 API：PYTHONPATH=<repo> PLATFORM_DB_PATH=<db> uv run --project apps/api \
+ *        python -m uvicorn apps.api.app.main:app --host 127.0.0.1 --port 8000
+ *   2) 前端：cd apps/web && corepack pnpm exec next dev --turbopack（普通 next dev 会撞 sandbox 删除保护）
+ *   3) 库里要有三个可用会话：admin / teacher / student，令牌见下方 SESSIONS。
+ *      会话行写入 access_sessions 时 expires_at 必须带时区（+00:00），否则后端比较报 500。
+ *      建议在库的副本上操作，不要改 var/platform.db 原件。
+ *   4) 在 apps/web 目录下运行（需要解析 @playwright/test）：node <此文件>
+ *
+ * 输出：/tmp/ui-review 下 88 张截图 + report.json（每页字号 / 点击区 / 溢出 / 报错明细）
  */
 import { chromium } from "@playwright/test";
 import fs from "node:fs";

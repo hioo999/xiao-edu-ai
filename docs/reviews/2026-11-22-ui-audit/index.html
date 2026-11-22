@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星芽 AI 创作岛｜前端 UI 审查报告</title>
+<style>
+  :root{
+    --paper:#FAF8F4; --card:#fff; --ink:#1C2B24; --ink-2:#43544B; --muted:#77857D;
+    --line:#E7DFD2; --line-2:#F0E9DE;
+    --forest:#1F4D3A; --forest-soft:#EDF3EE;
+    --clay:#B45F35; --clay-soft:#FBF0E8;
+    --p0:#A62929; --p0-soft:#FBEDEC;
+    --p1:#B45F35; --p2:#7A6A4F;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth; color-scheme:light}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font:16px/1.72 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--forest); text-decoration:none; border-bottom:1px solid rgba(31,77,58,.25)}
+  a:hover{border-bottom-color:var(--forest)}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 28px}
+
+  /* 顶部 */
+  header.top{padding:64px 0 40px; border-bottom:1px solid var(--line); background:
+      radial-gradient(1200px 400px at 12% -10%, #F2F6EF 0, transparent 60%);}
+  .kicker{font-size:12px; letter-spacing:.22em; color:var(--clay); font-weight:700}
+  h1{font-size:clamp(30px,4.2vw,46px); line-height:1.2; margin:14px 0 18px; letter-spacing:-.01em; font-weight:800}
+  .lede{font-size:18px; color:var(--ink-2); max-width:62ch; margin:0}
+  .meta{margin-top:26px; display:flex; flex-wrap:wrap; gap:10px 22px; font-size:13px; color:var(--muted)}
+  .meta b{color:var(--ink-2); font-weight:600}
+
+  /* 数字条 */
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:34px 0 0}
+  .stat{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
+  .stat .n{font-size:30px; font-weight:800; letter-spacing:-.02em; line-height:1.1}
+  .stat .n small{font-size:14px; font-weight:600; color:var(--muted); margin-left:2px}
+  .stat .l{font-size:12.5px; color:var(--muted); margin-top:4px}
+  .stat.warn .n{color:var(--p0)}
+
+  /* 布局 */
+  .layout{display:grid; grid-template-columns:212px 1fr; gap:52px; align-items:start; padding:44px 0 80px}
+  nav.toc{position:sticky; top:28px; font-size:13.5px}
+  nav.toc p{font-size:11px; letter-spacing:.16em; color:var(--muted); margin:0 0 10px; font-weight:700}
+  nav.toc a{display:block; padding:6px 0 6px 12px; border:0; border-left:2px solid var(--line); color:var(--ink-2)}
+  nav.toc a:hover{border-left-color:var(--forest); color:var(--forest)}
+  nav.toc a.sub{padding-left:24px; font-size:12.5px; color:var(--muted)}
+  main{min-width:0}
+
+  section{margin-bottom:54px; scroll-margin-top:24px}
+  h2{font-size:25px; margin:0 0 6px; letter-spacing:-.01em}
+  h2 .tag{font-size:12px; font-weight:700; vertical-align:middle; margin-left:10px; padding:3px 9px; border-radius:999px}
+  .h2sub{color:var(--muted); font-size:14px; margin:0 0 22px}
+  h3{font-size:17px; margin:26px 0 10px}
+  p{margin:0 0 14px}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:22px 24px}
+  .card + .card{margin-top:14px}
+
+  /* 结论 */
+  .tldr{background:var(--forest); color:#F4F1E9; border-radius:18px; padding:28px 30px}
+  .tldr h2{color:#fff; margin-bottom:14px}
+  .tldr ol{margin:0; padding-left:20px}
+  .tldr li{margin-bottom:10px; color:#E4EDE5}
+  .tldr li b{color:#fff}
+
+  /* 问题卡 */
+  .issue{border:1px solid var(--line); border-radius:var(--radius); background:var(--card); margin-bottom:18px; overflow:hidden}
+  .issue-head{display:flex; gap:12px; align-items:flex-start; padding:18px 22px 0}
+  .badge{flex:none; font-size:11px; font-weight:800; letter-spacing:.06em; padding:3px 8px; border-radius:6px; margin-top:2px}
+  .badge.p0{background:var(--p0-soft); color:var(--p0)}
+  .badge.p1{background:var(--clay-soft); color:var(--p1)}
+  .badge.p2{background:#F4EFE4; color:var(--p2)}
+  .issue-head h3{margin:0; font-size:17px; line-height:1.45}
+  .issue-body{padding:12px 22px 20px}
+  .issue-body p{margin:0 0 10px}
+  .rows{display:grid; grid-template-columns:74px 1fr; gap:6px 14px; font-size:14px; margin:10px 0 0}
+  .rows dt{color:var(--muted); font-size:12.5px; padding-top:2px}
+  .rows dd{margin:0; color:var(--ink-2)}
+  code{background:#F3EFE7; border:1px solid var(--line-2); border-radius:5px; padding:1px 5px; font-size:12.5px; font-family:"SF Mono",Menlo,Consolas,monospace; color:#3A4A40; word-break:break-word}
+
+  figure{margin:16px 0 0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#F6F3EC}
+  figure img{display:block; width:100%; height:auto}
+  figcaption{font-size:12.5px; color:var(--muted); padding:9px 14px; background:#FBF8F2; border-top:1px solid var(--line-2)}
+  .fig-duo{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  .fig-tight img{max-height:420px; object-fit:cover; object-position:top}
+
+  table{width:100%; border-collapse:collapse; font-size:14px; margin:6px 0 0}
+  th,td{text-align:left; padding:11px 12px; border-bottom:1px solid var(--line-2); vertical-align:top}
+  th{font-size:12px; letter-spacing:.08em; color:var(--muted); font-weight:700; background:#FBF8F2}
+  tr:last-child td{border-bottom:0}
+  td.num{font-variant-numeric:tabular-nums; white-space:nowrap}
+  .sev{font-weight:800; font-size:12px; padding:2px 7px; border-radius:5px; white-space:nowrap}
+  .sev.p0{background:var(--p0-soft); color:var(--p0)}
+  .sev.p1{background:var(--clay-soft); color:var(--p1)}
+  .sev.p2{background:#F4EFE4; color:var(--p2)}
+
+  .note{border-left:3px solid var(--clay); background:#FDF6EF; padding:14px 18px; border-radius:0 10px 10px 0; font-size:14px; color:#6B4A34; margin:16px 0}
+  .good{border-left:3px solid var(--forest); background:var(--forest-soft); padding:14px 18px; border-radius:0 10px 10px 0; font-size:14px; color:#274A38; margin:16px 0}
+
+  .batch{display:grid; gap:12px}
+  .batch .b{display:grid; grid-template-columns:92px 1fr; gap:16px; padding:16px 18px; border:1px solid var(--line); border-radius:12px; background:var(--card)}
+  .batch .b .k{font-size:12px; font-weight:800; letter-spacing:.08em; color:var(--clay)}
+  .batch .b .k span{display:block; color:var(--muted); font-weight:600; letter-spacing:0; margin-top:4px}
+  .batch .b ul{margin:0; padding-left:18px; font-size:14px; color:var(--ink-2)}
+  .batch .b li{margin-bottom:4px}
+
+  footer{border-top:1px solid var(--line); padding:26px 0 60px; font-size:13px; color:var(--muted)}
+
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr; gap:0; padding-top:26px}
+    nav.toc{position:static; display:none}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .fig-duo{grid-template-columns:1fr}
+    .rows{grid-template-columns:1fr; gap:2px 0}
+    .rows dd{margin-bottom:8px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <p class="kicker">UI AUDIT · 2026-11-22</p>
+    <h1>星芽 AI 创作岛<br>前端 UI 审查报告</h1>
+    <p class="lede">把 44 个页面在 1440 与 390 两档宽度上真跑了一遍，用本地真实数据渲染。结论是：<b>学生端和后台的底子是好的，教师端整片没做完，另外有几个看得见的硬伤</b>。</p>
+    <div class="meta">
+      <span>审查范围 <b>44 个路由 / 88 次渲染</b></span>
+      <span>采集方式 <b>Playwright + 真实 API 数据</b></span>
+      <span>发现 <b>22 项，P0 5 项</b></span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="n">0</div><div class="l">页面级横向溢出（桌面 + 手机）</div></div>
+      <div class="stat warn"><div class="n">32<small>/44</small></div><div class="l">存在 12px 以下正文或标签</div></div>
+      <div class="stat warn"><div class="n">34<small>/44</small></div><div class="l">存在 32px 以下点击区</div></div>
+      <div class="stat warn"><div class="n">629</div><div class="l">C 端硬编码颜色种类（无 token）</div></div>
+    </div>
+  </div>
+</header>
+
+<div class="layout wrap">
+  <nav class="toc">
+    <p>目录</p>
+    <a href="#summary">结论</a>
+    <a href="#method">审查方法</a>
+    <a href="#p0">P0 必修</a>
+    <a class="sub" href="#p0-1">教师端三套皮肤</a>
+    <a class="sub" href="#p0-2">原生控件裸露</a>
+    <a class="sub" href="#p0-3">灵感卡按钮竖排</a>
+    <a class="sub" href="#p0-4">页底黑边</a>
+    <a class="sub" href="#p0-5">手机表格丢列</a>
+    <a href="#p1">P1 影响完成度</a>
+    <a href="#p2">P2 打磨项</a>
+    <a href="#plan">修复顺序</a>
+    <a href="#gap">未覆盖与待确认</a>
+  </nav>
+
+  <main>
+
+    <!-- 结论 -->
+    <section id="summary">
+      <div class="tldr">
+        <h2>一句话结论</h2>
+        <ol>
+          <li><b>教师端是最需要动的地方</b>：8 个页面里 3 个还是旧暗色主题，表头、状态胶囊、操作按钮用的是给深色背景写的颜色，落在白卡上对比度只有 <b>1.15–1.18:1</b>，字是「看不见」而不是「不好看」。</li>
+          <li><b>学生端的骨架能打</b>：登录页、小游戏乐园、网页工作台、AI 对话都成型了；问题集中在卡片占位、信息架构分裂、字号偏小。</li>
+          <li><b>后台是最完整的</b>：玻璃皮肤、批量操作禁用态、空态说明都在。硬伤只有一个——手机端表格把状态和操作两列直接丢了。</li>
+          <li><b>没有一个统一的视觉底座</b>：学生紫、教师蓝、后台绿三套品牌色；<code>globals.css</code> 里 1110 处硬编码色、92 个 <code>!important</code>。改一次色要全局搜替，这是后续所有改版的主要成本。</li>
+        </ol>
+      </div>
+      <div class="good" style="margin-top:16px">
+        <b>先说好的：</b>88 次渲染里页面级横向溢出为 0，窄屏适配的底线守住了；登录 / 首次安装页共用一套 shell，排版和留白是整站标杆；首页「翻开的书 + 浮标入口」这个概念是原创的，值得保住。
+      </div>
+    </section>
+
+    <!-- 方法 -->
+    <section id="method">
+      <h2>审查方法</h2>
+      <p class="h2sub">为了不靠肉眼看代码猜效果，全部结论基于真实渲染截图与计算值。</p>
+      <div class="card">
+        <table>
+          <tr><th style="width:132px">项目</th><th>做法</th></tr>
+          <tr><td>数据</td><td>复制一份本地库（<code>var/platform.db</code> → <code>/tmp</code>，原件未动），注入管理员 / 教师 / 学生三个会话，教师挂到 demo 班、班内 11 名学生。页面用真实 50 件作品、16 张灵感卡、34 件展厅作品渲染。</td></tr>
+          <tr><td>渲染</td><td>Playwright 逐页打开，<code>networkidle</code> 后截图；跨源 API 用 <code>route.fetch</code> 补 CORS 头，等价线上 nginx 的 <code>/api</code> 反代。</td></tr>
+          <tr><td>两档宽度</td><td>1440×900（桌面）与 390×844（iPhone 14 逻辑像素），共 44 × 2 = 88 张整页截图。</td></tr>
+          <tr><td>硬指标</td><td>页面横向溢出、12px 以下文字、32px 以下点击区、无 alt 图片、内容裁切、404 资源、控制台报错；关键配色按 WCAG 公式算对比度。</td></tr>
+        </table>
+      </div>
+      <div class="note">
+        数据边界：本地库里没有真实教师账号，教师页面用新建账号 + 手工补的班级数据渲染。<b>「0 个作品 / 0 名学生」这类空态偏多，是数据稀疏，不算 UI 缺陷</b>；但空态本身长什么样，是这次要评的。
+      </div>
+    </section>
+
+    <!-- P0 -->
+    <section id="p0">
+      <h2>P0 · 必须先修</h2>
+      <p class="h2sub">这 5 项不是审美问题，是「用户打不开、看不见、点不到」。</p>
+
+      <article class="issue" id="p0-1">
+        <div class="issue-head">
+          <span class="badge p0">P0-1</span>
+          <h3>教师端三套皮肤并存，部分文字与按钮肉眼不可见</h3>
+        </div>
+        <div class="issue-body">
+          <figure><img src="shots/teacher-home-top.png" alt="教师-今日课堂"><figcaption>今日课堂：浅色底 + 蓝色主按钮，是成型的</figcaption></figure>
+          <figure><img src="shots/teacher-courses-top.png" alt="教师-课程编辑器"><figcaption>课程编辑器：同样的浅色背景上，突然出现深灰蓝卡片</figcaption></figure>
+          <figure><img src="shots/teacher-review-top.png" alt="作品审核页青色表头与按钮"><figcaption>作品审核：表头是青色，右侧两个操作按钮只剩色块、没有字</figcaption></figure>
+          <dl class="rows">
+            <dt>现象</dt>
+            <dd><code>/teacher/classes</code>、<code>/teacher/review</code>、<code>/teacher/classroom</code> 的表头、状态胶囊、操作按钮是淡青底 / 淡青字；<code>/teacher/courses</code>、<code>/teacher/exports</code>、<code>/teacher/flows</code> 是深灰蓝卡片。同一块导航点进去，像换了三个产品。</dd>
+            <dt>实测对比度</dt>
+            <dd>状态胶囊 <code>#a5f3fc</code> on <code>#eafcfe</code> = <b>1.18:1</b>；按钮白字 on <code>#d9f4fb</code> = <b>1.15:1</b>；青色正文 on 白 = <b>1.45:1</b>。WCAG AA 正文要求 4.5:1。</dd>
+            <dt>根因</dt>
+            <dd>旧暗色主题的类仍在用：<code>.status-pill{color:#a5f3fc;background:rgba(34,211,238,.12)}</code>、<code>.section-workspace{background:rgba(15,23,42,.72)}</code>、<code>.feature-card__cta{color:#67e8f9}</code>——都是给深底写的。全仓 <b>23 个 tsx</b> 仍在引用 <code>backoffice-table / status-pill / section-workspace / settings-form</code>，教师端 8 个页面全在其中。</dd>
+            <dt>建议</dt>
+            <dd>① 先做一次「旧类清退」：把教师端 8 页换成与今日课堂同一套卡片与按钮组件；② 删掉深色专用配色，或改成 <code>color-mix</code> 按底色自适应；③ 加一条 CI 检查——禁止再出现 <code>.status-pill</code> 这类无主题类。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue" id="p0-2">
+        <div class="issue-head">
+          <span class="badge p0">P0-2</span>
+          <h3>教师「学生状态」页：原生下拉框裸露、旁边按钮文字消失、整页没有内容也没有空态</h3>
+        </div>
+        <div class="issue-body">
+          <figure><img src="shots/ev-native-select.png" alt="原生 select 与空白按钮"><figcaption>3 倍放大：左边是浏览器原生 <code>&lt;select&gt;</code>（黑底、方角、系统箭头），右边按钮是白字压在淡青上</figcaption></figure>
+          <dl class="rows">
+            <dt>现象</dt>
+            <dd>班级选择器是浏览器默认样式；右侧按钮只剩一个圆角色块，看不到字；全班 11 名学生，页面下方<b>完全空白</b>，没有「暂无学生」之类的说明。页标题 <code>class-demo</code> 里的连字符在标题字体下被拉成破折号，读起来像 <code>class—demo</code>。</dd>
+            <dt>根因</dt>
+            <dd>裸 <code>&lt;select&gt;</code> 未套样式；<code>globals.css</code> 的 <code>:root{color-scheme:dark}</code> 让原生控件取暗色皮肤，与浅色页面直接冲突（这也是所有原生控件发黑的原因）。</dd>
+            <dt>建议</dt>
+            <dd>① <code>:root</code> 改 <code>color-scheme:light</code>（见 P0-4）；② 给 <code>select/input/textarea</code> 一条全局基础样式，别再让任何页面出现原生控件；③ 学生列表为空时补空态卡片，写清「这个班还没有学生，去账号管理分配」。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue" id="p0-3">
+        <div class="issue-head">
+          <span class="badge p0">P0-3</span>
+          <h3>灵感卡底部按钮被挤成竖排，「复/制/提/示」一字一行</h3>
+        </div>
+        <div class="issue-body">
+          <div class="fig-duo">
+            <figure><img src="shots/ev-inspiration-wrapped.png" alt="灵感卡按钮竖排"><figcaption>放大：复制提示、收藏 竖着排</figcaption></figure>
+            <figure><img src="shots/inspiration.png" alt="灵感中心整页"><figcaption>整页：16 张卡，同一处都在挤</figcaption></figure>
+          </div>
+          <dl class="rows">
+            <dt>现象</dt>
+            <dd>每张灵感卡底部一行塞了 4 个动作：直接开始、下载参考素材、复制提示、收藏。卡片宽约 217px，flex 把元素压到最小内容宽度，中文没有空格，于是逐字换行。</dd>
+            <dt>根因</dt>
+            <dd><code>.case-actions{display:flex;gap:14px}</code> 无 <code>flex-wrap</code>，子项也没有 <code>white-space:nowrap</code>。<code>.student-home__grid</code> 在 1120px 容器里固定 4 列，单卡可用宽度不够。</dd>
+            <dt>建议</dt>
+            <dd>① <code>.case-actions{flex-wrap:wrap; row-gap:8px}</code>；② 把「复制提示 / 收藏」收成 28×28 的图标按钮放在右上角，主 CTA 独占一行；③ 三列而不是四列，给标题和动作留出呼吸。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue" id="p0-4">
+        <div class="issue-head">
+          <span class="badge p0">P0-4</span>
+          <h3>根背景是深色：内容不够高时页面底部露一条黑边</h3>
+        </div>
+        <div class="issue-body">
+          <figure><img src="shots/ev-black-band.png" alt="页面底部黑边"><figcaption>小游戏乐园：浅色内容结束后，底部是一条 <code>#08111f</code> 的黑带</figcaption></figure>
+          <dl class="rows">
+            <dt>根因</dt>
+            <dd><code>globals.css</code> 第一行：<code>:root{color-scheme:dark; background:#08111f}</code>。整站早已改成浅色，但根背景和 color-scheme 没有跟着改。</dd>
+            <dt>影响</dt>
+            <dd>① 短页面底部黑边（投屏时特别明显）；② 所有原生控件、滚动条、日期选择器取暗色；③ 打印 / 截图带黑底。</dd>
+            <dt>建议</dt>
+            <dd>一行改掉：<code>:root{color-scheme:light; background:#FAF8F4}</code>，并把 <code>--island-*</code> 之外的新背景色收进变量。改完把 44 页重跑一遍回归。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue" id="p0-5">
+        <div class="issue-head">
+          <span class="badge p0">P0-5</span>
+          <h3>后台「账号管理」「作品库」在手机上丢掉状态与操作列，功能不可用</h3>
+        </div>
+        <div class="issue-body">
+          <div class="fig-duo">
+            <figure><img src="shots/admin-users-mobile.png" alt="手机账号管理"><figcaption>账号管理 390px：只剩「账号 / 角色」</figcaption></figure>
+            <figure><img src="shots/ev-mobile-table.png" alt="手机表格丢列放大"><figcaption>状态、重置密码 整列消失，也没有横滑提示</figcaption></figure>
+          </div>
+          <dl class="rows">
+            <dt>现象</dt>
+            <dd>13 列的作品库表格在 390px 下把「状态 / 审核结果 / 操作」挤没；账号管理里看不到账号是否启用，也点不到「重置密码」。不是横向滚动，是直接不可见。</dd>
+            <dt>根因</dt>
+            <dd>表格用 <code>table-layout:auto</code> + 列宽固定，窄屏下容器裁切，没有做窄屏降级。</dd>
+            <dt>建议</dt>
+            <dd>≤760px 改为「每行一张卡」：账号 + 状态徽章 + 操作按钮一行，其余字段折叠；作品库同步处理。<b>后台在手机上用得少，但「学生账号被停用后老师用手机查不到」是真会发生的场景。</b></dd>
+          </dl>
+        </div>
+      </article>
+    </section>
+
+    <!-- P1 -->
+    <section id="p1">
+      <h2>P1 · 明显影响完成度</h2>
+      <p class="h2sub">不影响能不能用，但决定「像不像一个做完的产品」。</p>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">P1-1</span><h3>作品封面大面积缺失：43/50 件没有封面，展厅变成 43 张同一款渐变卡</h3></div>
+        <div class="issue-body">
+          <figure><img src="shots/ev-same-covers.png" alt="展厅同款渐变卡"><figcaption>展厅：卡片本体几乎相同，只有标题和类型不同</figcaption></figure>
+          <dl class="rows">
+            <dt>数据</dt>
+            <dd>本地库 50 件作品，43 件 featured，仅 15 件有 <code>preview_url</code>，封面字段基本为空。</dd>
+            <dt>连带问题</dt>
+            <dd>首页每张卡仍会请求一次 <code>/works/&lt;id&gt;/media/cover</code>，全部 <b>404</b>（单是首页就有 8 个失败请求）。UI 靠 <code>resolveWorkCover()</code> 兜底成占位图，所以看起来「没坏」，但每次进首页都在打无用的 404。</dd>
+            <dt>建议</dt>
+            <dd>① 封面完全为空时不要发请求，直接渲染占位；② 用后台已有的「批量补封面」把 43 件补齐——这是性价比最高的一步，展厅观感会直接翻篇；③ 占位图按类型区分构图（网页 / 图片 / 视频 / 音乐各一套），别只换图标。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">P1-2</span><h3>信息架构分裂：导航配置 11 项，实际顶栏 4 项或 6 项，教师端没有常驻导航</h3></div>
+        <div class="issue-body">
+          <table>
+            <tr><th>位置</th><th>实际呈现</th><th>来源</th></tr>
+            <tr><td>学生顶栏（首页 / 作品 / 课程）</td><td>作品展厅、灵感卡、我的作品、我的课程 + 积分胶囊</td><td>写死在 <code>student-topbar</code></td></tr>
+            <tr><td>创作工作台 / AI 对话</td><td>AI 对话、图片、网页、音乐、视频、智能体中心</td><td>另一份写死的标签</td></tr>
+            <tr><td><code>src/navigation.ts</code></td><td>11 项，带 emoji 图标和描述</td><td>实际无人完整使用</td></tr>
+            <tr><td>教师端</td><td>首页用 8 张卡片当导航，进子页后无返回入口</td><td>无 layout 级导航</td></tr>
+          </table>
+          <dl class="rows">
+            <dt>影响</dt>
+            <dd>学生在创作工作台里看不到「我的素材 / 成长报告」；老师在「课程编辑器」里只能靠浏览器后退回首页。「我的创作岛」这个积分入口出现在首页但不在工作台，路径断裂。</dd>
+            <dt>建议</dt>
+            <dd>把 <code>navigation.ts</code> 变成唯一来源，一个 <code>&lt;AppNav role&gt;</code> 组件贯穿学生端与教师端；教师端加一条固定左侧栏（和后台同一个壳，换配色即可）。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">P1-3</span><h3>三套品牌色并存，同一产品内主按钮还在蓝紫混用</h3></div>
+        <div class="issue-body">
+          <figure><img src="shots/ev-blue-buttons.png" alt="我的作品：蓝色按钮"><figcaption>「我的作品」「我的课程」「灵感卡」的主按钮是蓝色</figcaption></figure>
+          <figure><img src="shots/ev-purple-nav.png" alt="工作台：紫色选中态"><figcaption>首页与工作台的选中态、主按钮是紫色 —— 同一个学生端里两种主色</figcaption></figure>
+          <dl class="rows">
+            <dt>现状</dt>
+            <dd>学生端紫 <code>#6c65ef</code> + 粉 <code>#ff7893</code>；教师端蓝（按钮 <code>--island-blue</code>）；后台森林绿玻璃。学生端内部「我的作品」「我的课程」「灵感卡主 CTA」是蓝，而首页、工作台、登录是紫。</dd>
+            <dt>建议</dt>
+            <dd>不必强求三端同色（后台本来就该稳），但要定死：<b>学生端一个主色</b>（紫），蓝只作信息色；教师端沿用蓝或改成森林绿与后台对齐。<b>别再出现两个都能当主按钮的颜色。</b></dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">P1-4</span><h3>没有设计 token：1110 处硬编码色、629 种颜色、92 个 !important</h3></div>
+        <div class="issue-body">
+          <table>
+            <tr><th>文件</th><th class="num">硬编码颜色</th><th class="num">不同颜色</th></tr>
+            <tr><td><code>app/globals.css</code>（92 行，156KB 单行）</td><td class="num">1110</td><td class="num">629</td></tr>
+            <tr><td><code>app/creative-island.css</code></td><td class="num">170</td><td class="num">116</td></tr>
+            <tr><td><code>app/admin/admin-ui.css</code></td><td class="num">96</td><td class="num">70</td></tr>
+            <tr><td><code>app/workspace/html/html-workspace.css</code></td><td class="num">92</td><td class="num">65</td></tr>
+            <tr><td>C 端全局变量总数</td><td class="num">9 个</td><td class="num">（只有 <code>--island-*</code>）</td></tr>
+          </table>
+          <dl class="rows">
+            <dt>后果</dt>
+            <dd>「把粉色小标题换成暖棕」这种需求要改几十处；同一个灰在五个文件里有五种写法；<code>!important</code> 叠了三层（<code>globals.css</code> 里同一选择器出现两次后置覆盖）。</dd>
+            <dt>建议</dt>
+            <dd>后台已经有一套 <code>--adm-*</code> token 的成功经验，照抄到学生端：<code>--ink-1/2/3</code>、<code>--surface / --surface-2</code>、<code>--brand</code>、<code>--line</code>、<code>--radius-*</code>、<code>--shadow-*</code>。先只替换色值、不改类名，避免大改。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">P1-5</span><h3>字号整体偏小：32 个页面有 12px 以下文字，最小 9px</h3></div>
+        <div class="issue-body">
+          <table>
+            <tr><th>例子</th><th class="num">字号</th><th>位置</th></tr>
+            <tr><td>✦ 积分胶囊里的星标</td><td class="num">9px</td><td>首页 / 作品 / 课程 顶栏</td></tr>
+            <tr><td>「100 积分」</td><td class="num">10px</td><td>顶栏积分胶囊</td></tr>
+            <tr><td>灵感卡说明、网页卡简介</td><td class="num">10px</td><td>灵感中心 / 网页工作台</td></tr>
+            <tr><td>统计标签（作品总数 / 老师精选）</td><td class="num">11px</td><td>展厅、作品库、成长报告</td></tr>
+            <tr><td>后台侧栏分组名、表格表头</td><td class="num">11px</td><td>全后台</td></tr>
+          </table>
+          <dl class="rows">
+            <dt>判断</dt>
+            <dd>K-9 用户里有一到三年级，10px 汉字在教室投影和 iPad 上基本读不清。11px 只能用于真正的辅助信息（时间戳、编号），不能承担说明句。</dd>
+            <dt>建议</dt>
+            <dd>定三档：正文 14–15px、辅助 13px、最小 12px。把 10–11px 的说明句统一提到 13px，靠减少信息量而不是缩小字号来腾空间。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">P1-6</span><h3>点击区过小：34 个页面有 32px 以下的按钮，最小 28×28</h3></div>
+        <div class="issue-body">
+          <table>
+            <tr><th>控件</th><th class="num">尺寸</th><th>位置</th></tr>
+            <tr><td>「暗色」主题切换</td><td class="num">69×28（手机 28×28）</td><td>后台顶栏</td></tr>
+            <tr><td>班级「暂停 / 结束」</td><td class="num">39×21</td><td>教师-班级管理</td></tr>
+            <tr><td>灵感卡「复制提示 / 收藏」</td><td class="num">28×80 / 23×60</td><td>灵感中心（竖排导致）</td></tr>
+            <tr><td>「← 返回创作岛」「← 创作大厅」</td><td class="num">高 18–22px</td><td>登录、素材、成长报告</td></tr>
+          </table>
+          <dl class="rows">
+            <dt>标准</dt>
+            <dd>触屏最小 44×44（Apple HIG）/ 48×48（Material）。21px 高的按钮在平板上需要瞄准。</dd>
+            <dt>建议</dt>
+            <dd>给 <code>button / a</code> 一条基础规则：<code>min-height:40px</code>，图标按钮 <code>min-width:40px</code> 且用 <code>padding</code> 撑开热区，不改视觉大小。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">P1-7</span><h3>空态缺设计：有的页只剩一行灰字，有的页整片白</h3></div>
+        <div class="issue-body">
+          <div class="fig-duo">
+            <figure><img src="shots/ev-assets-empty.png" alt="我的素材空态"><figcaption>我的素材：一行灰字 + 一条细边框，页面 90% 是空的</figcaption></figure>
+            <figure><img src="shots/teacher-classroom-top.png" alt="学生状态空页"><figcaption>学生状态：标题之下整片空白，没有一句说明</figcaption></figure>
+          </div>
+          <dl class="rows">
+            <dt>对比</dt>
+            <dd>反例与正例并存：AI 对话的「还没有创作记录」有插画、说明、三步引导，是标准做法；素材页和班级页则完全没有。</dd>
+            <dt>建议</dt>
+            <dd>抽一个 <code>&lt;EmptyState icon title desc action&gt;</code> 组件，全站替换；文案模板统一成「现在是什么状态 → 为什么 → 下一步做什么」。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">P1-8</span><h3>网格断行：4 张卡排成 3+1，7 张 KPI 排成 5+2</h3></div>
+        <div class="issue-body">
+          <div class="fig-duo">
+            <figure><img src="shots/ev-orphan-cards.png" alt="我的作品 4 张卡断行"><figcaption>我的作品：4 张统计卡排成 3+1，右下留一个大洞</figcaption></figure>
+            <figure><img src="shots/ev-kpi-gap.png" alt="后台 KPI 断行"><figcaption>后台作品库：7 张 KPI 排成 5+2</figcaption></figure>
+          </div>
+          <dl class="rows">
+            <dt>原因</dt>
+            <dd>固定列数的 <code>grid-template-columns</code> 遇到不整除的卡片数。</dd>
+            <dt>建议</dt>
+            <dd>用 <code>repeat(auto-fit, minmax(220px,1fr))</code>；或把「我的作品」4 张卡压成一条横向指标条（草稿 0 · 待审 0 · 通过 0 · 驳回 0），<b>4 个 0 本来就不该占 4 张卡</b>。</dd>
+          </dl>
+        </div>
+      </article>
+    </section>
+
+    <!-- P2 -->
+    <section id="p2">
+      <h2>P2 · 打磨项</h2>
+      <p class="h2sub">一次改版里顺手做掉，不用单独排期。</p>
+      <div class="card">
+        <table>
+          <tr><th style="width:52px">编号</th><th>问题</th><th style="width:44%">建议</th></tr>
+          <tr><td><span class="sev p2">P2-1</span></td><td>登录 / 安装页插画右侧「网页 / 图片 / 音乐 / 视频」胶囊溢出容器 8px 被裁</td><td>胶囊容器加 <code>overflow:visible</code> 或把右边界内收 12px</td></tr>
+          <tr><td><span class="sev p2">P2-2</span></td><td>手机端首页插画上的 6 个浮标互相重叠、压住画面，390px 下读不清</td><td>≤640px 隐藏浮标，改为插画下方 2×3 的入口网格</td></tr>
+          <tr><td><span class="sev p2">P2-3</span></td><td>手机端筛选器：四行 chip 横向溢出被裁，没有可滑动的视觉提示</td><td>筛选收进「筛选」抽屉，只留一行高频项 + 「更多」</td></tr>
+          <tr><td><span class="sev p2">P2-4</span></td><td>长列表无分页：展厅手机页高 <b>19351px</b>，作品库 <b>16925px</b>（43 件一次渲染）</td><td>首屏 12 件 + 「加载更多」，或虚拟滚动；手机端保证首屏能看到第一张卡</td></tr>
+          <tr><td><span class="sev p2">P2-5</span></td><td>中英混排：卡片类型写 <code>webpage</code>、元信息写 <code>html · 20 分钟</code>，页面小标题全大写英文</td><td>类型统一中文；英文小标题保留（它是识别符），但要同一套字号与字距</td></tr>
+          <tr><td><span class="sev p2">P2-6</span></td><td>图标体系混用：emoji 当图标（背包、灯泡、魔杖）与线性图标（lucide）并存，同一屏里出现两种风格</td><td>学生端保留 emoji 的活泼感，但限定在「内容插图」；导航与操作一律线性图标</td></tr>
+          <tr><td><span class="sev p2">P2-7</span></td><td>圆角不统一：卡片 25px / 26px / 42px，按钮 13px / 15px / 999px 混用</td><td>定四档：8 / 12 / 18 / 24，写成 token</td></tr>
+          <tr><td><span class="sev p2">P2-8</span></td><td>错误态不一致：断连是精致居中卡片，分享链接失效是一行左上角文字</td><td>统一走同一个 <code>&lt;ErrorState&gt;</code>，把「失效 / 无权限 / 断网」三种都套进去</td></tr>
+          <tr><td><span class="sev p2">P2-9</span></td><td>「AI 对话」左侧同一个「选伙伴」出现在两处，三个 chip 一模一样</td><td>留一处，删掉重复的选项框（少一个控件少一次犹豫）</td></tr>
+          <tr><td><span class="sev p2">P2-10</span></td><td>课程页第三个统计是「学习状态：已登录」——不是指标，是状态，占了一整张卡</td><td>换成「本周学习时长」或直接删掉</td></tr>
+          <tr><td><span class="sev p2">P2-11</span></td><td>展厅统计「43 作品总数 / 43 老师精选 / 0 收获喜欢」，三个数里两个重复、一个是 0</td><td>改成「43 件作品 · 5 位作者 · 3 个学科」这类真实有信息量的组合</td></tr>
+          <tr><td><span class="sev p2">P2-12</span></td><td>教师-班级管理「创建班级」按钮通栏 573px，比例失衡</td><td>按钮宽度 120px，与输入框同行右对齐</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- 计划 -->
+    <section id="plan">
+      <h2>修复顺序建议</h2>
+      <p class="h2sub">按「先止血、再统一、后打磨」分三批。第一批做完，观感变化最大且风险最低。</p>
+      <div class="batch">
+        <div class="b">
+          <div class="k">第一批<span>止血 · 半天</span></div>
+          <ul>
+            <li><code>:root</code> 改 <code>color-scheme:light</code> + 浅底（P0-4）——一行，修掉黑边和全部原生控件发黑</li>
+            <li>教师端三个页面的不可见文字：把 <code>.status-pill</code> / 青色按钮换成实色（P0-1）</li>
+            <li><code>.case-actions</code> 加 <code>flex-wrap</code>（P0-3）</li>
+            <li>封面为空时不发 <code>/media/cover</code> 请求（P1-1 前半）</li>
+          </ul>
+        </div>
+        <div class="b">
+          <div class="k">第二批<span>统一 · 2–3 天</span></div>
+          <ul>
+            <li>教师端 8 页整体迁到「今日课堂」那套卡片与按钮；清退 23 个文件里的旧版类</li>
+            <li>学生端建 token 层（先替换色值、不改类名），把 629 种颜色收到 30 种以内</li>
+            <li>统一导航组件，教师端加常驻侧栏</li>
+            <li>表格窄屏降级为卡片行（后台两个页）</li>
+          </ul>
+        </div>
+        <div class="b">
+          <div class="k">第三批<span>补完 · 3–5 天</span></div>
+          <ul>
+            <li>批量补 43 件作品的封面；占位图按类型区分</li>
+            <li>字号三档、点击区 40px、空态组件、错误态组件全站替换</li>
+            <li>手机端筛选抽屉、展厅 / 作品库分页</li>
+          </ul>
+        </div>
+      </div>
+      <div class="note">
+        验证方式：改完把这次的截图脚本再跑一遍（<code>tools/screenshot-audit.mjs</code>，需先起本地 API 与 dev，脚本头部有说明），对比三组数字——12px 以下文字数、32px 以下点击区数、页面级横向溢出。前两项应该降到 0，第三项保持 0。
+      </div>
+    </section>
+
+    <!-- 缺口 -->
+    <section id="gap">
+      <h2>未覆盖与待确认</h2>
+      <div class="card">
+        <table>
+          <tr><th style="width:180px">项目</th><th>状态</th></tr>
+          <tr><td>分享页真实效果</td><td><b>没验成</b>。注入的分享链接被后端判为无效，只看到「该分享链接已失效」的错误态。需要一条真实的 <code>share_links</code> 记录再看一次。</td></tr>
+          <tr><td>教师真实数据下的密度</td><td><b>未验证</b>。本地无真实教师账号，班级 / 作品审核都是空态。学生满班（40 人）时列表会不会挤，要线上账号才能看。</td></tr>
+          <tr><td>暗色模式</td><td><b>没审</b>。后台已有亮 / 暗切换和视觉回归用例，这次只看了亮色；学生端没有暗色。</td></tr>
+          <tr><td>动效与交互反馈</td><td><b>静态截图看不出来</b>。加载态、hover、过渡节奏需要录屏或人工过一遍。</td></tr>
+          <tr><td>可访问性</td><td><b>部分覆盖</b>。只统计了无 alt 图片与点击区尺寸，没有做键盘焦点顺序和读屏验证。</td></tr>
+          <tr><td>线上与本地差异</td><td>本地用 Turbopack dev 渲染，生产构建可能有细微差别（字体加载、图片懒加载时机）。结论按「结构与样式」看是等效的。</td></tr>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    审查脚本在 <code>tools/screenshot-audit.mjs</code>，原始指标在 <code>tools/audit-report.json</code>（88 条，含每页字号、点击区、溢出、报错明细）。<br>
+    报告生成于 2026-11-22，对象为本地最新源码（未提交改动的工作区状态）。
+  </div>
+</footer>
+
+</body>
+</html>

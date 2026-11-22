@@ -398,7 +398,14 @@ worker 是唯一真正执行任务的进程，也是唯一在「提交之前」�
 | 批量 | 刻意不带键：`/media/jobs/batch` 是要 N 张独立候选，同一个键会把第 2 张起全回放成第 1 张 |
 
 前端 `createMediaJob()` 每次提交生成一个键（`crypto.randomUUID()`，无该 API 时降级为
-时间戳 + 随机串），经 `platformRequest(..., extraHeaders)` 送出。
+时间戳 + 随机串），经 `platformRequest(..., extraHeaders)` 送出。**将来若做前端自动重试，
+重试必须复用同一个键**，否则每次重试都是新任务，幂等等于没做（注释里已写）。
+
+**真机验证**：本地起真 API + 真库，同一个键连发两次
+`POST /media/jobs` → 两次都回 `job-2d6165a5052dbdb62ce7ec4d`（编号本身就是
+`job-<24 位哈希>`），换键才得到 `job-c6e7b527…`；另用 Node 直接调用
+`createMediaJob()` 并拦 fetch，确认发出的 `Idempotency-Key` 是 UUID
+（`34b33cfc-…` / `5542a87b-…`，每次调用一个新键），不是漏传。
 
 **验收**：`test_media_routes.py` 新增 1 条（同键两次同一 jobId 且只有 1 条任务、清空进程内
 缓存后仍回放、换键才是新任务、无键保持每次新建）；前端新增 3 条（extraHeaders 透传、

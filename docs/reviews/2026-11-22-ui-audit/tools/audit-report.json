@@ -1,0 +1,3072 @@
+[
+  {
+    "routePath": "/",
+    "role": "student",
+    "slug": "home",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1574,
+    "title": "星芽 AI 创作岛",
+    "h1": 0,
+    "headings": [
+      "H2:看看大家把想法变成了什么",
+      "H3:index",
+      "H3:第一版",
+      "H3:web-水浒外传-xiao",
+      "H3:小蝌蚪找妈妈_池塘探险剧场",
+      "H3:森林城堡亮灯",
+      "H3:sanguo-defense",
+      "H3:小学语文 · 易错读音字词·抢答大作战 教学游戏",
+      "H3:木兰诗-离线单文件"
+    ],
+    "small": [
+      "10px 100 积分",
+      "9px ✦",
+      "9px 说说你的想法",
+      "9px ⌘",
+      "9px 造一个小网页",
+      "9px ◉",
+      "9px 画出脑海画面",
+      "9px ♫"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [
+      "DIV.showcase-card__cover +28",
+      "DIV.showcase-card__cover +28",
+      "DIV.showcase-card__cover +28",
+      "DIV.showcase-card__cover +28",
+      "DIV.showcase-card__cover +28",
+      "DIV.showcase-card__cover +28"
+    ],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/",
+    "role": "student",
+    "slug": "home",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 3425,
+    "title": "星芽 AI 创作岛",
+    "h1": 0,
+    "headings": [
+      "H2:看看大家把想法变成了什么",
+      "H3:index",
+      "H3:第一版",
+      "H3:web-水浒外传-xiao",
+      "H3:小蝌蚪找妈妈_池塘探险剧场",
+      "H3:森林城堡亮灯",
+      "H3:sanguo-defense",
+      "H3:小学语文 · 易错读音字词·抢答大作战 教学游戏",
+      "H3:木兰诗-离线单文件"
+    ],
+    "small": [
+      "10px 100 积分",
+      "9px ✦",
+      "10px AI 对话",
+      "9px ⌘",
+      "10px 网页创作",
+      "9px ◉",
+      "10px 图片创作",
+      "9px ♫"
+    ],
+    "tinyTargets": [
+      "151x31 ✦星芽 AI 创作岛",
+      "64x29 作品展厅",
+      "52x29 灵感卡",
+      "64x29 我的作品",
+      "64x29 我的课程"
+    ],
+    "noAlt": [],
+    "clipped": [
+      "MAIN.kids-home +4"
+    ],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/login",
+    "role": "anon",
+    "slug": "login",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 2,
+    "headings": [
+      "H1:把奇妙想法变成作品！",
+      "H1:欢迎回来！"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "151x31 ✦星芽 AI 创作岛",
+      "82x18 ← 返回创作岛"
+    ],
+    "noAlt": [],
+    "clipped": [
+      "DIV.auth-illustration__chips +8"
+    ],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/login",
+    "role": "anon",
+    "slug": "login",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1164,
+    "title": "星芽 AI 创作岛",
+    "h1": 2,
+    "headings": [
+      "H1:把奇妙想法变成作品！",
+      "H1:欢迎回来！"
+    ],
+    "small": [
+      "10px HELLO, 小小创造家"
+    ],
+    "tinyTargets": [
+      "138x31 ✦星芽 AI 创作岛",
+      "82x18 ← 返回创作岛"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/showcase",
+    "role": "student",
+    "slug": "showcase",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 5555,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:同学作品展示墙",
+      "H2:老师精选",
+      "H3:玉兔登月记",
+      "H3:web-世说新语-xiao",
+      "H3:植物大战僵尸_一年级数学大作战_3D增强版",
+      "H3:web-一年级数学-xiao",
+      "H2:发现更多作品",
+      "H3:image 创作作品",
+      "H3:汉字探险岛",
+      "H3:第二版",
+      "H3:pride-and-prejudice",
+      "H3:1 场景歌",
+      "H3:image 创作作品",
+      "H3:西游记81难剧本闯关"
+    ],
+    "small": [
+      "11px 作品总数",
+      "11px 老师精选",
+      "11px 收获喜欢",
+      "11px TEACHER PICKS",
+      "11px 网页创作",
+      "11px 教师导入的 PBL 项目作品",
+      "11px 网页创作",
+      "11px 教师导入的 PBL 项目作品"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/showcase",
+    "role": "student",
+    "slug": "showcase",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 19351,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:同学作品展示墙",
+      "H2:老师精选",
+      "H3:玉兔登月记",
+      "H3:web-世说新语-xiao",
+      "H3:植物大战僵尸_一年级数学大作战_3D增强版",
+      "H3:web-一年级数学-xiao",
+      "H2:发现更多作品",
+      "H3:image 创作作品",
+      "H3:汉字探险岛",
+      "H3:第二版",
+      "H3:pride-and-prejudice",
+      "H3:1 场景歌",
+      "H3:image 创作作品",
+      "H3:西游记81难剧本闯关"
+    ],
+    "small": [
+      "11px 作品总数",
+      "11px 老师精选",
+      "11px 收获喜欢",
+      "11px TEACHER PICKS",
+      "11px 网页创作",
+      "11px 教师导入的 PBL 项目作品",
+      "11px 网页创作",
+      "11px 教师导入的 PBL 项目作品"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/gallery",
+    "role": "student",
+    "slug": "gallery",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 5055,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:看看大家把想法变成了什么",
+      "H2:全部作品",
+      "H3:玉兔登月记",
+      "H3:web-世说新语-xiao",
+      "H3:植物大战僵尸_一年级数学大作战_3D增强版",
+      "H3:web-一年级数学-xiao",
+      "H3:汉字探险岛",
+      "H3:pride-and-prejudice",
+      "H3:1 场景歌",
+      "H3:西游记81难剧本闯关",
+      "H3:snake-game",
+      "H3:班级宠物养成积分系统_v2",
+      "H3:山形解码：无人机测绘与等高线探究",
+      "H3:tank-battle"
+    ],
+    "small": [
+      "11px 件作品",
+      "11px 个小游戏",
+      "11px 张图与视频",
+      "11px OPEN GALLERY",
+      "11px 点开就能玩",
+      "10px ⌘ 网页",
+      "10px 老师精选",
+      "10px 3-6 年级"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/gallery",
+    "role": "student",
+    "slug": "gallery",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 16925,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:看看大家把想法变成了什么",
+      "H2:全部作品",
+      "H3:玉兔登月记",
+      "H3:web-世说新语-xiao",
+      "H3:植物大战僵尸_一年级数学大作战_3D增强版",
+      "H3:web-一年级数学-xiao",
+      "H3:汉字探险岛",
+      "H3:pride-and-prejudice",
+      "H3:1 场景歌",
+      "H3:西游记81难剧本闯关",
+      "H3:snake-game",
+      "H3:班级宠物养成积分系统_v2",
+      "H3:山形解码：无人机测绘与等高线探究",
+      "H3:tank-battle"
+    ],
+    "small": [
+      "11px 件作品",
+      "11px 个小游戏",
+      "11px 张图与视频",
+      "11px OPEN GALLERY",
+      "11px 点开就能玩",
+      "10px ⌘ 网页",
+      "10px 老师精选",
+      "10px 3-6 年级"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/gallery/asset-c0fc846728f9",
+    "role": "student",
+    "slug": "gallery-detail",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 0,
+    "headings": [
+      "H2:这件作品暂时看不了"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/gallery/asset-c0fc846728f9",
+    "role": "student",
+    "slug": "gallery-detail",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 0,
+    "headings": [
+      "H2:这件作品暂时看不了"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/works/asset-fb9c7daf9d3a",
+    "role": "student",
+    "slug": "work-detail",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:第一版",
+      "H2:我是怎样做出来的？",
+      "H2:创作想法",
+      "H2:老师点评"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "1120x22 ← 作品展示墙"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/works/asset-fb9c7daf9d3a",
+    "role": "student",
+    "slug": "work-detail",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1012,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:第一版",
+      "H2:我是怎样做出来的？",
+      "H2:创作想法",
+      "H2:老师点评"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "358x22 ← 作品展示墙"
+    ],
+    "noAlt": [],
+    "clipped": [
+      "SECTION.work-detail__preview +27",
+      "DIV.work-detail__preview-bar +41"
+    ],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/chat",
+    "role": "student",
+    "slug": "workspace-chat",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 对话创作小屋",
+      "H3:选择一位 AI 伙伴",
+      "H2:还没有创作记录"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "124x22 ✦ 星芽 AI 创作岛",
+      "69x22 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/chat",
+    "role": "student",
+    "slug": "workspace-chat",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1383,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 对话创作小屋",
+      "H3:选择一位 AI 伙伴",
+      "H2:还没有创作记录"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "108x20 ✦ 星芽 AI 创作岛",
+      "69x20 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/html",
+    "role": "student",
+    "slug": "workspace-html",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:网页创作工作台"
+    ],
+    "small": [
+      "11.5px 1 / 2",
+      "10px 做一个魔法书首页，点击按钮后出现会发光的咒语卡片",
+      "10px 做一个森林城堡介绍页，有标题、三张作品卡片和一个"
+    ],
+    "tinyTargets": [
+      "124x22 ✦ 星芽 AI 创作岛",
+      "69x22 我的作品 →",
+      "26x26 ",
+      "26x26 "
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/html",
+    "role": "student",
+    "slug": "workspace-html",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1753,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:网页创作工作台"
+    ],
+    "small": [
+      "11.5px 1 / 2",
+      "10px 做一个魔法书首页，点击按钮后出现会发光的咒语卡片",
+      "10px 做一个森林城堡介绍页，有标题、三张作品卡片和一个"
+    ],
+    "tinyTargets": [
+      "108x20 ✦ 星芽 AI 创作岛",
+      "69x20 我的作品 →",
+      "26x26 ",
+      "26x26 "
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/image",
+    "role": "student",
+    "slug": "workspace-image",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 绘画创作小屋",
+      "H3:艺术风格",
+      "H3:图片比例",
+      "H2:还没有创作记录"
+    ],
+    "small": [
+      "10px 圆圆脸、大眼睛",
+      "10px 温柔故事感",
+      "10px 淡淡晕染",
+      "10px 方块小游戏",
+      "10px 云纹和水墨",
+      "10px 软软立体感",
+      "10px 发光未来城",
+      "10px 彩纸层次"
+    ],
+    "tinyTargets": [
+      "124x22 ✦ 星芽 AI 创作岛",
+      "69x22 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/image",
+    "role": "student",
+    "slug": "workspace-image",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1497,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 绘画创作小屋",
+      "H3:艺术风格",
+      "H3:图片比例",
+      "H2:还没有创作记录"
+    ],
+    "small": [
+      "10px 圆圆脸、大眼睛",
+      "10px 温柔故事感",
+      "10px 淡淡晕染",
+      "10px 方块小游戏",
+      "10px 云纹和水墨",
+      "10px 软软立体感",
+      "10px 发光未来城",
+      "10px 彩纸层次"
+    ],
+    "tinyTargets": [
+      "108x20 ✦ 星芽 AI 创作岛",
+      "69x20 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/music",
+    "role": "student",
+    "slug": "workspace-music",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 音乐创作小屋",
+      "H3:音乐风格",
+      "H3:歌曲情绪",
+      "H3:演唱方式",
+      "H3:演唱速度",
+      "H2:还没有创作记录"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "124x22 ✦ 星芽 AI 创作岛",
+      "69x22 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/music",
+    "role": "student",
+    "slug": "workspace-music",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1497,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 音乐创作小屋",
+      "H3:音乐风格",
+      "H3:歌曲情绪",
+      "H3:演唱方式",
+      "H3:演唱速度",
+      "H2:还没有创作记录"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "108x20 ✦ 星芽 AI 创作岛",
+      "69x20 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/video",
+    "role": "student",
+    "slug": "workspace-video",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 视频创作小屋",
+      "H3:视频画幅",
+      "H3:镜头动作",
+      "H2:还没有创作记录"
+    ],
+    "small": [
+      "11px JPG、PNG、WEBP，5MB 以内"
+    ],
+    "tinyTargets": [
+      "124x22 ✦ 星芽 AI 创作岛",
+      "69x22 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/workspace/video",
+    "role": "student",
+    "slug": "workspace-video",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1497,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 视频创作小屋",
+      "H3:视频画幅",
+      "H3:镜头动作",
+      "H2:还没有创作记录"
+    ],
+    "small": [
+      "11px JPG、PNG、WEBP，5MB 以内"
+    ],
+    "tinyTargets": [
+      "108x20 ✦ 星芽 AI 创作岛",
+      "69x20 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/agents",
+    "role": "student",
+    "slug": "agents",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:创建我的智能体",
+      "H2:我的创作小助手",
+      "H3:先问我一个问题吧！"
+    ],
+    "small": [
+      "10.8333px 每次创作都会使用这里的指令，并延续当前对话。",
+      "10.8333px 图片、歌曲和视频使用老师在后台开启的对应能力，视",
+      "11px deepseek-chat"
+    ],
+    "tinyTargets": [
+      "124x22 ✦ 星芽 AI 创作岛",
+      "69x22 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/agents",
+    "role": "student",
+    "slug": "agents",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1827,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:创建我的智能体",
+      "H2:我的创作小助手",
+      "H3:先问我一个问题吧！"
+    ],
+    "small": [
+      "10.8333px 每次创作都会使用这里的指令，并延续当前对话。",
+      "10.8333px 图片、歌曲和视频使用老师在后台开启的对应能力，视"
+    ],
+    "tinyTargets": [
+      "108x20 ✦ 星芽 AI 创作岛",
+      "69x20 我的作品 →"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/inspiration",
+    "role": "student",
+    "slug": "inspiration",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1866,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:不知道做什么？从一个案例开始",
+      "H2:做一个星球介绍网页",
+      "H2:校园植物小百科网页",
+      "H2:班级运动会加油页",
+      "H2:家乡美食地图网页",
+      "H2:给古诗画一幅插图",
+      "H2:未来城市想象画",
+      "H2:濒危动物保护海报",
+      "H2:给四句小诗配旋律",
+      "H2:雨天教室的声音",
+      "H2:校园广播站片头曲",
+      "H2:我家的小动物观察记",
+      "H2:如果我能穿越回古代",
+      "H2:给校长的一封建议信"
+    ],
+    "small": [
+      "10px 100 积分"
+    ],
+    "tinyTargets": [
+      "28x80 复制提示",
+      "23x60 ♡ 收藏",
+      "28x80 复制提示",
+      "23x60 ♡ 收藏",
+      "28x80 复制提示",
+      "23x60 ♡ 收藏",
+      "28x80 复制提示",
+      "23x60 ♡ 收藏"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/inspiration",
+    "role": "student",
+    "slug": "inspiration",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 5573,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:不知道做什么？从一个案例开始",
+      "H2:做一个星球介绍网页",
+      "H2:校园植物小百科网页",
+      "H2:班级运动会加油页",
+      "H2:家乡美食地图网页",
+      "H2:给古诗画一幅插图",
+      "H2:未来城市想象画",
+      "H2:濒危动物保护海报",
+      "H2:给四句小诗配旋律",
+      "H2:雨天教室的声音",
+      "H2:校园广播站片头曲",
+      "H2:我家的小动物观察记",
+      "H2:如果我能穿越回古代",
+      "H2:给校长的一封建议信"
+    ],
+    "small": [
+      "10px 100 积分"
+    ],
+    "tinyTargets": [
+      "151x31 ✦星芽 AI 创作岛"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/projects",
+    "role": "student",
+    "slug": "projects",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1281,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:我的作品",
+      "H2:会发光的魔法书",
+      "H2:云端森林城堡",
+      "H2:森林精灵进行曲",
+      "H2:马良的神笔"
+    ],
+    "small": [
+      "10px 100 积分",
+      "11px 草稿",
+      "11px 尚未提交",
+      "11px 已提交待审",
+      "11px 等待老师审核",
+      "11px 已通过",
+      "11px 可进入展示墙",
+      "11px 已退回"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/projects",
+    "role": "student",
+    "slug": "projects",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1921,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:我的作品",
+      "H2:会发光的魔法书",
+      "H2:云端森林城堡",
+      "H2:森林精灵进行曲",
+      "H2:马良的神笔"
+    ],
+    "small": [
+      "10px 100 积分",
+      "11px 草稿",
+      "11px 尚未提交",
+      "11px 已提交待审",
+      "11px 等待老师审核",
+      "11px 已通过",
+      "11px 可进入展示墙",
+      "11px 已退回"
+    ],
+    "tinyTargets": [
+      "151x31 ✦星芽 AI 创作岛"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/courses",
+    "role": "student",
+    "slug": "courses",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 932,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:我的课程",
+      "H2:和 AI 一起写故事",
+      "H2:做一个会互动的网页"
+    ],
+    "small": [
+      "10px 100 积分",
+      "11px 课程总数",
+      "11px 平台示例课程",
+      "11px 已完成",
+      "11px 保存到你的学习记录",
+      "11px 学习状态",
+      "11px 可保存进度和提交作业"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/courses",
+    "role": "student",
+    "slug": "courses",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1586,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:我的课程",
+      "H2:和 AI 一起写故事",
+      "H2:做一个会互动的网页"
+    ],
+    "small": [
+      "10px 100 积分",
+      "11px 课程总数",
+      "11px 平台示例课程",
+      "11px 已完成",
+      "11px 保存到你的学习记录",
+      "11px 学习状态",
+      "11px 可保存进度和提交作业"
+    ],
+    "tinyTargets": [
+      "151x31 ✦星芽 AI 创作岛"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/assets",
+    "role": "student",
+    "slug": "assets",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:我的素材"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "75x20 ← 创作大厅"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/assets",
+    "role": "student",
+    "slug": "assets",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:我的素材"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "75x20 ← 创作大厅"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/student/reports",
+    "role": "student",
+    "slug": "student-reports",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1070,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:我的成长报告",
+      "H2:0 节",
+      "H2:0 次",
+      "H2:0 次",
+      "H2:已标注",
+      "H2:我的积分",
+      "H2:100",
+      "H2:100",
+      "H3:最近 10 条积分流水"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "75x20 ← 创作大厅"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/student/reports",
+    "role": "student",
+    "slug": "student-reports",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1845,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:我的成长报告",
+      "H2:0 节",
+      "H2:0 次",
+      "H2:0 次",
+      "H2:已标注",
+      "H2:我的积分",
+      "H2:100",
+      "H2:100",
+      "H3:最近 10 条积分流水"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "75x20 ← 创作大厅"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/play",
+    "role": "student",
+    "slug": "play",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1037,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:小游戏试玩乐园",
+      "H2:超级玛丽闯关",
+      "H2:贪吃蛇",
+      "H2:俄罗斯方块",
+      "H2:塔防守卫",
+      "H2:三国塔防",
+      "H2:坦克大战"
+    ],
+    "small": [
+      "11px 方向键移动 · 空格跳跃",
+      "11px 方向键控制方向",
+      "11px 方向键 · 空格快速下落",
+      "11px 鼠标点击放置和升级",
+      "11px 鼠标点击布阵",
+      "11px 方向键移动 · 空格发射"
+    ],
+    "tinyTargets": [
+      "95x18 ← 回到网页创作",
+      "156x29 ✦ 星芽 AI 创作岛"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/play",
+    "role": "student",
+    "slug": "play",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 2289,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:小游戏试玩乐园",
+      "H2:超级玛丽闯关",
+      "H2:贪吃蛇",
+      "H2:俄罗斯方块",
+      "H2:塔防守卫",
+      "H2:三国塔防",
+      "H2:坦克大战"
+    ],
+    "small": [
+      "11px 方向键移动 · 空格跳跃",
+      "11px 方向键控制方向",
+      "11px 方向键 · 空格快速下落",
+      "11px 鼠标点击放置和升级",
+      "11px 鼠标点击布阵",
+      "11px 方向键移动 · 空格发射"
+    ],
+    "tinyTargets": [
+      "156x29 ✦ 星芽 AI 创作岛"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher",
+    "role": "teacher",
+    "slug": "teacher-home",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:今天的课堂"
+    ],
+    "small": [
+      "11px 当前没有待审核作品",
+      "11px 当前没有求助",
+      "11px 继续编辑或发布课程"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher",
+    "role": "teacher",
+    "slug": "teacher-home",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1872,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:今天的课堂"
+    ],
+    "small": [
+      "11px 当前没有待审核作品",
+      "11px 当前没有求助",
+      "11px 继续编辑或发布课程"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/classroom",
+    "role": "teacher",
+    "slug": "teacher-classroom",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:class-demo · AI 创作课堂"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/classroom",
+    "role": "teacher",
+    "slug": "teacher-classroom",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:class-demo · AI 创作课堂"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/classes",
+    "role": "teacher",
+    "slug": "teacher-classes",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:班级管理"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "39x21 暂停",
+      "39x21 结束"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/classes",
+    "role": "teacher",
+    "slug": "teacher-classes",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:班级管理"
+    ],
+    "small": [],
+    "tinyTargets": [
+      "39x21 暂停",
+      "39x21 结束"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/courses",
+    "role": "teacher",
+    "slug": "teacher-courses",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:课程编辑器",
+      "H2:我的第一个网页",
+      "H2:欢迎认识 AI"
+    ],
+    "small": [
+      "11px PDF 课件",
+      "11px PPTX 课件",
+      "11px DOCX 教案",
+      "11px MP4 课堂视频",
+      "11px PNG / JPG 图片"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/courses",
+    "role": "teacher",
+    "slug": "teacher-courses",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1215,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:课程编辑器",
+      "H2:我的第一个网页",
+      "H2:欢迎认识 AI"
+    ],
+    "small": [
+      "11px PDF 课件",
+      "11px PPTX 课件",
+      "11px DOCX 教案",
+      "11px MP4 课堂视频",
+      "11px PNG / JPG 图片"
+    ],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/flows",
+    "role": "teacher",
+    "slug": "teacher-flows",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:教学流程",
+      "H2:还没有课程"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/flows",
+    "role": "teacher",
+    "slug": "teacher-flows",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:教学流程",
+      "H2:还没有课程"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/review",
+    "role": "teacher",
+    "slug": "teacher-review",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:作品审核"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/review",
+    "role": "teacher",
+    "slug": "teacher-review",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:作品审核"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/reports",
+    "role": "teacher",
+    "slug": "teacher-reports",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:学习报告"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/reports",
+    "role": "teacher",
+    "slug": "teacher-reports",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:学习报告"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/exports",
+    "role": "teacher",
+    "slug": "teacher-exports",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:课程导出",
+      "H2:导出课程 JSON",
+      "H2:导出学习报告 CSV"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/teacher/exports",
+    "role": "teacher",
+    "slug": "teacher-exports",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 848,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:课程导出",
+      "H2:导出课程 JSON",
+      "H2:导出学习报告 CSV"
+    ],
+    "small": [],
+    "tinyTargets": [],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin",
+    "role": "admin",
+    "slug": "admin-home",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1035,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:工作台",
+      "H2:AI 能力运行状态",
+      "H2:最近加入的作品"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px OVERVIEW",
+      "11px deepseek-chat"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin",
+    "role": "admin",
+    "slug": "admin-home",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1941,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:工作台",
+      "H2:AI 能力运行状态",
+      "H2:最近加入的作品"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px OVERVIEW",
+      "11px deepseek-chat"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/organizations",
+    "role": "admin",
+    "slug": "admin-orgs",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/users?tab=batch&_rsc=oym6_ZIkJtKWKViJ net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 2756,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:账号管理",
+      "H2:添加老师账号",
+      "H2:按规则生成账号",
+      "H2:学生账号目录"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px ACCOUNT DIRECTORY",
+      "11px 61"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 积分明细",
+      "46x28 启用",
+      "70x28 重置密码",
+      "82x28 设置有效期",
+      "70x28 增加积分"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/organizations",
+    "role": "admin",
+    "slug": "admin-orgs",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/users?tab=batch&_rsc=oym6_ZIkJtKWKViJ net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 3893,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:账号管理",
+      "H2:添加老师账号",
+      "H2:按规则生成账号",
+      "H2:学生账号目录"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px ACCOUNT DIRECTORY",
+      "11px 61"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 积分明细",
+      "46x28 启用",
+      "70x28 重置密码",
+      "82x28 设置有效期",
+      "70x28 增加积分"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/users",
+    "role": "admin",
+    "slug": "admin-users",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1510,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:账号管理",
+      "H2:账号目录"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px ACCOUNT DIRECTORY",
+      "11px 61"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 重置密码",
+      "70x28 重置密码",
+      "70x28 重置密码",
+      "70x28 重置密码",
+      "70x28 重置密码"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/users",
+    "role": "admin",
+    "slug": "admin-users",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1588,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:账号管理",
+      "H2:账号目录"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px ACCOUNT DIRECTORY",
+      "11px 61"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 重置密码",
+      "70x28 重置密码",
+      "70x28 重置密码",
+      "70x28 重置密码",
+      "70x28 重置密码"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/providers",
+    "role": "admin",
+    "slug": "admin-providers",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 2566,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 能力中心",
+      "H2:能力总览",
+      "H2:文字模型 · 调用顺序与配置",
+      "H2:最近调用与自动切换"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AI CAPABILITY CENTER",
+      "11px deepseek"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "30x30 ‹",
+      "30x30 1",
+      "30x30 2",
+      "30x30 ›"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/providers",
+    "role": "admin",
+    "slug": "admin-providers",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 3448,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 能力中心",
+      "H2:能力总览",
+      "H2:文字模型 · 调用顺序与配置",
+      "H2:最近调用与自动切换"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AI CAPABILITY CENTER",
+      "11px deepseek"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "30x30 ‹",
+      "30x30 1",
+      "30x30 2",
+      "30x30 ›"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/quotas",
+    "role": "admin",
+    "slug": "admin-quotas",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/providers?tab=quota&_rsc=UpGxyUYOb8qNMMIZ net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 1915,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 能力中心",
+      "H2:积分发放",
+      "H2:积分流水",
+      "H2:成本归因",
+      "H2:额度范围",
+      "H2:模型调用汇总"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AI CAPABILITY CENTER",
+      "11px 学生"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "46x28 保存",
+      "46x28 保存",
+      "46x28 保存",
+      "46x28 保存",
+      "46x28 保存"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/quotas",
+    "role": "admin",
+    "slug": "admin-quotas",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/providers?tab=quota&_rsc=UpGxyUYOb8qNMMIZ net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 3214,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 能力中心",
+      "H2:积分发放",
+      "H2:积分流水",
+      "H2:成本归因",
+      "H2:额度范围",
+      "H2:模型调用汇总"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AI CAPABILITY CENTER",
+      "11px 学生"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "46x28 保存",
+      "46x28 保存",
+      "46x28 保存",
+      "46x28 保存",
+      "46x28 保存"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/moderation",
+    "role": "admin",
+    "slug": "admin-moderation",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1155,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:内容安全",
+      "H2:审核策略",
+      "H2:内容检测"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px CONTENT SAFETY",
+      "11px ● 审核已启用"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/moderation",
+    "role": "admin",
+    "slug": "admin-moderation",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1167,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:内容安全",
+      "H2:审核策略",
+      "H2:内容检测"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px CONTENT SAFETY",
+      "11px ● 审核已启用"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/audit",
+    "role": "admin",
+    "slug": "admin-audit",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/moderation?tab=audit&_rsc=J3lg-pJoQ4eTDjTl net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 1661,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:内容安全",
+      "H2:运行保障",
+      "H2:管理员操作记录"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px CONTENT SAFETY",
+      "11px ● 已启用每日备份"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "30x30 ‹",
+      "30x30 1",
+      "30x30 2",
+      "30x30 3",
+      "30x30 ›"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/audit",
+    "role": "admin",
+    "slug": "admin-audit",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/moderation?tab=audit&_rsc=J3lg-pJoQ4eTDjTl net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 2343,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:内容安全",
+      "H2:运行保障",
+      "H2:管理员操作记录"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px CONTENT SAFETY",
+      "11px ● 已启用每日备份"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "30x30 ‹",
+      "30x30 1",
+      "30x30 2",
+      "30x30 3",
+      "30x30 ›"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/operations",
+    "role": "admin",
+    "slug": "admin-operations",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/providers?tab=runtime&_rsc=eLV0WdcpT-JZwWDL net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 1250,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 能力中心",
+      "H2:运行保障",
+      "H2:生成任务",
+      "H2:失败任务重试"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AI CAPABILITY CENTER",
+      "11px ● 每日备份已启用"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/operations",
+    "role": "admin",
+    "slug": "admin-operations",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/providers?tab=runtime&_rsc=eLV0WdcpT-JZwWDL net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 1601,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 能力中心",
+      "H2:运行保障",
+      "H2:生成任务",
+      "H2:失败任务重试"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AI CAPABILITY CENTER",
+      "11px ● 每日备份已启用"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/showcase",
+    "role": "admin",
+    "slug": "admin-showcase",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1638,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:作品库",
+      "H2:首页展示规则",
+      "H2:平台作品"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px WORKS LIBRARY",
+      "11px 50"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 编辑资料",
+      "46x28 下架",
+      "46x28 删除",
+      "70x28 编辑资料",
+      "46x28 下架"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/showcase",
+    "role": "admin",
+    "slug": "admin-showcase",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1762,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:作品库",
+      "H2:首页展示规则",
+      "H2:平台作品"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px WORKS LIBRARY",
+      "11px 50"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 编辑资料",
+      "46x28 下架",
+      "46x28 删除",
+      "70x28 编辑资料",
+      "46x28 下架"
+    ],
+    "noAlt": [],
+    "clipped": [
+      "SPAN. +9"
+    ],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/courses",
+    "role": "admin",
+    "slug": "admin-courses",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:课件与课程",
+      "H2:课程列表"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px COURSE MATERIALS",
+      "11px 0"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/courses",
+    "role": "admin",
+    "slug": "admin-courses",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:课件与课程",
+      "H2:课程列表"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px COURSE MATERIALS",
+      "11px 0"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/classrooms",
+    "role": "admin",
+    "slug": "admin-classrooms",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:课堂与排课",
+      "H2:课堂目录"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px CLASSROOM OPERATIONS",
+      "11px 课堂 / 班级"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "82x28 成员与任教",
+      "70x28 排课时段",
+      "46x28 监看"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/classrooms",
+    "role": "admin",
+    "slug": "admin-classrooms",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:课堂与排课",
+      "H2:课堂目录"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px CLASSROOM OPERATIONS",
+      "11px 课堂 / 班级"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "82x28 成员与任教",
+      "70x28 排课时段",
+      "46x28 监看"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/assets",
+    "role": "admin",
+    "slug": "admin-assets",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [
+      "http://127.0.0.1:3000/admin/showcase?tab=import&_rsc=2u9d9tvduYFpAS6B net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 2752,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:作品库",
+      "H2:封面与简介覆盖情况",
+      "H2:添加作品",
+      "H2:作品库",
+      "H2:回收站"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px WORKS LIBRARY",
+      "11px 50"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 作品管理",
+      "82x28 重生成封面",
+      "82x28 重生成简介",
+      "82x28 规范化标题",
+      "46x28 删除"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/assets",
+    "role": "admin",
+    "slug": "admin-assets",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failed": [
+      "http://127.0.0.1:3000/admin/showcase?tab=import&_rsc=2u9d9tvduYFpAS6B net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 6070,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:作品库",
+      "H2:封面与简介覆盖情况",
+      "H2:添加作品",
+      "H2:作品库",
+      "H2:回收站"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px WORKS LIBRARY",
+      "11px 50"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 作品管理",
+      "82x28 重生成封面",
+      "82x28 重生成简介",
+      "82x28 规范化标题",
+      "46x28 删除"
+    ],
+    "noAlt": [],
+    "clipped": [
+      "SPAN. +43",
+      "SPAN. +43",
+      "SPAN. +43",
+      "SPAN. +51",
+      "SPAN. +43",
+      "SPAN. +43"
+    ],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/jobs",
+    "role": "admin",
+    "slug": "admin-jobs",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/providers?tab=jobs&_rsc=xw_aibCGeuuCzTVl net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 909,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 能力中心",
+      "H2:任务队列"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AI CAPABILITY CENTER",
+      "11px 任务"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 查看作品",
+      "70x28 查看作品",
+      "70x28 查看作品",
+      "70x28 查看作品",
+      "70x28 查看作品"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/jobs",
+    "role": "admin",
+    "slug": "admin-jobs",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/providers?tab=jobs&_rsc=xw_aibCGeuuCzTVl net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 1595,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:AI 能力中心",
+      "H2:任务队列"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AI CAPABILITY CENTER",
+      "11px 任务"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "70x28 查看作品",
+      "70x28 查看作品",
+      "70x28 查看作品",
+      "70x28 查看作品",
+      "70x28 查看作品"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/agents",
+    "role": "admin",
+    "slug": "admin-agents",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:智能体",
+      "H2:AI 伙伴清单"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AGENTS & TOOLS",
+      "11px 名称"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "46x28 下线",
+      "46x28 删除",
+      "46x28 下线",
+      "46x28 删除",
+      "46x28 下线"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/agents",
+    "role": "admin",
+    "slug": "admin-agents",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 844,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:智能体",
+      "H2:AI 伙伴清单"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px AGENTS & TOOLS",
+      "11px 名称"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出",
+      "46x28 下线",
+      "46x28 删除",
+      "46x28 下线",
+      "46x28 删除",
+      "46x28 下线"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/inspiration",
+    "role": "admin",
+    "slug": "admin-inspiration",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:灵感卡",
+      "H2:发布灵感卡",
+      "H2:学生端预览"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px INSPIRATION LIBRARY",
+      "11px 网页"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/inspiration",
+    "role": "admin",
+    "slug": "admin-inspiration",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1369,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:灵感卡",
+      "H2:发布灵感卡",
+      "H2:学生端预览"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px INSPIRATION LIBRARY",
+      "11px 网页"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/settings",
+    "role": "admin",
+    "slug": "admin-settings",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:系统",
+      "H2:平台基础设置",
+      "H2:会话安全"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px PLATFORM SETTINGS"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/settings",
+    "role": "admin",
+    "slug": "admin-settings",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 933,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:系统",
+      "H2:平台基础设置",
+      "H2:会话安全"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px PLATFORM SETTINGS"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/polish",
+    "role": "admin",
+    "slug": "admin-polish",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/settings?tab=prompts&_rsc=I4h18Fe3vdM93yqg net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 2774,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:系统",
+      "H2:基础提示词模板"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px PLATFORM SETTINGS",
+      "11px TEXT"
+    ],
+    "tinyTargets": [
+      "69x28 暗色",
+      "151x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/polish",
+    "role": "admin",
+    "slug": "admin-polish",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [
+      "http://127.0.0.1:3000/admin/settings?tab=prompts&_rsc=I4h18Fe3vdM93yqg net::ERR_ABORTED"
+    ],
+    "overflowX": 0,
+    "docHeight": 2780,
+    "title": "星芽 AI 创作岛",
+    "h1": 1,
+    "headings": [
+      "H1:系统",
+      "H2:基础提示词模板"
+    ],
+    "small": [
+      "11px 概览",
+      "11px 用户与班级",
+      "11px 内容",
+      "10px 7",
+      "11px AI",
+      "11px 治理与系统",
+      "11px PLATFORM SETTINGS",
+      "11px TEXT"
+    ],
+    "tinyTargets": [
+      "28x28 暗色",
+      "24x17 平台管理员 · admin-ohli",
+      "67x28 退出"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/sign-in",
+    "role": "anon",
+    "slug": "admin-signin",
+    "vp": "desk",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 900,
+    "title": "星芽 AI 创作岛",
+    "h1": 2,
+    "headings": [
+      "H1:把奇妙想法变成作品！",
+      "H1:管理员登录"
+    ],
+    "small": [
+      "11px ADMINISTRATOR ACCESS"
+    ],
+    "tinyTargets": [
+      "141x30 ✦星芽 AI 创作岛",
+      "80x18 ← 返回创作岛"
+    ],
+    "noAlt": [],
+    "clipped": [
+      "DIV.auth-illustration__chips +8"
+    ],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  },
+  {
+    "routePath": "/admin/sign-in",
+    "role": "anon",
+    "slug": "admin-signin",
+    "vp": "mob",
+    "status": 200,
+    "consoleErrors": [],
+    "failed": [],
+    "overflowX": 0,
+    "docHeight": 1001,
+    "title": "星芽 AI 创作岛",
+    "h1": 2,
+    "headings": [
+      "H1:把奇妙想法变成作品！",
+      "H1:管理员登录"
+    ],
+    "small": [
+      "11px ADMINISTRATOR ACCESS"
+    ],
+    "tinyTargets": [
+      "141x30 ✦星芽 AI 创作岛",
+      "80x18 ← 返回创作岛"
+    ],
+    "noAlt": [],
+    "clipped": [],
+    "bodyBg": "rgba(0, 0, 0, 0)",
+    "font": "Inter, \"PingFang SC\", \"Microsoft YaHei\", sans-serif"
+  }
+]

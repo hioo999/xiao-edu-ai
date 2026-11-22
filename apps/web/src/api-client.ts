@@ -239,9 +239,11 @@ function idempotencyKey(): string {
 }
 
 export async function createMediaJob(accessToken: string, kind: "image" | "music" | "video", prompt: string, referenceImageUrl?: string, options: { title?: string; lyrics?: string; aspectRatio?: string } = {}): Promise<MediaJob> {
-  // 带上 Idempotency-Key：网络重试把同一个 POST 打两遍时，服务端按这个键回放
-  // 原任务，不会新造一条、也不会再预留一次积分。按钮已有 pending 防连点，
-  // 这一层防的是「请求已经发出去、用户没看到结果又发了一次」。
+  // 带上 Idempotency-Key：同一个 POST 被打两遍时，服务端按键回放原任务，不会
+  // 新造一条、也不会再预留一次积分。按钮的 pending 只挡得住连点，挡不住网络层
+  // 重放（浏览器重试、代理超时重发）。
+  // 注意：这里每次调用生成一个新键 —— 将来若要做「前端自动重试」，重试必须复用
+  // 同一个键，否则每次重试都是新任务，幂等白做。
   return await platformRequest<MediaJob>("/media/jobs", accessToken, { kind, prompt, ...options, ...(referenceImageUrl ? { referenceImageUrl } : {}) }, "POST", { "Idempotency-Key": idempotencyKey() });
 }
 export async function createMediaBatch(accessToken: string, prompt: string, referenceImageUrl?: string, options: { title?: string; aspectRatio?: string; count?: number } = {}): Promise<{ batchId: string; jobs: MediaJob[] }> {
