@@ -45,9 +45,23 @@
 - **`asset_payload` 必须带 `reviewNote`**（列表也带）：学生/老师要知道作品为什么被退。批量审核也接受同一句理由。展厅下架是必填理由抽屉；老师审核页、学生「我的作品」、管理端作品库三处都要显示。`resubmit` 会清空旧理由。
 - 教训：全载荷等比对的旧断言撞了新字段，正确做法是补期望值，不是删字段。
 
+## 整包作品（2026-11-21）
+- `POST /works/upload-folder`（逐文件 `files`+`paths`）→ `PublicWorkStore` 解包到 `PUBLIC_WORK_STORAGE_PATH/<asset_id>/` → `GET /public-works/<asset_id>/<path>` 只读托管；purge 连目录删。
+- **预览令牌必须在路径里**：`/public-works/<id>/<sig>/<entry>`，HMAC 现算不落库。放查询串时 `css/`、`js/` 全是 404 —— 相对引用解析保留目录、丢掉查询串。`?t=` 只留作 curl 调试。
+- 前端 `publicWorkPreviewUrl()` 只补 API 基址，别再拼 token；库里 `previewUrl` 存干净地址，载荷出站才签名（`display_preview_url`）。
+- 作品库行内已补「删除」（`deleteWork` 软删+确认框）；**`confirm.ask()` 必须配 `{confirm.node}`**，漏了就是「点了没反应」。
+- 视觉回归 `admin-visual-regression.spec.ts` 用 `page.route` 断跨源请求：假令牌若拿到 401 会被 `session-expiry.ts` 踢回登录页。
+
+## 在途任务处置（2026-11-22）
+- 账号停用/到期后，**排队中的生成任务由 worker 取消并退回预留**（`apps/api/app/media/account_gate.py` → `worker._cancel_unusable_owners`）；已在供应商那边跑的（有 `external_task_id`）不掐，跑完照常入库结算。取舍：钱已花出去，掐断是双输。
+- 判定必须放 worker，不能挂后台停用入口：停用有三条路（staff/provisioning/交接）加「到期」这条不操作的，挂 hook 必漏。`MediaOwnerGate` 每次现查 `platform_users`，**不要复用 AuthService 的进程内缓存**（缓存里还是旧副本，正是要防的 bug）。
+- 查不到账号 → 不动任务（库清空/迁移中间态不能当全网封号）；gate 抛异常 → 本轮照常执行，绝不清空队列。
+- `POST /media/jobs/{id}/operations/retry` 在主人停用/到期时直接 409，别让老师看到「排队中→秒失败」。
+- `api_route(methods=["GET","HEAD"])` 会撞出重复 operationId（Starlette 自动补 HEAD）；只写 GET 又不补 HEAD（FastAPI APIRoute 与 Starlette Route 行为不同）→ HEAD 用 `add_api_route(..., include_in_schema=False)` 单挂。`public_works.py`、`files.py` 两处已改。
+
 ## 4 环境与验证
 - 本地：`PLATFORM_DB_PATH=var/platform.db python -m uvicorn apps.api.app.main:app --host 127.0.0.1 --port 8000`。
-- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1074 passed**；前端 `corepack pnpm --dir apps/web test`（194）/ `exec tsc --noEmit`。
+- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q`，基线 **1098 passed**；前端 `corepack pnpm --dir apps/web test`（202）/ `exec tsc --noEmit`。
 - Py3.11 禁 f-string 内反斜杠，`ast.parse` 拦不住，须用 `python:3.11-slim` 跑 `compileall`；查路由走 `create_app().openapi()["paths"]`。
 - 供应商：`PROVIDER_ENCRYPTION_KEY` 本机与线上同一把，跨环境只传密文；compose 读 `PUBLIC_APP_BASE_URL=/api`（不是 `PUBLIC_API_BASE_URL`）；生成物 401 是设计，前端 `useWorkMediaUrl` 取 blob。线上仅 deepseek-chat + doubao-seedream，音视频与音乐空（`volc_music` 未部署）。真实供应商、收费音视频与外网压测一律单列，不能模拟代替。
 

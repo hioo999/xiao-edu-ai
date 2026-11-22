@@ -295,7 +295,9 @@ def create_public_work_router(auth_service, catalog, store: PublicWorkStore) -> 
             return tail, True
         return relative_path, False
 
-    @router.api_route("/{asset_id}/{relative_path:path}", methods=["GET", "HEAD"])
+    # 只声明 GET：Starlette 会自动补上 HEAD。两个都写反而会让 OpenAPI 生成
+    # 两条同 operationId 的 HEAD 记录（Duplicate Operation ID 告警）。
+    @router.api_route("/{asset_id}/{relative_path:path}", methods=["GET"])
     def read_public_work(
         asset_id: str,
         relative_path: str,
@@ -330,5 +332,11 @@ def create_public_work_router(auth_service, catalog, store: PublicWorkStore) -> 
                 "sandbox allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-downloads"
             )
         return FileResponse(path, media_type=CONTENT_TYPES.get(suffix, "application/octet-stream"), headers=headers)
+
+    # HEAD 单独注册且不进 OpenAPI：浏览器与 CDN 预检会用到它，但和 GET 写在同一个
+    # ``methods`` 列表里会让 OpenAPI 生成两条同 operationId 的记录（Duplicate
+    # Operation ID 告警）；而只写 GET 又不会自动补 HEAD（那是 Starlette 原生 Route
+    # 的行为，FastAPI 的 APIRoute 不做）。
+    router.add_api_route("/{asset_id}/{relative_path:path}", read_public_work, methods=["HEAD"], include_in_schema=False)
 
     return router

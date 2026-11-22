@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from datetime import datetime, timezone
 from pathlib import Path
 import os
 import secrets
@@ -26,6 +27,24 @@ from packages.agent_runtime.src.capabilities import Capability
 
 
 CAPABILITY_LABELS = {"image": "AI 绘画", "music": "AI 音乐", "video": "AI 视频", "voice": "AI 配音"}
+
+
+def owner_unavailable_reason(user) -> str:
+    """Why this account cannot receive new work, or ``""`` when it can.
+
+    Same two rules the worker's ``MediaOwnerGate`` applies — kept in sync by
+    hand because the API needs the *reason* to show a teacher, while the worker
+    only needs a verdict. Retrying a job for a disabled student would queue it,
+    reserve credits, and have the worker cancel it again seconds later; saying
+    so up front is the only honest answer.
+    """
+    if user is None:
+        return ""
+    if not user.enabled:
+        return "该账号已停用"
+    if user.expires_at and user.expires_at <= datetime.now(timezone.utc):
+        return "该账号已到期"
+    return ""
 
 
 def has_registered_provider(providers: ProviderRegistry) -> bool:
@@ -229,6 +248,11 @@ def create_media_router(
         require_job_access(job, session)
         if job.state is not JobState.FAILED:
             raise HTTPException(status_code=409, detail="only failed jobs can retry")
+        # 账号已停用/到期时重排是白费：worker 下一轮就会取消它并退回积分。
+        # 与其让老师点两次看到「排队中→失败」，不如当场说清要恢复账号。
+        blocked = owner_unavailable_reason(auth_service.user_for_id(job.owner_user_id))
+        if blocked:
+            raise HTTPException(status_code=409, detail=f"{blocked}，任务不再重排；如需继续，请先恢复该账号。")
         quota_scope = None
         if usage:
             owner = auth_service.user_for_id(job.owner_user_id)

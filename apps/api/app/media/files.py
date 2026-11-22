@@ -93,11 +93,15 @@ class GeneratedFileAccess:
 def create_generated_file_router(auth, files: GeneratedFileAccess) -> APIRouter:
     router = APIRouter(prefix="/generated-assets", tags=["generated-files"])
 
-    @router.api_route("/{relative_path:path}", methods=["GET", "HEAD"])
+    @router.api_route("/{relative_path:path}", methods=["GET"])
     def read_file(relative_path: str, session=Depends(require_session(auth))):
         try:
             return files.response(files.authorized_file(relative_path, session))
         except (KeyError, OSError, ValueError) as exc:
             raise HTTPException(status_code=404, detail="generated file not found") from exc
+
+    # HEAD 单独注册：与 GET 写在同一个 methods 列表会撞出重复 operationId，
+    # 只写 GET 又不会自动补 HEAD。见 public_works.py 里同一处注释。
+    router.add_api_route("/{relative_path:path}", read_file, methods=["HEAD"], include_in_schema=False)
 
     return router

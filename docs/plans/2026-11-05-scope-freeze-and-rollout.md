@@ -339,8 +339,42 @@ P2-2 验收闭环（2026-11-06 中午，真实库副本生产预演 + 全角色 
 | 调用级成本归因字段 | 未完成 | `apps/api/app/models/calls.py:9-15`（5 列）、`apps/api/app/usage/service.py:65`（11 列），缺 provider/model/token/关联 ID；本文第 183 行 | 待估 | 字段口径与账本迁移方式，需定 |
 | 退班事务 + class_id 回填 | 未完成 | `apps/api/app/classrooms/routes.py:248-260`（入班/转班已做、独立退班未做）；`or student.class_id` 兜底；教学运营计划阶段 2 复核段 | 待估 | 「保留原班上下文」取舍不做已定，见本文 `:53-58` |
 | 成员任教后台入口 | 部分，本轮正在补 | `apps/web/app/admin/users/staff-lifecycle-panel.tsx`、`apps/web/e2e/staff-lifecycle.spec.ts`；教学运营计划第 7 项复核 | 待估 | 成员/任教三个新接口的后台表单口径，需定 |
-| 在途生成任务处置 | 未完成 | `GET /organizations/{org}/staff/expiring`；教学运营计划第 5 项复核 | 待估 | 停用/到期时在途任务退费还是跑完，需定 |
+| 在途生成任务处置 | **已落地（保守版，2026-11-22）**：排队中的任务在账号停用/到期后取消并退回积分；已提交供应商的任务放它跑完 | `apps/api/app/media/account_gate.py`、`worker.py:_cancel_unusable_owners`、`routes.py:owner_unavailable_reason`、`tests/media/test_worker_account_guard.py` | 待估 | 已定：排队退费、在途跑完（钱已花出去，掐断是双输）；详见下方订正 |
 | 个人自助改密 / 改资料 | 未完成 | `GET /auth/me` 只读；教学运营计划第 1 项复核 | 待估 | 是否纳入 V1 范围，需定 |
 | 五类意图路由接线 | 部分实现（润色已接、dispatch 未接） | 已有调用点 `apps/api/app/polishing/routes.py:12,91`（`apps/api/app/main.py:197` 注册路由）；`packages/agent_runtime/src/intent.py:infer_capability`、`packages/agent_runtime/src/capabilities.py`；生产枚举调用点 `apps/api/app/media/routes.py:25,84-87`、`apps/api/app/agents/routes.py:14,20-25`；dispatch 仍由前端指定 agentId `apps/api/app/agents/routes.py:28-37,149-176` | 待估 | 11-03 PRD 待评审；是否按 PRD 把意图路由接入 `POST /agents/dispatch`，需待评审后决定 |
 
 11-03 智能体能力对齐 PRD 仍「待评审、不得作为依据」（见 `docs/index.md` 第二节）。`infer_capability` 已在提示词润色端点生产调用；`POST /agents/dispatch` 五类意图路由仍未接线，是否按 11-03 PRD 接线需待该 PRD 评审后决定；`JobState` 仍只有 4 值，缺 PRD 的 `retrying`/`cancelled`。
+
+### 8.1 「在途生成任务处置」订正（2026-11-22 落地）
+
+原判定只写到「停用/到期时在途任务退费还是跑完，需定」。实际场景比这更难看：停用一个学生改的只是
+`platform_users` 的一行，媒体队列完全不知道 —— worker 照常跑完、照常扣积分，而人已经登不进来。
+学生花了积分，拿到一件自己打不开的作品，老师那边也查不出钱去哪了。
+
+**取舍已定（保守版，可回退）**
+
+| 任务状态 | 处置 | 理由 |
+| --- | --- | --- |
+| `queued`（还没提交给供应商） | 直接置失败 + 释放两个预留（能力配额 + 积分） | 零成本发生，退得干干净净 |
+| `running` 且已有 `external_task_id` | 不打断，跑完照常入库、照常结算 | 供应商那边已经在计费，掐断等于白花钱又不给作品；账号恢复/续期/交接后作品还在 |
+| 查不到该账号 | 不动 | 库被清空或迁移中间态不能当成「全网封号」 |
+
+**为什么判定放在 worker**：后台停用的入口有三个（`staff_routes`、`provisioning_routes`、交接
+`staff_lifecycle.handover`，外加到期是「不操作也会发生」），在每个入口挂 hook 一定会漏一个。
+worker 是唯一真正执行任务的进程，也是唯一在「提交之前」拦得住的地方，不管从哪条路停用，下一轮心跳一定看到。
+`MediaOwnerGate` 因此每次现查 `platform_users`，刻意不复用 `AuthService` 的进程内用户缓存 ——
+后台刚停用、worker 手里还是旧副本，正是要防的那个 bug。
+
+**接口侧配套**：`POST /media/jobs/{id}/operations/retry` 在主人已停用/到期时直接 409
+（`该账号已停用，任务不再重排；如需继续，请先恢复该账号。`）。否则老师点「重新排队」，
+看到的是「排队中 → 十几秒后失败」，而失败理由要等 worker 写回来才看得见。
+
+**验收**：`apps/api/tests/media/test_worker_account_guard.py` 8 条（停用/到期各自取消并清空预留、
+正常账号照常出图、查不到不误杀、已在跑的不掐、gate 抛异常时不清空队列）+ `test_media_routes.py`
+1 条（停用/到期两次 409、恢复后 202）。后端全量 **1098 passed**。
+
+**顺手修掉的告警**：全量跑出两条 `Duplicate Operation ID`（`public_works.py` 与 `files.py`），
+根因是 `api_route(methods=["GET", "HEAD"])` —— Starlette 的 Route 会自动给 GET 补 HEAD，
+于是 HEAD 被算两次；而只写 GET 时 FastAPI 的 APIRoute 又**不**补 HEAD（实测 HEAD 直接 405）。
+最终写法：GET 进 schema，HEAD 单独 `add_api_route(..., include_in_schema=False)`，并在
+`test_public_works.py` 加一条守卫用例（GET/HEAD 都 200、schema 里只有 get、无重复 ID 告警）。

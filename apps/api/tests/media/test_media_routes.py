@@ -173,3 +173,44 @@ def test_admin_can_list_and_retry_sqlite_dead_letters(tmp_path) -> None:
     assert dead_letters.json()["jobs"] == [{"jobId": job_id, "error": "provider unavailable"}]
     assert retried.status_code == 202
     assert ledger.get(job_id).state.value == "queued"
+
+
+def test_requeue_is_refused_for_a_disabled_or_expired_student() -> None:
+    """账号已经不在了，重排只是「排队中 → 秒失败」的假动作。
+
+    worker 下一轮就会取消它并退回积分，所以接口当场说清要恢复账号，
+    比让老师点两次、看到一条自己看不懂的失败记录要好。
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from apps.api.app.classrooms.assistance import AssistanceManager
+
+    service = AuthService(users={
+        "student-001": UserRecord("student-001", "org-001", "student", hash_password("password"), class_id="class-001"),
+        "teacher-001": UserRecord("teacher-001", "org-001", "teacher", hash_password("password")),
+        "admin-001": UserRecord("admin-001", "org-001", "platform_admin", hash_password("password")),
+    })
+    classrooms = AssistanceManager()
+    classrooms.create("class-001", "org-001").teachers = {"teacher-001"}
+    classrooms.open("class-001")
+    client = TestClient(create_app(service, assistance_manager=classrooms))
+    student_headers = {"Authorization": f"Bearer {client.post('/auth/login', json={'username': 'student-001', 'password': 'password'}).json()['accessToken']}"}
+    teacher_headers = {"Authorization": f"Bearer {client.post('/auth/login', json={'username': 'teacher-001', 'password': 'password'}).json()['accessToken']}"}
+    admin_headers = {"Authorization": f"Bearer {client.post('/auth/admin/login', json={'username': 'admin-001', 'password': 'password'}).json()['accessToken']}"}
+
+    job_id = client.post("/media/jobs", headers=student_headers, json={"kind": "image", "prompt": "测试停用"}).json()["jobId"]
+    client.post(f"/media/jobs/{job_id}/worker-update", headers=admin_headers, json={"state": "failed", "error": "provider unavailable"})
+
+    service.set_enabled("student-001", "org-001", False)
+    disabled = client.post(f"/media/jobs/{job_id}/operations/retry", headers=teacher_headers)
+    assert disabled.status_code == 409
+    assert "已停用" in disabled.json()["detail"]
+
+    service.set_enabled("student-001", "org-001", True)
+    service.set_expiry("student-001", "org-001", datetime.now(timezone.utc) - timedelta(minutes=5))
+    expired = client.post(f"/media/jobs/{job_id}/operations/retry", headers=teacher_headers)
+    assert expired.status_code == 409
+    assert "已到期" in expired.json()["detail"]
+
+    service.set_expiry("student-001", "org-001", None)
+    assert client.post(f"/media/jobs/{job_id}/operations/retry", headers=teacher_headers).status_code == 202

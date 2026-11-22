@@ -15,6 +15,7 @@ from apps.api.app.models.calls import ModelCallLog, PostgresModelCallLog
 from apps.api.app.projects.catalog import CreativeAssetCatalog, PostgresCreativeAssetCatalog
 from apps.api.app.usage.service import PostgresUsageLedger, UsageLedger
 
+from .account_gate import ACTIVE, INACTIVE, MediaOwnerGate
 from .gateway import MediaProviderGateway
 from .jobs import JobState, MediaJob, MediaJobLedger, PostgresMediaJobLedger
 from .queue import MediaJobQueue, build_media_job_queue
@@ -27,7 +28,7 @@ MEDIA_LABELS = {"image": "AI 绘画", "music": "AI 音乐", "video": "AI 视频"
 
 
 class MediaGenerationWorker:
-    def __init__(self, ledger: MediaJobLedger, providers: ProviderRegistry, assets: CreativeAssetCatalog, gateway: MediaProviderGateway, usage: UsageLedger | None = None, asset_store: AssetStore | None = None, call_log: ModelCallLog | None = None, queue: MediaJobQueue | None = None) -> None:
+    def __init__(self, ledger: MediaJobLedger, providers: ProviderRegistry, assets: CreativeAssetCatalog, gateway: MediaProviderGateway, usage: UsageLedger | None = None, asset_store: AssetStore | None = None, call_log: ModelCallLog | None = None, queue: MediaJobQueue | None = None, owner_gate: MediaOwnerGate | None = None) -> None:
         self._ledger = ledger
         self._providers = providers
         self._assets = assets
@@ -36,6 +37,7 @@ class MediaGenerationWorker:
         self._asset_store = asset_store
         self._call_log = call_log
         self._queue = queue
+        self._owner_gate = owner_gate
         self._max_attempts = max(1, int(os.getenv("MEDIA_WORKER_MAX_ATTEMPTS", "3")))
         self._task_timeout_seconds = max(1, int(os.getenv("MEDIA_WORKER_TASK_TIMEOUT_SECONDS", "900")))
         self._max_concurrency = max(1, int(os.getenv("MEDIA_WORKER_MAX_CONCURRENCY", "1")))
@@ -62,6 +64,7 @@ class MediaGenerationWorker:
                     queued_job = None
                 if queued_job and all(job.job_id != queued_job.job_id for job in jobs):
                     jobs.insert(0, queued_job)
+        jobs = self._cancel_unusable_owners(jobs)
         for job in jobs[: self._max_concurrency]:
             try:
                 if job.state is JobState.QUEUED:
@@ -74,6 +77,50 @@ class MediaGenerationWorker:
                     continue
                 self._fail(job, str(exc))
         return processed
+
+    def _cancel_unusable_owners(self, jobs: list[MediaJob]) -> list[MediaJob]:
+        """Drop queued jobs whose owner can no longer sign in.
+
+        Only ``QUEUED`` jobs are touched. A ``RUNNING`` job has already been
+        handed to a provider: that money is spent, so cutting it off now would
+        waste the spend *and* still leave the student without the work. It is
+        allowed to finish and land in their library — if the account comes back
+        (re-enabled, renewed, handed over), the work is waiting there.
+
+        A gate that raises means "we do not know", never "everybody is banned":
+        one database hiccup must not sweep the whole queue.
+        """
+        if self._owner_gate is None:
+            return jobs
+        queued = [job for job in jobs if job.state is JobState.QUEUED]
+        if not queued:
+            return jobs
+        try:
+            verdicts = self._owner_gate.verdicts([job.owner_user_id for job in queued])
+        except Exception:
+            logger.warning("账号状态查不出结果，本轮照常执行，不取消任何任务", exc_info=True)
+            return jobs
+        cancelled: set[str] = set()
+        for job in queued:
+            status, reason = verdicts.get(job.owner_user_id, (ACTIVE, ""))
+            if status != INACTIVE:
+                continue
+            if self._cancel_before_start(job, reason):
+                cancelled.add(job.job_id)
+        return [job for job in jobs if job.job_id not in cancelled]
+
+    def _cancel_before_start(self, job: MediaJob, reason: str) -> bool:
+        """Fail a job that never reached a provider and give the credits back."""
+        try:
+            self._ledger.fail_after_queue(job.job_id, reason)
+        except (KeyError, ValueError):
+            # 另一个 worker 已经把它 start 了，或者状态已被改走；交给正常流程。
+            return False
+        if self._usage:
+            self._usage.release(job.job_id)
+            self._usage.release(f"{job.job_id}-credits")
+        logger.info("账号不可用，已取消排队任务 %s：%s", job.job_id, reason)
+        return True
 
     def _submit(self, job: MediaJob) -> None:
         capability = {"image": ModelCapability.IMAGE, "video": ModelCapability.VIDEO, "music": ModelCapability.MUSIC, "voice": ModelCapability.TEXT_TO_SPEECH}[job.kind]
@@ -180,6 +227,9 @@ def build_worker() -> MediaGenerationWorker:
         asset_store=build_asset_store(),
         call_log=PostgresModelCallLog(postgres_url) if postgres_url else ModelCallLog(storage_path),
         queue=build_media_job_queue(ledger),
+        # 账号停用/到期后，排队中的任务必须停下并退积分 —— 判定放在 worker，
+        # 因为它是唯一真正执行任务的进程，也是唯一在「提交之前」拦得住的地方。
+        owner_gate=MediaOwnerGate(database_url=postgres_url) if postgres_url else MediaOwnerGate(storage_path=storage_path),
     )
 
 

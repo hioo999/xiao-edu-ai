@@ -83,6 +83,11 @@ def test_folder_upload_unpacks_and_serves_the_entry_page(client):
     assert client.get(f"{base}/css/site.css").status_code == 200
     assert client.get(f"{base}/img/a.png").status_code == 200
 
+    # HEAD 也要通（浏览器与 CDN 预检会用它）。HEAD 是按独立路由注册的：
+    # 写进 GET 的 methods 列表会撞出重复 operationId，只写 GET 又不会自动补 HEAD。
+    assert client.head(work["previewUrl"]).status_code == 200
+    assert client.head(f"{base}/css/site.css").status_code == 200
+
 
 def test_published_folder_is_also_reachable_without_the_signature(client):
     token = _token(client, "teacher")
@@ -200,3 +205,25 @@ def test_preview_url_signing_only_touches_folder_works(client):
     assert signed == public_works.display_preview_url("asset-x", "/public-works/asset-x/sub/index.html")
     # 换一件作品签名必须不同，否则一个签名就能开所有包
     assert public_works.preview_signature("asset-x") != public_works.preview_signature("asset-y")
+
+
+def test_head_route_does_not_pollute_openapi(client):
+    """HEAD 必须能用，但不能在 OpenAPI 里多出一条同 operationId 的记录。
+
+    ``methods=["GET", "HEAD"]`` 会生成两条 ``..._head`` 记录（FastAPI 打
+    「Duplicate Operation ID」告警）；只写 GET 又不会自动补 HEAD。所以 HEAD 是
+    用 ``add_api_route(..., include_in_schema=False)`` 单独挂的，这条用例把两件事
+    一起钉住：GET/HEAD 都通、schema 里只有 get。
+    """
+    import warnings
+
+    app = client.app
+    app.openapi_schema = None
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        schema = app.openapi()
+
+    duplicated = [str(item.message) for item in caught if "Duplicate Operation ID" in str(item.message)]
+    assert duplicated == [], duplicated
+    methods = {method.lower() for method in schema["paths"]["/public-works/{asset_id}/{relative_path}"]}
+    assert methods == {"get"}, methods
