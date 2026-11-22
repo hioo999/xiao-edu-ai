@@ -81,3 +81,11 @@
 - 统一变量 `--creation-rail: 1400px` / `--creation-pad: clamp(14px,3vw,36px)` 定义在 `.creation-surface`（`apps/web/app/components/creation-surface.css`）。页头、`.workspace-grid`、`.student-agent-layout` 一律 `width:100% + max-width:var(--creation-rail) + margin-inline:auto`；创作端与智能体端宽屏用 `padding-inline: max(pad, (100% - rail)/2)` 居中。
 - **不要在 flex/grid 容器里只写 `max-width` + `margin:auto`**：auto 外边距会让元素放弃 stretch、按内容收缩（页头曾只有 838px，网页创作页预览区在 1440 视口被挤到 306px）。新容器必须显式 `width:100%`。
 - 内边距约定：页头内部左右 22px、面板内部左右 16px、页头到内容 14px、页面底部 16px。改完用 `getBoundingClientRect()` 核对页头与内容的 left/right 是否相等。
+
+## C 端样式基线（2026-11-22 第二轮收尾）
+- **`globals.css` 只有一套 token**：12 个 `--island-*`（ink/copy/blue/blue-deep/shade/pink/success/warning/card/line/line-soft/shadow）。`--admin-*`（冷蓝旧后台）已整体删除。`--adm-*` 只在 `admin-ui.css`，**随 `/admin/*` 才加载**，globals 里别引用。
+- 全站焦点环统一 `var(--island-blue)`；`#fff` 保留字面量（102 处，既当底又当反白字，抽变量会错位）。
+- **删 CSS 必须用指纹验证**：`tools/style-fingerprint.mjs`（`before`/`after`/`diff`）对 44 路由全元素取 23 属性，差异若只出现在 `<script>` 索引与 `nextjs-portal` 即为零回归。截图看不出这类回归。
+- **判死 class 要双源**：DOM 实采 ∩ 源码字面量，且必须保护「BEM 块名在源码出现」与「模板 `${` 前拼接前缀」——`chat-bubble--${role}` 这类 grep 不到字面量，空态页面也看不见，只靠单一来源必误杀。
+- 状态类不能单独当宿主：`.dead-host.is-active` 的宿主死了，规则也该删；但只有状态类的选择器（`.is-active`）不动。
+- **交互态是审计盲区**：`hover-audit.mjs` 补扫。装饰用的亮度色（亮青、粉红）绝不能当 hover 文字色，浅底上必然 1.4~2.9:1。
