@@ -92,6 +92,25 @@ def classes_of(item):
     return re.findall(r"\.([a-zA-Z_][\w-]*)", item)
 
 
+STATE_RE = re.compile(r"^(is|has|can)-")
+
+
+def item_is_dead(item, dead):
+    """判定单个选择器项是否已死。
+
+    状态类（.is-selected 等）不能单独当宿主：.dead-host.is-active 的宿主死了，
+    这条规则跟着死。但只有状态类、没有宿主的选择器（.is-active）不动，
+    它可能挂在任何活元素上。
+    """
+    cls = classes_of(item)
+    if not cls:
+        return False  # 纯元素选择器，保留
+    normal = [c for c in cls if not STATE_RE.match(c)]
+    if normal:
+        return all(c in dead for c in normal)
+    return all(c in dead for c in cls)
+
+
 def main():
     dead = set(json.load(open(DEAD)))
     raw = open(CSS, encoding="utf-8").read()
@@ -111,7 +130,7 @@ def main():
             stripped = item.strip()
             if not stripped:
                 continue
-            if cls and all(c in dead for c in cls):
+            if item_is_dead(item, dead):
                 drop.append((s, e, stripped))
             else:
                 keep.append((s, e, stripped))
