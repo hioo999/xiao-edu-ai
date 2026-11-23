@@ -57,8 +57,9 @@ test("settings page keeps accessibility wiring for the password fields", async (
 });
 
 test("both student and teacher shells can reach the settings page", async () => {
-  const entrance = await readFile(new URL("../app/components/student-account-entrance.tsx", import.meta.url), "utf8");
-  assert.match(entrance, /href="\/settings"/);
+  // 学生走顶栏导航项（不做成独立胶囊：390 宽会把顶栏挤成三行）
+  const topbar = await readFile(new URL("../app/components/student-topbar.tsx", import.meta.url), "utf8");
+  assert.match(topbar, /href: "\/settings", label: "设置"/);
   const navigation = await readFile(new URL("../src/navigation.ts", import.meta.url), "utf8");
   assert.match(navigation, /href: "\/settings"/);
 });

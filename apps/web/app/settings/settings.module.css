@@ -2,10 +2,28 @@
    底色继承 body（#f4fafd），所以学生端其他页面的暖渐变换色时这里自动跟着走，不会漂。 */
 
 .shell {
-  min-height: 100vh;
-  padding: 24px max(18px, calc((100vw - 720px) / 2)) 72px;
+  /* 不写 min-height:100vh：顶栏在同一页里，凑满一屏会凭空多出一段可滚动的空白。 */
+  padding-bottom: 72px;
   color: var(--island-ink);
   font-family: "PingFang SC", system-ui, -apple-system, sans-serif;
+}
+
+/* 顶栏轨道：与首页、课程页同一条 1120 的宽度，左右各留 24px（窄屏 14px）。
+   .kids-topbar 自己是 width:100% + padding:16px 0，不给内边距，所以壳必须给。 */
+.topbarRail {
+  width: 100%;
+  max-width: 1168px;
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+
+/* 内容轨道：720 居中。写 width:100% 是必须的 —— 只给 max-width + margin:auto
+   会让元素按内容收缩，宽屏上轨道会缩成一团。 */
+.rail {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: 24px 18px 0;
 }
 
 .header {
@@ -126,6 +144,24 @@
   display: grid;
   gap: 14px;
   margin-top: 18px;
+}
+
+/* 宽屏上主按钮不拉满整栏（512px 的按钮像一条色带），窄屏走下面的 100% */
+.form .primaryButton {
+  justify-self: start;
+  padding-inline: 30px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
 }
 
 .field {
@@ -254,8 +290,12 @@
 }
 
 @media (max-width: 480px) {
-  .shell {
-    padding: 16px 14px 56px;
+  .topbarRail {
+    padding-inline: 14px;
+  }
+
+  .rail {
+    padding: 16px 14px 0;
   }
 
   .avatar {

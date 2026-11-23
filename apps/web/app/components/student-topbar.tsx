@@ -5,6 +5,8 @@ const NAV_ITEMS = [
   { href: "/inspiration", label: "灵感卡" },
   { href: "/projects", label: "我的作品" },
   { href: "/courses", label: "我的课程" },
+  // 设置放导航里，不单独做一个胶囊：390 宽时多一个胶囊会把顶栏挤成三行。
+  { href: "/settings", label: "设置" },
 ];
 
 /**

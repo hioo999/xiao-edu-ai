@@ -12,6 +12,7 @@ import {
   destinationForRole,
   myCreditBalance,
   PlatformRole,
+  PlatformSession,
   signOut,
 } from "../../src/api-client";
 import { StudentTopBar } from "../components/student-topbar";
@@ -32,10 +33,14 @@ type FieldErrors = { current?: string; next?: string; confirm?: string };
 
 export default function AccountSettingsPage() {
   const router = useRouter();
-  const [session] = useState(() => currentSession());
+  // 会话只能在水合后读：SSR 里读不到 localStorage，写成 useState(() => currentSession())
+  // 会让首帧 HTML（未登录）和客户端首帧（已登录）不一致，React 直接报 #418 水合错误。
+  // 所以先渲染「正在读取账号」，再由 effect 换成真实内容。
+  const [session, setSession] = useState<PlatformSession | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [credits, setCredits] = useState<number | null>(null);
-  const [loading, setLoading] = useState(Boolean(session));
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -48,14 +53,17 @@ export default function AccountSettingsPage() {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    if (!session) return;
+    const current = currentSession();
+    setSession(current);
+    setSessionReady(true);
+    if (!current) { setLoading(false); return; }
     let cancelled = false;
-    currentUser(session.accessToken)
+    currentUser(current.accessToken)
       .then((next) => {
         if (cancelled) return;
         setUser(next);
         if (next.role === "student") {
-          void myCreditBalance(session.accessToken)
+          void myCreditBalance(current.accessToken)
             .then((wallet) => { if (!cancelled) setCredits(wallet.configured ? wallet.balance : null); })
             .catch(() => { if (!cancelled) setCredits(null); });
         }
@@ -63,7 +71,7 @@ export default function AccountSettingsPage() {
       .catch(() => { if (!cancelled) setLoadError("账号信息暂时读不到，请刷新页面或重新登录。"); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [session]);
+  }, []);
 
   function toLogin() {
     clearSession();
@@ -111,25 +119,38 @@ export default function AccountSettingsPage() {
   const roleLabel = activeRole ? roleLabels[activeRole] : "未登录";
 
   return (
-    <main className={styles.shell}>
-      {isStudent && <StudentTopBar active="/settings" />}
+    <>
+      {/* 顶栏必须在内容栏外面：它自己有 1120 的宽度规则，塞进 720 的内容里会被挤成三行。
+          但它自身没有左右内边距（首页靠外层容器给），所以这里补一层带 24px 轨道的壳。 */}
+      {isStudent && (
+        <div className={styles.topbarRail}>
+          <StudentTopBar active="/settings" />
+        </div>
+      )}
 
-      <header className={styles.header}>
-        {!isStudent && (
-          <a className={styles.back} href={session ? destinationForRole(session.role) : "/login"}>← 返回工作台</a>
-        )}
-        <p className={styles.eyebrow}>ACCOUNT</p>
-        <h1 className={styles.title}>账号设置</h1>
-        <p className={styles.lead}>先确认这是你自己的账号，改密码，或者在共用设备上退出登录。</p>
-      </header>
+      <main className={styles.shell}>
+        <div className={styles.rail}>
+          <header className={styles.header}>
+            {!isStudent && (
+              <a className={styles.back} href={session ? destinationForRole(session.role) : "/login"}>← 返回工作台</a>
+            )}
+            <p className={styles.eyebrow}>ACCOUNT</p>
+            <h1 className={styles.title}>账号设置</h1>
+            <p className={styles.lead}>先确认这是你自己的账号，改密码，或者在共用设备上退出登录。</p>
+          </header>
 
-      {!session ? (
-        <section className={styles.card}>
-          <h2 className={styles.cardTitle}>还没有登录</h2>
-          <p className={styles.cardLead}>登录后才能改密码、看自己的班级和积分。</p>
-          <a className={styles.primaryButton} href="/login">去登录</a>
-        </section>
-      ) : (
+          {!sessionReady ? (
+            <section className={styles.card} aria-busy="true">
+              <h2 className={styles.cardTitle}>正在读取账号</h2>
+              <p className={styles.cardLead}>正在确认这台设备上登的是谁…</p>
+            </section>
+          ) : !session ? (
+            <section className={styles.card}>
+              <h2 className={styles.cardTitle}>还没有登录</h2>
+              <p className={styles.cardLead}>登录后才能改密码、看自己的班级和积分。</p>
+              <a className={styles.primaryButton} href="/login">去登录</a>
+            </section>
+          ) : (
         <>
           <section className={styles.identity} aria-live="polite">
             <span className={styles.avatar} aria-hidden="true">{(user?.username ?? user?.userId ?? "?").slice(0, 1).toUpperCase()}</span>
@@ -192,6 +213,9 @@ export default function AccountSettingsPage() {
               </label>
               {formError && <p className={styles.formError} role="alert">{formError}</p>}
               {savedPassword && <p className={styles.formSuccess} role="status">密码已改好。正在回到登录页，请用新密码登录。</p>}
+              {/* 隐藏的用户名交给密码管理器：没有它 Chrome 会提示「密码表单缺少用户名字段」，
+                  自动填充也容易把三个密码框认成一串。 */}
+              <input className={styles.visuallyHidden} type="text" name="username" autoComplete="username" value={user?.username ?? ""} readOnly tabIndex={-1} aria-hidden="true" />
               <button className={styles.primaryButton} type="submit" disabled={saving || savedPassword}>
                 {saving ? "保存中…" : savedPassword ? "已保存" : "保存新密码"}
               </button>
@@ -205,8 +229,10 @@ export default function AccountSettingsPage() {
               {leaving ? "正在退出…" : "退出登录"}
             </button>
           </section>
-        </>
-      )}
-    </main>
+          </>
+          )}
+        </div>
+      </main>
+    </>
   );
 }
