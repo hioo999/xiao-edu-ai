@@ -158,6 +158,7 @@
     <a href="#method">审查方法</a>
     <a href="#done">第一轮修复</a>
     <a href="#round2">第二轮修复</a>
+    <a href="#round3">第三轮：交互态与暗色</a>
     <a class="sub" href="#r2-hover">交互态对比度</a>
     <a class="sub" href="#r2-dead">死样式清理</a>
     <a class="sub" href="#r2-token">token 归并</a>
@@ -330,6 +331,65 @@
 
       <div class="note">
         第二轮新增脚本：<code>tools/hover-audit.mjs</code>（交互态对比度）、<code>tools/collect-dom-classes.mjs</code>（DOM class 采集）、<code>tools/prune-dead-css.py</code>（按死名单修剪选择器）、<code>tools/style-fingerprint.mjs</code>（计算样式指纹比对，<code>before/after/diff</code> 三个子命令）。
+      </div>
+    </section>
+
+    <section id="round3">
+      <h2>第三轮：把上轮留下的问号补掉</h2>
+      <p class="h2sub">上轮报告里写过「条件渲染态没采，存残余风险」。这轮专门去验证它，顺带发现暗色主题从没被审计过。</p>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p0">已排除</span><h3>删掉的 511 条规则，确实没有误伤交互态</h3></div>
+        <p>做法：对 44 路由自动点开抽屉、弹窗、tab、筛选项，累计 <b>190 次点击</b>，在每次点击后的状态重新采一遍 class。</p>
+        <dl class="rows">
+          <dt>结果</dt><dd>交互后新增 <b>67 个 class</b>，与 193 个判死名单求交 → <b>0 命中</b>。连「收藏/喜欢」这种必须真点一下才出现的选中态也没踩到。</dd>
+          <dt>意义</dt><dd>上轮为删样式引入的「BEM 块名保护 + 模板拼接前缀保护」判定规则是有效的，残余风险可以划掉。</dd>
+        </dl>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">已修 6 处</span><h3>对比度问题都藏在「点开才看见」的地方</h3></div>
+        <table>
+          <thead><tr><th>位置</th><th>原值</th><th>新值</th><th>对比度</th></tr></thead>
+          <tbody>
+            <tr><td>登录页「请输入平台账号和密码」</td><td><code>#b54e68</code></td><td><code>#ab425c</code></td><td>4.47 → 5.19</td></tr>
+            <tr><td>showcase 收藏选中态</td><td><code>#e45678</code></td><td><code>#b8345a</code></td><td>3.22 → 5.17</td></tr>
+            <tr><td>showcase 喜欢选中态</td><td><code>#d39122</code></td><td><code>#8f6008</code></td><td>2.50 → 5.10</td></tr>
+            <tr><td>showcase「去灵感库」</td><td><code>#5f6f91</code></td><td><code>#526184</code></td><td>4.45 → 5.45</td></tr>
+            <tr><td>后台 <code>--adm-label-3</code>（亮色）</td><td><code>#77857c</code></td><td><code>#68766d</code></td><td>3.73 → 4.61</td></tr>
+            <tr><td>后台 <code>--adm-orange</code></td><td><code>#a2603f</code></td><td><code>#96573a</code></td><td>4.19 → 4.82</td></tr>
+          </tbody>
+        </table>
+        <p>两处改的是变量而非单点：<code>--adm-label-3</code> 的 7 个宿主全在浅底，白底上本来就只有 3.87，是这一档整体偏浅；<code>--adm-orange</code> 在白底 4.91 勉强过，落在橙 tint 底上只剩 4.19。加深后角标白字的对比也一起涨了。</p>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">已修 2 处</span><h3>暗色主题第一次被审计</h3></div>
+        <p>前两轮所有扫描都在亮色下。而 <code>admin-ui.css</code> 有一整块 <code>:root[data-admin-theme="dark"]</code>，靠逐块覆盖白色字面量维持可读，从没验证过。</p>
+        <dl class="rows">
+          <dt>选中槽位序号</dt><dd>白字压在暗色提亮后的浅绿 <code>#8fc0a6</code> 上只有 <b>2.05:1</b>。改深字 <code>#10201a</code>（8.25:1）。这是「主色在暗色下提亮、白字就不够」的典型，和 <code>.admin-nav-badge</code> 早先的处理同源。</dd>
+          <dt>表单提示</dt><dd>暗色 <code>--adm-label-3</code> 只有 <code>rgba(233,239,235,0.44)</code>，12px 小字 3.90:1。提到 0.56（5.53:1）。</dd>
+        </dl>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p2">方法论</span><h3>审计脚本自己会污染环境</h3></div>
+        <p>第一版跑出 288 条假问题，原因是脚本点了顶栏主题开关、<code>localStorage</code> 记住 dark，后面 15 个后台页全在暗色下采集，而算色逻辑按白底算——白字压深底自然算成 1.1:1。四条修正都写进脚本注释了：</p>
+        <ol class="steps">
+          <li><code>--theme=light|dark</code> 固定主题，跳过 <code>.admin-theme-toggle</code>。</li>
+          <li>portal 元素（抽屉/toast）的祖先链到不了 <code>.admin-shell</code>，暗色下用 <code>--adm-bg</code> 兜底，否则混出白底。</li>
+          <li>渐变底要分两类：自身有背景色打底（<code>.admin-shell</code> 的 <code>#08100e</code>）可信；完全靠渐变撑（<code>.admin-tabs .is-active</code> 的白字压森林绿）不可判定，标 risky 后排除。</li>
+          <li><b>伪元素画的背景，<code>getComputedStyle</code> 拿不到。</b><code>.cover::before</code> 的色相散列让 <code>.coverTitle</code> 误报 1:1，截图一看是粉紫渐变白字清晰。这类只能靠人工看图排除。</li>
+        </ol>
+        <p class="muted">第 4 条是硬限制：「背景不可判定」不等于「没问题」，后续看到 risky 条目要人工过一眼。</p>
+      </article>
+
+      <div class="good">
+        <b>最终数字</b>：亮色 44 路由确定性 <b>0 条</b>（仅剩 <code>/gallery</code> 的 ▶ 装饰图标 3.10:1，非文本 3:1 已达标）；暗色 18 个后台路由可信候选 <b>0 条</b>。tsc 干净，前端单测 211 passed。
+      </div>
+
+      <div class="note">
+        第三轮新增脚本：<code>tools/interactive-audit.mjs</code>。支持 <code>--theme=light|dark</code>、<code>--routes=</code> 分批、<code>--max-clicks=</code> 限流；按路由增量合并结果，单批失败不会毁掉前面的数据。危险操作（删除/发布/支付等）按关键词跳过，其余按钮逐个点击。
       </div>
     </section>
 
@@ -654,9 +714,10 @@
           <tr><th style="width:180px">项目</th><th>状态</th></tr>
           <tr><td>分享页真实效果</td><td><b>没验成</b>。注入的分享链接被后端判为无效，只看到「该分享链接已失效」的错误态。需要一条真实的 <code>share_links</code> 记录再看一次。</td></tr>
           <tr><td>教师真实数据下的密度</td><td><b>未验证</b>。本地无真实教师账号，班级 / 作品审核都是空态。学生满班（40 人）时列表会不会挤，要线上账号才能看。</td></tr>
-          <tr><td>暗色模式</td><td><b>没审</b>。后台已有亮 / 暗切换和视觉回归用例，这次只看了亮色；学生端没有暗色。</td></tr>
+          <tr><td>暗色模式</td><td><b>第三轮已审</b>。18 个后台路由在 <code>--theme=dark</code> 下扫描 + 点击，修掉 2 处（选中槽位序号 2.05:1、表单提示 3.90:1），可信候选归零。学生端没有暗色。</td></tr>
           <tr><td>动效与交互反馈</td><td><b>部分覆盖</b>。第二轮补扫了 hover / focus 态的颜色对比度（24 → 0），但过渡节奏、加载骨架的真实观感仍需录屏或人工过一遍。</td></tr>
-          <tr><td>条件渲染态</td><td><b>没进指纹比对</b>。<code>collect-dom-classes</code> 与 <code>style-fingerprint</code> 都只采默认态：抽屉打开后、弹窗、批量选择、有消息时的聊天页、满班列表，这些状态下的元素没被覆盖。删死样式的判定因此额外做了「BEM 块名在源码出现即保护」的兜底，但严格说仍存残余风险。</td></tr>
+          <tr><td>条件渲染态</td><td><b>第三轮已补</b>。190 次点击打开了抽屉、弹窗、tab、筛选，交互后新增 67 个 class，与判死名单零命中；对比度也在交互态重扫，修掉 6 处「点开才看见」的问题。仍未覆盖：需要真实数据才会出现的状态（满班列表、有消息的聊天页、分享页）。</td></tr>
+          <tr><td>渐变与伪元素背景</td><td><b>硬限制</b>。渐变底与伪元素画的背景算不出真实对比度，只能标 risky 排除。<code>.cover::before</code> 这类已靠截图人工确认无问题，其余 risky 条目（281 条）未逐条看图。</td></tr>
           <tr><td>可访问性</td><td><b>部分覆盖</b>。只统计了无 alt 图片与点击区尺寸，没有做键盘焦点顺序和读屏验证。</td></tr>
           <tr><td>线上与本地差异</td><td>本地用 Turbopack dev 渲染，生产构建可能有细微差别（字体加载、图片懒加载时机）。结论按「结构与样式」看是等效的。</td></tr>
         </table>
