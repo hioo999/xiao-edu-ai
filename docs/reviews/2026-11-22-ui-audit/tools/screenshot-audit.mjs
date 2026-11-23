@@ -16,6 +16,8 @@ import { chromium } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
+import { metrics as metricsProbe } from "./layout-metrics.mjs";
+
 const API = "http://127.0.0.1:8000";
 const BASE = "http://127.0.0.1:3000";
 const OUT = "/tmp/ui-review";
@@ -81,6 +83,10 @@ const VIEWPORTS = [
   { width: 390, height: 844, tag: "mob" },
 ];
 
+// 分批跑：ROUTES="/a,/b" 只扫这几条，方便只复测某个盲区状态
+const ONLY = (process.env.ROUTES || "").split(",").map((x) => x.trim()).filter(Boolean);
+const routes = ONLY.length ? ROUTES.filter(([p]) => ONLY.includes(p)) : ROUTES;
+
 const report = [];
 
 const browser = await chromium.launch();
@@ -103,7 +109,7 @@ await context.route(`${API}/**`, async (route) => {
   return route.fallback();
 });
 
-for (const [routePath, role, slug] of ROUTES) {
+for (const [routePath, role, slug] of routes) {
   const page = await context.newPage();
   const consoleErrors = [];
   const failedRequests = [];
@@ -126,42 +132,7 @@ for (const [routePath, role, slug] of ROUTES) {
     await page.waitForTimeout(700);
     await page.screenshot({ path: path.join(OUT, `${slug}-${vp.tag}.png`), fullPage: true });
 
-    const metrics = await page.evaluate(() => {
-      const de = document.documentElement;
-      const small = [];
-      const tinyTargets = [];
-      const noAlt = [];
-      const clipped = [];
-      for (const el of Array.from(document.querySelectorAll("body *"))) {
-        const cs = getComputedStyle(el);
-        if (cs.display === "none" || cs.visibility === "hidden") continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) continue;
-        const fs = parseFloat(cs.fontSize);
-        const text = (el.textContent ?? "").trim();
-        if (text && fs < 12 && el.children.length === 0) small.push(`${fs}px ${text.slice(0, 24)}`);
-        if ((el.tagName === "BUTTON" || el.tagName === "A" || el.getAttribute("role") === "button") && (rect.height < 32 || rect.width < 32)) {
-          tinyTargets.push(`${Math.round(rect.width)}x${Math.round(rect.height)} ${text.slice(0, 18)}`);
-        }
-        if (el.tagName === "IMG" && !el.hasAttribute("alt")) noAlt.push((el.getAttribute("src") ?? "").slice(-40));
-        if (el.scrollWidth > el.clientWidth + 2 && cs.overflowX !== "auto" && cs.overflowX !== "scroll" && el.children.length > 0 && el !== document.body) {
-          clipped.push(`${el.tagName}.${(el.className && typeof el.className === "string" ? el.className.split(" ")[0] : "").slice(0, 26)} +${el.scrollWidth - el.clientWidth}`);
-        }
-      }
-      return {
-        overflowX: de.scrollWidth - window.innerWidth,
-        docHeight: de.scrollHeight,
-        title: document.title,
-        h1: document.querySelectorAll("h1").length,
-        headings: Array.from(document.querySelectorAll("h1,h2,h3")).slice(0, 14).map((h) => `${h.tagName}:${(h.textContent ?? "").trim().slice(0, 30)}`),
-        small: small.slice(0, 8),
-        tinyTargets: tinyTargets.slice(0, 8),
-        noAlt: noAlt.slice(0, 5),
-        clipped: clipped.slice(0, 6),
-        bodyBg: getComputedStyle(document.body).backgroundColor,
-        font: getComputedStyle(document.body).fontFamily,
-      };
-    });
+    const metrics = await page.evaluate(metricsProbe);
     report.push({ routePath, role, slug, vp: vp.tag, status, consoleErrors: [...new Set(consoleErrors)].slice(0, 6), failed: [...new Set(failedRequests)].slice(0, 6), ...metrics });
   }
   await page.close();

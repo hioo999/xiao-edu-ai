@@ -393,6 +393,97 @@
       </div>
     </section>
 
+    <section id="round4">
+      <h2>第四轮：把「验不了」和「判不了」一起做掉</h2>
+      <p class="h2sub">上轮结尾留了两条尾巴：三处状态本地打不开、281 条背景不可判定。这轮先造数据把前者打开，再用像素把后者判死。</p>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p0">已修 3 处</span><h3>三处「本地打不开」的状态，打开后是三个真 bug</h3></div>
+        <p>造数没有直接改库：用平台自己的接口建 30 个学生（<code>POST /organizations/org-001/students/batch</code>）、逐个上报在线状态（<code>/classrooms/class-demo/presence</code>）、给学生建智能体并写入一段真实对话、给已审作品生成分享链接。<b>走产品自己的路径，顺带把这几条链路也跑通了。</b></p>
+        <table>
+          <thead><tr><th>状态</th><th>症状</th><th>根因</th><th>修法</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>手机打开分享页</td>
+              <td>整页只剩「创作说明」，<b>作品预览整块消失</b>——iframe 计算宽度 <b>0px</b></td>
+              <td><code>.work-detail-page__layout</code> 写死 <code>minmax(0,1.1fr) minmax(320px,.9fr)</code>；390 宽下第二列吃掉 320px 加 26px 间距，第一列被挤成 0。同文件里 <code>.work-detail__layout</code> 有 900px 断点，这个类漏了</td>
+              <td>居中补 <code>.work-detail-page__layout{grid-template-columns:minmax(0,1fr)}</code>，预览恢复 272px，横向溢出同时归零</td>
+            </tr>
+            <tr>
+              <td>智能体页「删除」按钮</td>
+              <td>紫底压深红字，<b>1.16:1</b>，等于看不见</td>
+              <td>皮肤层 <code>.creation-surface …__actions button</code>（特异性 0,3,1）压过基础 <code>.student-agent-delete</code>（0,2,0）。<b>只抢了背景、没抢文字色</b>，两套色拼在一起</td>
+              <td>皮肤选择器加 <code>:not(.student-agent-delete)</code>，让基础样式整条生效（5.78:1）；顺带补 44px 触控高度</td>
+            </tr>
+            <tr>
+              <td>满班监控（30 人在线）</td>
+              <td>8 个「需要帮助」和「正在做网页」同一颜色同一字形，老师一眼扫不出该帮谁</td>
+              <td>状态行只有一个 <code>&lt;p&gt;</code>，全靠文案区分，没有视觉权重；禁用按钮又只有 2.69:1，整列看着像坏了</td>
+              <td>加 <code>.student-monitor-card__alert</code> 胶囊（深红字压浅红底 7.37:1）；禁用按钮文字 <code>#8b97ad</code> → <code>#5f6d85</code>（2.69 → 4.79）</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="fig-duo" style="margin-top:16px">
+          <figure><img src="shots/states/classroom-full-desk.png" alt="满班 30 人的课堂监控"><figcaption>满班 30 人：状态与「进入辅导」不再挤成一片，需要帮助的学生有红色胶囊</figcaption></figure>
+          <figure><img src="shots/states/agents-chat-desk.png" alt="有历史消息的智能体对话"><figcaption>有消息的对话：气泡、作者标签、删除按钮都恢复了可读</figcaption></figure>
+        </div>
+        <div class="fig-duo" style="margin-top:14px">
+          <figure><img src="shots/states/share-mob.png" alt="手机上的分享页" class="tight"><figcaption>手机分享页：修前预览 iframe 宽度为 0，整块作品消失；修后 272px 正常渲染</figcaption></figure>
+        </div>
+        <p class="muted">这三处都只有「有数据」时才暴露：空态的分享页没有预览、空的智能体页没有删除按钮、空的课堂只有一句引导文案。之前三轮对它们的结论都是「这个状态打不开，待验」。</p>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p0">已修 188 处</span><h3>「背景不可判定」不是「没问题」——像素一取就判死了</h3></div>
+        <p>上轮报告写「确定问题 0 处」，括号里那句「纯色底」是关键词：<code>getComputedStyle</code> 反推背景的算法，遇到半透明卡片（本项目卡片大量是 <code>#ffffffd9</code>/<code>#fffffff0</code> 压在页面渐变上）就算不出落点色，只能标 <code>risky</code> 跳过。于是 316 条长期挂在「待人工看」。</p>
+        <p>这轮加了像素法：<b>把元素自己的文字临时设成透明，截它那块像素，直接从画面里数出现最多的颜色当底色</b>，PNG 解码交给浏览器 canvas，不引图像库。判定分两档——<code>dominant</code>（真正压在字下的主色）低于 4.5 判 fail；<code>dominant</code> 过、局部最差像素不过判 gradient（渐变跨阈值，人工看图）。</p>
+        <table>
+          <thead><tr><th>轮次</th><th>复核条数</th><th>fail</th><th>gradient</th><th>pass</th></tr></thead>
+          <tbody>
+            <tr><td>首次像素复核</td><td>316</td><td><b>188</b></td><td>71</td><td>57</td></tr>
+            <tr><td>修完复测</td><td>75</td><td><b>0</b></td><td>32（渐变/角标像素，人工看过）</td><td>43</td></tr>
+          </tbody>
+        </table>
+        <p>188 条不是 188 个决定，收敛到 4 类根因：</p>
+        <ol class="steps">
+          <li><b>muted 灰字整体偏浅。</b><code>#7d8ba4</code>/<code>#7585a1</code>/<code>#71819e</code> 在白卡上只有 3.4–3.9。改成 <code>#5c6b85</code>/<code>#5f6f8d</code>（5.1–5.4），涉及 showcase 卡片正文与元信息、教师首页磁贴、展厅 CTA、工作台标题等。</li>
+          <li><b>浅色渐变上压白字。</b>展厅与展示墙的封面占位符（<code>1.5–2.8:1</code>）、作品详情占位封面（<code>1.5</code>）、登录页品牌方块（2.57）。这些底色全是马卡龙渐变，白字天生不够——改深字 <code>#17203a</code>，最差一档仍有 4.96，阴影同步换成浅色。</li>
+          <li><b>遗留暗色样式漏网。</b><code>globals.css</code> 里还留着前一代深色主题的 <code>#67e8f9</code>（青）与 <code>#94a3b8</code>：<code>.project-info &gt; span</code> 在白卡上只有 <b>1.4:1</b>，等于隐形。已改为 <code>--island-blue-deep</code>/<code>--island-copy</code>。</li>
+          <li><b>语义色 token 本身不达标。</b><code>--island-success:#168a55</code> 白底 4.37、<code>--island-warning:#b7791f</code> 白底 3.64——它们被用在日志行、状态标签上。分别改 <code>#0f7350</code>（5.85）与 <code>#9a6415</code>（4.99）。</li>
+        </ol>
+        <p class="muted">方法本身也踩了两个坑，都写进脚本注释了：① 圆角按钮/圆形头像的四角露出的是页面底色，不裁掉会把 8.9:1 的按钮误判成 1.1:1——截图先内缩 <code>min(14px, 短边/4)</code>；② 元素截图会把子元素图标一起算进来，图标像素偏浅时会拉低 worst，所以 <code>worst</code> 只作「需要人工看图」的线索，不用来判决。</p>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p1">已建工具 · 0 条</span><h3>键盘与读屏：44 路由，0 条问题</h3></div>
+        <p>补上「只看颜色和尺寸」之外的维度：无名称控件、焦点不可见、对话框缺 <code>aria-modal</code>/名称、正向 <code>tabindex</code> 劫持顺序。</p>
+        <dl class="rows">
+          <dt>结论</dt><dd>44 个路由、中位 22 个可聚焦控件，逐元素聚焦后比对样式：<b>0 条</b>。全局的 <code>button:focus-visible,a:focus-visible…{outline:3px solid}</code> 确实兜住了绝大多数控件。</dd>
+          <dt>修掉的</dt><dd>智能体输入框原先 <code>outline:0</code> 且父级没有 <code>:focus-within</code>——打字时框体没有任何变化。补 <code>.student-agent-composer:focus-within</code> 描边与 4px 光环。</dd>
+        </dl>
+        <p>这个维度的坑比样式多，三条都写进脚本了：</p>
+        <ol class="steps">
+          <li><b>Next.js dev overlay 会把焦点锁在自己的 shadow DOM 里</b>：headless 下连按 8 次 Tab 全停在 <code>nextjs-portal</code>，删了还会立刻重建。所以不能用 Tab 走顺序，改成逐个 <code>focus()</code> 比对样式，覆盖反而更全。</li>
+          <li><b>过渡会让 computedStyle 停在起始值</b>：showcase 卡片的 <code>box-shadow</code> 有 .2s 过渡，刚聚焦时读到的还是旧值，8 张卡片全被误判「焦点不可见」。测量期间先注入 <code>*{transition:none!important}</code>。</li>
+          <li><b>禁用控件接不到焦点</b>，<code>focus()</code> 是空操作。必须判 <code>document.activeElement === el</code>，否则编辑区那两个 <code>disabled={busy}</code> 的字段会被当成「焦点不可见」。</li>
+        </ol>
+      </article>
+
+      <article class="issue">
+        <div class="issue-head"><span class="badge p2">没做</span><h3>非颜色 token（圆角 / 阴影）先不动</h3></div>
+        <p>数了一下：13 个样式文件里 <b>391 条 <code>border-radius</code></b>，值散在 8/9/10/11/12/13/14/15/16/18/20/22/26px 十几档。<code>999px</code> 38 次、<code>12px</code> 34 次、<code>14px</code> 26 次……</p>
+        <p>但「抽 token」如果只是把 <code>12px</code> 换成 <code>var(--r-sm)</code>，产出的是 300 行零收益 diff；要真收口就得把 9/11/13/15 归并到档位，那是肉眼可见的改动，得配视觉回归逐页看。<b>收益中等、风险不小、此刻没有用户可见的问题驱动</b>——按「改到哪个组件就顺手接 token」推进，不单开一轮。</p>
+      </article>
+
+      <div class="good">
+        <b>最终数字</b>：像素级对比度 <b>188 → 0</b>（复测 75 条：43 条 pass、32 条为渐变/角标像素已人工看过、0 fail）；键盘与读屏 <b>0 条 / 44 路由</b>；三类条件态共修 3 处，其中分享页移动端是「作品看不见」级别。tsc 干净，前端单测 211 passed。
+      </div>
+
+      <div class="note">
+        第四轮新增脚本：<code>tools/pixel-contrast.mjs</code>（像素取色判对比度）、<code>tools/keyboard-audit.mjs</code>（键盘/读屏）、<code>tools/state-audit.mjs</code>（条件渲染态截图 + 指标）、<code>tools/contrast-probe.mjs</code> 与 <code>tools/layout-metrics.mjs</code>（三支脚本共用的探针，避免口径漂移）。运行方式见 <code>README.md</code>。
+      </div>
+    </section>
+
     <!-- P0 -->
     <section id="p0">
       <h2>P0 · 必须先修</h2>

@@ -14,6 +14,8 @@ import { chromium } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
+import { probe } from "./contrast-probe.mjs";
+
 const API = "http://127.0.0.1:8000";
 const WEB = "http://127.0.0.1:3000";
 const TOOLS = path.resolve(process.cwd(), "../../docs/reviews/2026-11-22-ui-audit/tools");
@@ -40,109 +42,6 @@ if (only.length) {
   console.log(`仅扫描 ${routes.length} 条：${routes.map((x) => x.path).join(" ")}`);
 }
 
-const probe = () => {
-  const parse = (s) => {
-    const m = s && s.match(/rgba?\(([^)]+)\)/);
-    if (!m) return null;
-    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
-    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
-  };
-  const lin = (c) => {
-    const v = c / 255;
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-  };
-  const lum = ({ r, g, b }) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  const ratio = (a, b) => {
-    const la = lum(a), lb = lum(b);
-    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-  };
-
-  function bgChain(el) {
-    const layers = [];
-    let risky = false;
-    let node = el;
-    while (node && node.nodeType === 1) {
-      const cs = getComputedStyle(node);
-      if (cs.backgroundImage !== "none") risky = true;
-      const c = parse(cs.backgroundColor);
-      if (c && c.a > 0.002) {
-        layers.push(c);
-        if (c.a >= 0.999) break;
-      }
-      node = node.parentElement;
-    }
-    if (!layers.length) return { rgb: { r: 244, g: 250, b: 253 }, risky, known: false };
-    let acc = { ...layers[layers.length - 1] };
-    if (acc.a < 0.999) acc = { ...acc, a: 1 };
-    for (let i = layers.length - 2; i >= 0; i--) {
-      const l = layers[i];
-      acc = {
-        r: l.r * l.a + acc.r * (1 - l.a),
-        g: l.g * l.a + acc.g * (1 - l.a),
-        b: l.b * l.a + acc.b * (1 - l.a),
-        a: 1,
-      };
-    }
-    return { rgb: acc, risky, known: true };
-  }
-
-  function sel(el) {
-    const parts = [];
-    let n = el;
-    for (let i = 0; i < 4 && n && n.nodeType === 1; i++) {
-      let s = n.tagName.toLowerCase();
-      if (n.className && typeof n.className === "string") {
-        const cls = n.className.trim().split(/\s+/).slice(0, 3).join(".");
-        if (cls) s += "." + cls;
-      }
-      parts.unshift(s);
-      n = n.parentElement;
-    }
-    return parts.join(" > ");
-  }
-
-  const out = [];
-  const all = document.querySelectorAll("body *");
-  for (const el of all) {
-    // 只处理直接包含文本的元素
-    const direct = [...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim().length > 0);
-    if (!direct) continue;
-    const cs = getComputedStyle(el);
-    if (cs.display === "none" || cs.visibility === "hidden") continue;
-    if (parseFloat(cs.opacity) < 0.15) continue;
-    const box = el.getBoundingClientRect();
-    if (box.width < 2 || box.height < 2) continue;
-    if (box.bottom < 0 || box.top > window.innerHeight * 12) continue;
-    const fg = parse(cs.color);
-    if (!fg || fg.a < 0.3) continue;
-    const text = el.textContent.trim().slice(0, 40);
-    if (!text) continue;
-
-    const bg = bgChain(el);
-    const fgRgb = fg.a >= 0.999 ? fg : {
-      r: fg.r * fg.a + bg.rgb.r * (1 - fg.a),
-      g: fg.g * fg.a + bg.rgb.g * (1 - fg.a),
-      b: fg.b * fg.a + bg.rgb.b * (1 - fg.a),
-    };
-    const cr = ratio(fgRgb, bg.rgb);
-    const size = parseFloat(cs.fontSize);
-    const bold = parseInt(cs.fontWeight, 10) >= 700;
-    const large = size >= 24 || (size >= 18.66 && bold);
-    const need = large ? 3 : 4.5;
-    if (cr >= need) continue;
-    out.push({
-      sel: sel(el),
-      text,
-      fg: cs.color,
-      bg: `rgb(${Math.round(bg.rgb.r)},${Math.round(bg.rgb.g)},${Math.round(bg.rgb.b)})`,
-      cr: Math.round(cr * 100) / 100,
-      need,
-      size,
-      risky: bg.risky,
-    });
-  }
-  return out;
-};
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
