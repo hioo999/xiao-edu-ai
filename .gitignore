@@ -22,3 +22,7 @@ apps/web/public/imported/web---xiao/web-世说新语-xiao/
 # 只保留脚本与 diff 结论。
 docs/reviews/*/tools/style-fingerprint-*.json
 !docs/reviews/*/tools/style-fingerprint-diff.json
+
+# 交互态审计的逐元素明细（单份 84~252KB，用 interactive-audit.mjs 可随时重采）。
+# 结论写进 index.html，原始明细不进仓库。
+docs/reviews/*/tools/interactive-report*.json

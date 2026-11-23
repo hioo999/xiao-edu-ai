@@ -20,7 +20,7 @@
   /* 状态色：鼠尾草绿 / 暖陶土 / 砖红，避开荧光 */
   --adm-green: #2f6a50;
   --adm-green-tint: rgba(82, 143, 110, 0.14);
-  --adm-orange: #a2603f;
+  --adm-orange: #96573a;
   --adm-orange-tint: rgba(201, 138, 95, 0.17);
   --adm-red: #b4453f;
   --adm-red-tint: rgba(180, 69, 63, 0.12);
@@ -28,7 +28,7 @@
   /* 文字：带绿的近黑，不用纯黑，避免和暖底打架 */
   --adm-label: #1c2a24;
   --adm-label-2: #5d6d64;
-  --adm-label-3: #77857c;
+  --adm-label-3: #68766d;
   --adm-gray: #8d9a92;
   --adm-gray-2: #a6b1aa;
   --adm-gray-3: #c2ccc4;
@@ -3193,7 +3193,7 @@
 
   --adm-label: #e9efeb;
   --adm-label-2: rgba(233, 239, 235, 0.64);
-  --adm-label-3: rgba(233, 239, 235, 0.44);
+  --adm-label-3: rgba(233, 239, 235, 0.56);
   --adm-gray: #8a968f;
   --adm-gray-2: #6b7670;
   --adm-gray-3: #4a524d;
@@ -3218,6 +3218,11 @@
 
   --adm-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
   --adm-shadow-2: 0 20px 48px rgba(0, 0, 0, 0.6);
+}
+
+/* 暗色下主色提亮成浅绿，选中槽位的白字序号压不住（2.05:1），翻成深字 */
+:root[data-admin-theme="dark"] .admin-slot.is-selected .admin-slot__index {
+  color: #10201a;
 }
 
 :root[data-admin-theme="dark"] .admin-shell,
