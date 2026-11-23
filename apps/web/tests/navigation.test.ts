@@ -11,9 +11,11 @@ test("student navigation covers every planned student section", () => {
 });
 
 test("teacher and administrator navigation expose their complete workbenches", () => {
-  assert.equal(teacherNavigation.length, 8);
+  // 老师 9 项 = 原 8 项工具 + 账号设置（改密码 / 退出登录，2026-11-23 补）
+  assert.equal(teacherNavigation.length, 9);
   assert.equal(adminNavigation.length, 8);
   assert.ok(teacherNavigation.some((item) => item.id === "review"));
+  assert.ok(teacherNavigation.some((item) => item.id === "settings" && item.href === "/settings"));
   assert.ok(adminNavigation.some((item) => item.id === "providers"));
 });
 

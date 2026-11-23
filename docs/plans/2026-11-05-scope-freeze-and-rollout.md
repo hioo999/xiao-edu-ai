@@ -340,7 +340,7 @@ P2-2 验收闭环（2026-11-06 中午，真实库副本生产预演 + 全角色 
 | 退班事务 + class_id 回填 | **已落地（2026-11-22）**：`POST /classrooms/{id}/members/{sid}/withdraw` 一处关成员关系、清账号班级，失败回滚；启动时给「账号有班、无成员关系」的存量学生补记录 | `apps/api/app/classrooms/routes.py`（withdraw）、`assistance.py:withdraw_student/reopen_membership/append_memberships/forget_presence`、`classrooms/backfill.py`、`main.py` 启动回填、`apps/web/app/admin/classrooms/members-panel.tsx` | 待估 | 已定：退班只清班级归属，作品与积分不动；班级不存在的学生只报不补（见 8.3） |
 | 成员任教后台入口 | 部分，本轮正在补 | `apps/web/app/admin/users/staff-lifecycle-panel.tsx`、`apps/web/e2e/staff-lifecycle.spec.ts`；教学运营计划第 7 项复核 | 待估 | 成员/任教三个新接口的后台表单口径，需定 |
 | 在途生成任务处置 | **已落地（保守版，2026-11-22）**：排队中的任务在账号停用/到期后取消并退回积分；已提交供应商的任务放它跑完 | `apps/api/app/media/account_gate.py`、`worker.py:_cancel_unusable_owners`、`routes.py:owner_unavailable_reason`、`tests/media/test_worker_account_guard.py` | 待估 | 已定：排队退费、在途跑完（钱已花出去，掐断是双输）；详见下方订正 |
-| 个人自助改密 / 改资料 | 未完成 | `GET /auth/me` 只读；教学运营计划第 1 项复核 | 待估 | 是否纳入 V1 范围，需定 |
+| 个人自助改密 / 改资料 | 改密已完成，改资料未做 | 2026-11-23：`/settings`（`apps/web/app/settings/page.tsx`）+ 老师侧栏「账号设置」；`/auth/me` 增 `username`。改资料（昵称/头像）仍未做，且无对应字段 | 待估 | 见 8.4 小节 |
 | 五类意图路由接线 | 部分实现（润色已接、dispatch 未接） | 已有调用点 `apps/api/app/polishing/routes.py:12,91`（`apps/api/app/main.py:197` 注册路由）；`packages/agent_runtime/src/intent.py:infer_capability`、`packages/agent_runtime/src/capabilities.py`；生产枚举调用点 `apps/api/app/media/routes.py:25,84-87`、`apps/api/app/agents/routes.py:14,20-25`；dispatch 仍由前端指定 agentId `apps/api/app/agents/routes.py:28-37,149-176` | 待估 | 11-03 PRD 待评审；是否按 PRD 把意图路由接入 `POST /agents/dispatch`，需待评审后决定 |
 
 11-03 智能体能力对齐 PRD 仍「待评审、不得作为依据」（见 `docs/index.md` 第二节）。`infer_capability` 已在提示词润色端点生产调用；`POST /agents/dispatch` 五类意图路由仍未接线，是否按 11-03 PRD 接线需待该 PRD 评审后决定；`JobState` 仍只有 4 值，缺 PRD 的 `retrying`/`cancelled`。
@@ -483,3 +483,41 @@ class_id = active_class_for_student(student_id) or user.class_id
   （`该学生当前不在 class-demo（现在 未分班），不需要退班`）；落盘核对
   `platform_users.class_id = None`、`classroom_memberships` 一条带 `left_at` 与原因、
   `audit_records` 有 `classroom.member_withdrawn`。重启后回填幂等（仍是「补录 0 / 班级不存在 30」）。
+
+### 8.4 「个人自助改密」落地（2026-11-23）
+
+`POST /auth/password` 早就存在且测得很全，缺的不是接口，是**入口**：全站没有任何地方能让本人改密码，
+改密只能由管理员在后台替别人重置。学生与老师真正需要的是三件事 —— 确认「现在是谁」、改密码、退出登录。
+
+#### 为什么单独一页，而不是塞进顶栏弹层
+
+- 教室共用设备是常态：换人之前必须先看清「这是谁的账号」。弹层放不下身份卡，一屏塞不下三块内容。
+- 改密成功会**吊销该账号全部会话**（含当前这个），页面必须能把「你被登出了，请用新密码登录」说清楚并送人回登录页 ——
+  这种带结局的流程适合独立页，不适合弹层。
+- `/settings` 不属于任何角色的工作台，三个人（学生 / 老师 / 管理员）都落到同一页：只按角色换外壳
+  （学生挂 `StudentTopBar`，其余给「← 返回工作台」），不复制三份。
+
+#### 两处「账号」口径
+
+| 位置 | 改动 | 理由 |
+| --- | --- | --- |
+| `GET /auth/me` | 增 `username` | 页头要显示登录名（`userId` 是内部 id，学生看不懂）；`UserRecord` 里没有这个字段，`_users` 的键才是，故新增 `username_for_id()`，Postgres 版回库查（多副本下进程内缓存不全） |
+| 退出登录 | 复用 `signOut()` + 清本地会话 | 「退出」和「过期」走同一条清理路径，不新造状态 |
+
+#### 刻意没做的
+
+- **不做账号删除**：删人涉及作品、积分、成员历史、审计，属于后台的停用/交接流程，不放进个人设置页。
+- **不做改资料（昵称/头像）**：`platform_users` 里没有对应字段，加字段要连带动出作品署名与展厅展示口径，
+  是需要单独定的事，不在「补一个入口」的范围里。
+- **不在页面里回显密码强度评分**：规则只有一条「至少 8 位」（前后端同一口径），多一条评分就是多一套要维护的话术。
+
+#### 验收
+
+- 后端 `/auth/me` 断言补 `username`（`apps/api/tests/auth/test_security_endpoints.py`）。
+- 前端新增 4 条（`apps/web/tests/account-settings.test.ts`）：三条校验文案、成功后的文案与跳转、
+  学生顶栏「⚙ 设置」入口、老师侧栏「账号设置」项。
+- 全量：后端 **1111 passed**、前端 **211/211**（基线 207）、`tsc` 干净。
+- 真 API（本地副本库 + 独立账号）：旧密码登录 → `/auth/me` 带 `username` → 错当前密码 400 →
+  新密码过短 422 → 正确改密 200 → 旧 token 401 → 旧密码登录 401 → 新密码登录 200。
+- 线上只做渲染与布局验证（1440 / 390 两档、无横向滚动、无控制台报错、空提交能出三条校验文案）：
+  线上没有删除账号的接口，跑一次真改密会留下一个删不掉的测试账号，因此写路径留在本地副本库验证。

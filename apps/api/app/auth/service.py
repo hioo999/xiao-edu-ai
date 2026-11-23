@@ -248,6 +248,10 @@ class AuthService:
     def user_for_id(self, user_id: str) -> UserRecord | None:
         return self._user_for_id(user_id)
 
+    def username_for_id(self, user_id: str) -> str | None:
+        """登录名。UserRecord 里没有这个字段 —— _users 的键才是，设置页要显示「你是哪个账号」。"""
+        return next((name for name, user in self._users.items() if user.user_id == user_id), None)
+
     def student_user_ids(self) -> tuple[str, ...]:
         return tuple(user.user_id for user in self._users.values() if user.role == "student")
 
@@ -473,6 +477,13 @@ class PostgresAuthService(AuthService):
             cursor.execute("select username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id from platform_users where user_id = %s", (user_id,))
             row = cursor.fetchone()
         return self._record(row) if row else None
+
+    def username_for_id(self, user_id: str) -> str | None:
+        # 多副本下 _users 只是本进程见过的缓存，登录名必须回库查。
+        with self._connect_postgres() as connection, connection.cursor() as cursor:
+            cursor.execute("select username from platform_users where user_id = %s", (user_id,))
+            row = cursor.fetchone()
+        return str(row[0]) if row else None
 
     def revoke_access_session(self, token: str) -> None:
         self._sessions.pop(token, None)

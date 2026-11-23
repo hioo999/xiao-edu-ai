@@ -70,7 +70,13 @@ def create_auth_router(service: AuthService) -> APIRouter:
     @router.get("/me")
     def current_user(session: SessionContext = Depends(require_session(service))) -> dict[str, str | None]:
         user = service.user_for_id(session.user_id)
-        return {"userId": session.user_id, "organizationId": session.organization_id, "role": session.role, "classId": user.class_id if user else None}
+        return {
+            "userId": session.user_id,
+            "username": service.username_for_id(session.user_id),
+            "organizationId": session.organization_id,
+            "role": session.role,
+            "classId": user.class_id if user else None,
+        }
 
     @router.post("/password")
     def change_password(request: PasswordChangeRequest, session: SessionContext = Depends(require_session(service))) -> dict[str, str]:

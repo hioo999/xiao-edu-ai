@@ -29,6 +29,7 @@ export const teacherNavigation: NavigationItem[] = [
   { id: "review", label: "作品审核", href: "/teacher/review", icon: "✓", description: "审核学生生成内容和分享。" },
   { id: "reports", label: "学习报告", href: "/teacher/reports", icon: "◫", description: "查看班级和学生成长数据。" },
   { id: "exports", label: "课程导出", href: "/teacher/exports", icon: "⇩", description: "导出课程、作品和报告。" },
+  { id: "settings", label: "账号设置", href: "/settings", icon: "⚙", description: "改密码、退出登录。" },
 ];
 
 export const adminNavigation: NavigationItem[] = [

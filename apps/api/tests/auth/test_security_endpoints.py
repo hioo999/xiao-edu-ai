@@ -11,4 +11,5 @@ def test_authenticated_user_can_read_current_session_identity() -> None:
 
     response = client.get("/auth/me", headers={"Authorization": f"Bearer {login.json()['accessToken']}"})
 
-    assert response.json() == {"userId": "student-001", "organizationId": "org-001", "role": "student", "classId": None}
+    # username 是给「账号设置」页显示「你是哪个账号」用的，多人共用设备时确认身份靠它。
+    assert response.json() == {"userId": "student-001", "username": "student", "organizationId": "org-001", "role": "student", "classId": None}

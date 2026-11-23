@@ -105,17 +105,21 @@ export async function changePassword(accessToken: string, currentPassword: strin
     body: JSON.stringify({ currentPassword, newPassword }),
   });
   if (!response.ok) {
-    // 只有 400 是我们自己写的中文原因（当前密码不对 / 新旧相同），其它一律给人话，别把 "Not Found" 抛给用户
-    const payload = response.status === 400 ? await response.json().catch(() => null) as { detail?: string } | null : null;
+    // 400 是我们自己写的中文原因（当前密码不对 / 新旧相同）；422 来自字段长度校验，detail 是 pydantic 数组，
+    // 拿不出人话，直接给长度范围。其它一律给人话，别把 "Not Found" 抛给用户。
     if (response.status === 401) throw new Error("登录状态已失效，请重新登录后再改密码。");
+    if (response.status === 422) throw new Error("新密码不符合要求：至少 8 位，最多 256 位。");
+    const payload = response.status === 400 ? await response.json().catch(() => null) as { detail?: string } | null : null;
     throw new Error(payload?.detail ?? "修改密码失败，请稍后再试。");
   }
 }
 
-export async function currentUser(accessToken: string): Promise<{ userId: string; organizationId: string; role: PlatformRole; classId: string | null }> {
+export interface CurrentUser { userId: string; username: string | null; organizationId: string; role: PlatformRole; classId: string | null; }
+
+export async function currentUser(accessToken: string): Promise<CurrentUser> {
   const response = await fetch(apiUrl("/auth/me"), { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!response.ok) throw new Error("登录状态已失效");
-  return await response.json() as { userId: string; organizationId: string; role: PlatformRole; classId: string | null };
+  return await response.json() as CurrentUser;
 }
 
 export async function bootstrapAdmin(username: string, password: string, organizationId: string): Promise<PlatformSession> {
