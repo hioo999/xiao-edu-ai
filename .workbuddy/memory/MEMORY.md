@@ -36,5 +36,5 @@
 - 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q` → 基线 **1111 passed**（约 9 分钟，放后台跑）；前端 `corepack pnpm --dir apps/web test`（211）+ `exec tsc --noEmit`。
 - 本机 `next dev` / `next build` 被沙箱拦住写入，本地前端验证只能走线上。
 - 线上验收用 Playwright（`node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs` + `channel:"chrome"`）：前端走同源 `/api`，假令牌会 401 被踢回登录页 → 按路径 `route.fulfill` 伪造 `/auth/me`、`/usage/credits/mine`、`/settings/student-access`（`enabled:false` 即维护页）。
-- `docs/reviews/*/tools/` 的审查脚本必须在 `apps/web` 下跑（否则 `@playwright/test` 解析不到）：`rsync -a --delete tools/ apps/web/.audit-run/` 后再执行。**任何「0 条问题」的结论先核页面 200 与 `querySelectorAll("button").length`** —— CSS 解析失败会造出全站 500 的假绿。
-- 对比度：几何法遇到半透明卡片压渐变算不出落点色，标 `risky` 不等于没问题，判死要用 `pixel-contrast.mjs`（文字设 `transparent` 后截元素取色）。两条固定误差：方形元素内缩 `min(14px, 短边/4)` 排除四角露出的页面底色；`worst` 含子元素图标像素，只作看图线索不作判据。
+- `docs/reviews/*/tools/` 脚本必须在 `apps/web` 下跑（`@playwright/test` 解析不到），先 `rsync -a --delete tools/ apps/web/.audit-run/`。**「0 条问题」先核页面 200 与控件数**——CSS 解析失败会造出全站 500 的假绿。
+- 半透明卡片压渐变，几何法算不出落点色，标 `risky` ≠ 没问题，判死用 `pixel-contrast.mjs`（文字设 `transparent` 后截元素取色）。误差两条：方形元素内缩 `min(14px,短边/4)` 排除四角底色；`worst` 含子元素图标，只作看图线索。
