@@ -515,9 +515,12 @@ class_id = active_class_for_student(student_id) or user.class_id
 
 - 后端 `/auth/me` 断言补 `username`（`apps/api/tests/auth/test_security_endpoints.py`）。
 - 前端新增 4 条（`apps/web/tests/account-settings.test.ts`）：三条校验文案、成功后的文案与跳转、
-  学生顶栏「⚙ 设置」入口、老师侧栏「账号设置」项。
+  学生顶栏导航「设置」项、老师侧栏「账号设置」项。
 - 全量：后端 **1111 passed**、前端 **211/211**（基线 207）、`tsc` 干净。
 - 真 API（本地副本库 + 独立账号）：旧密码登录 → `/auth/me` 带 `username` → 错当前密码 400 →
   新密码过短 422 → 正确改密 200 → 旧 token 401 → 旧密码登录 401 → 新密码登录 200。
 - 线上只做渲染与布局验证（1440 / 390 两档、无横向滚动、无控制台报错、空提交能出三条校验文案）：
   线上没有删除账号的接口，跑一次真改密会留下一个删不掉的测试账号，因此写路径留在本地副本库验证。
+- 首版上线后真浏览器量出来的三个问题（已在 `ec4ec2b` 修）：顶栏被塞进 720 内容栏导致品牌名与导航折行；
+  多出来的「⚙ 设置」胶囊把 390 顶栏挤成三行（改为导航第 5 项）；`useState(() => currentSession())`
+  让首帧 HTML 与客户端首帧不一致，React 报 #418 水合错误。
