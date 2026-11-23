@@ -27,8 +27,8 @@
 
   /* 文字：带绿的近黑，不用纯黑，避免和暖底打架 */
   --adm-label: #1c2a24;
-  --adm-label-2: #5d6d64;
-  --adm-label-3: #68766d;
+  --adm-label-2: #55655c;
+  --adm-label-3: #64725f;
   --adm-gray: #8d9a92;
   --adm-gray-2: #a6b1aa;
   --adm-gray-3: #c2ccc4;
@@ -1251,7 +1251,8 @@
 }
 
 .status-chip--muted {
-  color: var(--adm-label-2);
+  /* 灰底会把 label-2 的对比度压到 4.3~4.5（临界），这档直接用最深的地方文字色 */
+  color: var(--adm-label);
   background: rgba(120, 120, 128, 0.12);
 }
 

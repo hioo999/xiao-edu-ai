@@ -39,13 +39,13 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: #fff;
+  color: #17203a;
   font-size: 17px;
   font-weight: 900;
   line-height: 1.45;
   text-align: center;
   overflow-wrap: anywhere;
-  text-shadow: 0 2px 10px rgba(38, 32, 74, .28);
+  text-shadow: 0 2px 10px rgba(255, 255, 255, .45);
 }
 
 .coverHint {
@@ -87,7 +87,7 @@
 }
 
 .cta span {
-  color: #68799b;
+  color: #526184;
   font-size: 14px;
 }
 
