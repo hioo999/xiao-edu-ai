@@ -1,0 +1,60 @@
+# Gitee Go 流水线：前端合并前门禁（类型检查 + 生产构建）
+#
+# 背景：gitee 不执行 GitHub Actions，仓库里的 .github/workflows/* 在这边是死文件。
+# 本文件用 Gitee Go 自己的 schema，格式取自 Gitee 官方示例仓库
+# gitee.com/xiao_tigers/gitee-go-nodejs-usage-example 的 .workflow/MasterPipeline.yml：
+#   version / stages[].stage / steps[].step=build@nodejs / commands / triggers.push
+# 不是 GitHub Actions 的 on/jobs 写法。
+#
+# 验证状态（诚实标注）：
+#   - YAML 语法已本地解析通过；
+#   - 实际执行的 bash scripts/verify-web.sh 已本地实跑通过（类型干净 + 44 路由构建）；
+#   - 本文件尚未在 Gitee Go 云端跑过——本机无法登录 gitee 页面确认「流水线」入口。
+#     推上去后，请到仓库「流水线」页确认它被识别，手动运行一次。
+#
+# 本地等价命令：bash scripts/verify-web.sh
+
+version: '1.0'
+name: web-gate
+displayName: 前端门禁（tsc + next build）
+
+triggers:
+  push:
+    branches:
+      include:
+        - main
+  pr:
+    branches:
+      include:
+        - main
+
+stages:
+  - stage:
+      name: verify
+      displayName: 类型检查与生产构建
+      strategy: naturally
+      trigger: auto
+      steps:
+        - step: build@nodejs
+          name: web-verify
+          displayName: tsc + next build
+          # 只把这一步当执行器：官方 build@nodejs 的 nodeVersion  documented
+          # 只到 14/16，本项目要 Node 22，所以在 commands 里从国内镜像自装。
+          nodeVersion: 14.16.0
+          commands:
+            - echo "=== 1/5 安装 Node 22（npmmirror 国内镜像）==="
+            - curl -fsSL https://npmmirror.com/mirrors/node/v22.11.0/node-v22.11.0-linux-x64.tar.xz -o /tmp/node22.tar.xz
+            - tar -xJf /tmp/node22.tar.xz -C /tmp
+            - export PATH=/tmp/node-v22.11.0-linux-x64/bin:$PATH
+            - node -v
+            - echo "=== 2/5 安装 pnpm 9 ==="
+            - npm install -g pnpm@9
+            - pnpm -v
+            - echo "=== 3/5 安装依赖 ==="
+            - pnpm install --frozen-lockfile
+            - echo "=== 4/5 类型检查 ==="
+            - pnpm --dir apps/web exec tsc --noEmit
+            - echo "=== 5/5 生产构建（唯一能拦住 CSS 解析失败的一步）==="
+            - NEXT_TELEMETRY_DISABLED=1 pnpm --dir apps/web build
+          strategy:
+            retry: '0'
