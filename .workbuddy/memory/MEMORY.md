@@ -9,6 +9,7 @@
 ## 部署（生产）
 - `shaoer.seaai.com.cn` → 106.53.105.40；SSH `ubuntu` + `~/.ssh/id_ed25519`；代码 `/opt/shaoer.seaai.com.cn`（非 git，靠 rsync）。
 - rsync `apps/web/app/`(--delete)、`apps/web/src/`、`apps/api/app/` → `docker compose -p shaoerseaaicomcn build api enrichment web` → `up -d api web`。
+- web 构建要 `node:22-slim`（50MB）：库里没缓存就要现拉，外网约 200KB/s → **别在服务器上跑 `docker image prune`**，否则一次重建白等十几分钟。
 - **绝不启 compose 里的 caddy proxy**（抢 80/443）；改后端 `api` 与 `enrichment` 两个都 build。
 - **禁在生产容器跑全量 catalog / 读大 content**（58MB 正文 OOM 掉 api）；验证走外部 curl + `mode=ro` 单行查询。
 - 磁盘 40G（实测 80%）：web 镜像 **1.56GB**；3.14GB 的真凶是 Dockerfile 末尾 `chown -R 10001:10001 /app`（独占 1.04GB），不是 public。作品内容靠 compose 挂载进容器，**挂载清单必须覆盖所有被 `preview_url` 引用的目录**，漏一个是线上 404。
