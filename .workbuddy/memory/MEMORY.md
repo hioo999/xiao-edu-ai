@@ -1,7 +1,6 @@
 # 星芽 AI 创作岛｜项目长期记忆
 
-> 只留「不知道就会踩坑」的不变量。细节在 `MEMORY-archive-2026-11-23.md`（14KB 全文）、
-> `docs/plans/2026-11-05-scope-freeze-and-rollout.md`、`docs/admin-refactor.md`、`YYYY-MM-DD.md`。
+> 只留「不知道就会踩坑」的不变量。细节在 `MEMORY-archive-2026-11-23.md`、`docs/admin-refactor.md`、`YYYY-MM-DD.md`。
 
 ## 形态与基线
 - Next15+TS / FastAPI+Py3.11 / SQLite+本地文件；仓库 `hioo999/xiao-edu-ai`（gitee 同名自动推）。
