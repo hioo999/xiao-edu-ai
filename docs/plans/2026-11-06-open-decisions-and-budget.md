@@ -172,6 +172,19 @@
 | 11-03 智能体能力对齐 PRD | 仍标「待评审、不得作为依据」。`infer_capability` **已有生产调用点**：`apps/api/app/polishing/routes.py:12,91`（提示词润色，`main.py:197` 注册路由）；但 PRD 要的五类意图路由没接进 `POST /agents/dispatch`，dispatch 仍由前端指定 `agentId`（`apps/api/app/agents/routes.py:28-37,149-176`）。`JobState` 仍只有 4 值 | 要么排评审并接线（2–3 人日），要么明确「润色端点就是意图能力的落地边界」并写进 PRD 结论；`intent.py` 不是死代码，别按移除处理 |
 | 3 个本地提交是否 push | `f5d186d` / `3c55c87` / `aaac669` 未推送到 `origin/main` | 推送属上线动作，等海鸥点头；本地提交可随时回退 |
 
+### 2026-11-24 核实：「imported 素材」与「compose 挂载缺失」两条已查清
+
+生产上不再用「两个 html 文件级挂载」，改成目录级挂载，并补上了漏挂的那一个：
+
+| 事实 | 实测证据 |
+| --- | --- |
+| 线上 9 件作品的 `preview_url` 指向 `/imported/`，分布在 `asset-0cd8dace0305`、`asset-997d8d5763fb`、`web---5`、`web---xiao`、`web-ai--xiao`、`pbl/成品小游戏` 六个目录 | 只读遍历 `creative_assets`，其他表（`html_projects`/`share_links`/`inspiration_cases`）零引用 |
+| 前五个目录 compose 已挂载；**`pbl/成品小游戏` 漏挂**，导致「汉字探险岛」线上 404 | 9 条 preview_url 逐个 curl：8 条 200、1 条 404；补挂后 9 条全 200 |
+| `pbl/成品小游戏/汉字探险岛.html` 是 73KB 单文件，页面零外部引用 | `grep src/href` 无相对路径 |
+| `public/imported/pbl` 其余 1.9GB 与作品无关：`web---xiao/*` 的重复副本（古诗文旅行 879M、水浒 165M、世说 29M，体积与文件数一致）+ PBL 源码（含 `repo.tar.gz`、`.next` 缓存） | `du` 对比；这些路径公开可下载 |
+
+「直接搬运行时产物进仓库是否合适」这条的答案已经明确：**不合适**，但搬走属于删数据，需要海鸥点头后再动；在那之前它们只是占盘 + 公开暴露源码。
+
 ## 七、本轮明确不做
 
 - 不改 D2 / F7 的任何代码，不动 `var/platform.db`，不清理 3 条孤儿额度，不动 30 个悬挂 `class_id`。
