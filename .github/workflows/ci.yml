@@ -19,6 +19,12 @@ jobs:
         with:
           version: 9
       - run: pnpm install --frozen-lockfile
+      # 类型门禁：单测只跑 tests/*.test.ts，不覆盖全量类型，tsc 必须单独跑。
+      - name: Typecheck
+        run: pnpm --dir apps/web exec tsc --noEmit
       - run: pnpm test
+      # 构建门禁：CSS 解析失败在 dev 下表现为全站 500，单测完全看不见，只有 build 会红。
+      - name: Build
+        run: pnpm --dir apps/web build
       - run: bash scripts/check-secret-leaks.sh
       - run: harness validate
