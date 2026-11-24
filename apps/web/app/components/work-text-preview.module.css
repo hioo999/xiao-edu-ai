@@ -1,0 +1,82 @@
+/* 文字作品在详情页 / 分享页的预览。
+   正文排版复用全局 `.formatted-creative-text`（16px / 行高 2 / 首行缩进 2em），
+   这里只负责纸张、行宽、可滚动高度与空态。 */
+
+.paper {
+  display: flex;
+  flex-direction: column;
+  min-height: 470px;
+  max-height: 620px;
+  padding: 36px 40px 44px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 20px;
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 1px #efe7d4;
+  color: #33415a;
+}
+
+/* 中文长文舒适行宽约 33 字；宽屏不要拉成一行 80 字。 */
+.body {
+  width: 100%;
+  max-width: 33em;
+  margin-inline: auto;
+}
+
+/* 复用块自带 margin-top，是给对话流留的空白，这里贴着纸边不需要。 */
+.body :global(.formatted-creative-text) {
+  margin-top: 0;
+}
+
+/* 首行缩进是中文习惯，但长英文单词、代码片段会把行撑爆，允许断行。 */
+.body p,
+.body h1,
+.body h2,
+.body h3 {
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  display: grid;
+  gap: 9px;
+  max-width: 26em;
+  margin: auto;
+  text-align: center;
+}
+
+.empty strong {
+  color: #4a5570;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.empty p {
+  margin: 0;
+  color: #7b8496;
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+/* 历史数据里 kind=text 但内容是整页 HTML：走 iframe，别把标签当正文印出来。 */
+.frame {
+  display: block;
+  width: 100%;
+  height: 470px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+}
+
+@media (max-width: 720px) {
+  /* 手机上是单栏，正文别困在 520px 里滚：整篇铺开跟着页面滚，
+     否则句子在卡片底部被切断，看着像「文章到这儿就结束了」。 */
+  .paper {
+    min-height: 360px;
+    max-height: none;
+    padding: 26px 22px 32px;
+  }
+
+  .frame {
+    height: 380px;
+  }
+}

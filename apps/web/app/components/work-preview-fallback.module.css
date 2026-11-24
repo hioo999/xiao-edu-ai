@@ -1,0 +1,67 @@
+/* 详情页 / 分享页的兜底预览：既没有可执行的预览，也没有可显示的正文。
+   刻意做得安静——这是「内容缺失」状态，不该用高饱和渐变把它包装成庆祝。 */
+
+.card {
+  position: relative;
+  display: grid;
+  min-height: 470px;
+  place-content: center;
+  justify-items: center;
+  gap: 13px;
+  padding: 32px;
+  border: 2px dashed #e2dcc9;
+  border-radius: 20px;
+  background: #fdfcf6;
+  text-align: center;
+}
+
+/* 类型徽标留在左上角，位置与真实预览一致，切换作品时不跳。 */
+.badge {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  color: #6d6350;
+  background: #f2ecdc;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.icon {
+  display: grid;
+  width: 74px;
+  height: 74px;
+  place-items: center;
+  border-radius: 24px;
+  color: #8a7f66;
+  background: #f3eee0;
+}
+
+.title {
+  margin: 0;
+  color: #46506a;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.5;
+}
+
+.note {
+  max-width: 24em;
+  margin: 0;
+  color: #7c8496;
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+@media (max-width: 720px) {
+  .card {
+    min-height: 300px;
+    gap: 11px;
+    padding: 26px 20px;
+  }
+
+  .title {
+    font-size: 16px;
+  }
+}

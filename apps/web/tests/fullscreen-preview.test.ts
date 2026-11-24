@@ -41,7 +41,7 @@ test("game iframes keep their sandbox and enable fullscreen via Permissions Poli
   assert.match(gallery, /allow-scripts allow-same-origin allow-forms allow-popups allow-modals"/);
   assert.match(gallery, /allow="fullscreen"/);
   assert.equal((works.match(/allow="fullscreen"/g) ?? []).length, 2);
-  assert.match(works, /sandbox="allow-scripts" srcDoc=\{html\}/);
+  assert.match(works, /sandbox="allow-scripts" srcDoc=\{body\}/);
   assert.doesNotMatch(works, /sandbox="allow-scripts allow-same-origin"/);
   // allow-fullscreen 不是合法的 sandbox token，浏览器会报错并忽略它。
   assert.doesNotMatch(gallery, /allow-fullscreen/);
