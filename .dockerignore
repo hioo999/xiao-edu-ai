@@ -1,11 +1,15 @@
 .env
 .git
 .next
+.next-*
 node_modules
 apps/web/.next
-apps/web/.next-dev
+apps/web/.next-*
 apps/web/node_modules
 apps/web/public/imported
+apps/web/test-results
+apps/web/playwright-report
+*.tsbuildinfo
 apps/api/.pytest_cache
 .pytest_cache
 __pycache__

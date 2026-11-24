@@ -99,6 +99,9 @@ services:
       - ./apps/web/public/imported/web---5:/app/apps/web/public/imported/web---5:ro
       - ./apps/web/public/imported/web---xiao:/app/apps/web/public/imported/web---xiao:ro
       - ./apps/web/public/imported/web-ai--xiao:/app/apps/web/public/imported/web-ai--xiao:ro
+      # 「汉字探险岛」的 preview_url 指向 pbl/成品小游戏/，这个目录不在上面的
+      # 五个作品目录里，漏挂的后果是线上 404（2026-11-24 实测）。
+      - ./apps/web/public/imported/pbl/成品小游戏:/app/apps/web/public/imported/pbl/成品小游戏:ro
 
   proxy:
     image: caddy:2.8-alpine
