@@ -34,8 +34,8 @@
 - 会话只能在 effect 里读：`useState(() => currentSession())` 会让 SSR 与客户端首帧不一致，撞 React #418。
 
 ## 验证
-- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q` → 基线 **1111 passed**（约 9 分钟，放后台跑）；前端 `corepack pnpm --dir apps/web test`（211）+ `exec tsc --noEmit`。
-- **本机 `next build` 能跑通**（44 路由约 2 分钟），是 CSS 解析错误的唯一本地校验；`pnpm test` 只跑 `tests/*.test.ts`，不查全量类型也不解析 CSS。CI 已补 tsc + build 两步。
+- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q` → 基线 **1111 passed**（约 9 分钟，后台跑）；前端 `pnpm --dir apps/web test`（212）+ `bash scripts/verify-web.sh`。
+- **本机 `next build` 能跑通**（44 路由约 2 分钟），是 CSS 解析错误的唯一本地校验；`pnpm test` 只跑 `tests/*.test.ts`，不查类型也不解析 CSS。**gitee 不跑 GitHub Actions**（它要 `.workflow/` + Gitee Go，本仓库没有）→ 目前没有 CI 在跑，门禁靠 `bash scripts/verify-web.sh`。
 - 线上验收用 Playwright（`node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs` + `channel:"chrome"`）：前端走同源 `/api`，假令牌会 401 被踢回登录页 → 按路径 `route.fulfill` 伪造 `/auth/me`、`/usage/credits/mine`、`/settings/student-access`（`enabled:false` 即维护页）。
-- `docs/reviews/*/tools/` 脚本必须在 `apps/web` 下跑（`@playwright/test` 解析不到），先 `rsync -a --delete tools/ apps/web/.audit-run/`。**「0 条问题」先核页面 200 与控件数**——CSS 解析失败会造出全站 500 的假绿。
+- `docs/reviews/*/tools/` 脚本必须在 `apps/web` 下跑（`@playwright/test` 解析不到），先 `rsync -a --delete tools/ apps/web/.audit-run/`。**「0 条问题」先核页面 200 与控件数**，否则会拿到假绿。
 - 半透明卡片压渐变，几何法算不出落点色，标 `risky` ≠ 没问题，判死用 `pixel-contrast.mjs`（文字设 `transparent` 后截元素取色）。误差两条：方形元素内缩 `min(14px,短边/4)` 排除四角底色；`worst` 含子元素图标，只作看图线索。
