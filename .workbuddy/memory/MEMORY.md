@@ -5,7 +5,7 @@
 
 ## 形态与基线
 - Next15+TS / FastAPI+Py3.11 / SQLite+本地文件；仓库 `hioo999/xiao-edu-ai`（gitee 同名自动推）。
-- 排期基线只认 `docs/teaching-operations-plan.md` 与 `docs/plans/2026-11-05-scope-freeze-and-rollout.md`。
+- 排期基线只认 `docs/plans/2026-11-05-scope-freeze-and-rollout.md`，**真实欠账看它第八节**（`teaching-operations-plan` 已自标「历史、不得作依据」，阶段 3~6 其实早已落地）。
 
 ## 部署（生产）
 - `shaoer.seaai.com.cn` → 106.53.105.40；SSH `ubuntu` + `~/.ssh/id_ed25519`；代码 `/opt/shaoer.seaai.com.cn`（非 git，靠 rsync）。
