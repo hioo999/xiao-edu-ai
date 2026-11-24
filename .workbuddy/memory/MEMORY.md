@@ -17,6 +17,7 @@
 - 三态 M1–M8；`asset_payload` 必带 `reviewNote`（列表也带）。
 - 整包作品 `POST /works/upload-folder` → `PUBLIC_WORK_STORAGE_PATH/<id>/`；预览令牌**必须在路径里** `/public-works/<id>/<sig>/<path>`（查询串会被相对引用丢掉），HMAC 现算不落库。
 - 封面唯一回退 `resolveWorkCover()`，产物用相对 URL；`content` 为空 ≠ 打不开（有 `preview_url` 就走 iframe）。
+- **`coverMediaUrl` 只在读得到图时给**（`_cover_media_url`）：无条件给会把四级回退堵死在第一级，取图 404 后直接掉占位块；四级回退是**静态判定**，不会「失败了试下一级」。
 - 标题 `title_normalizer.py`、简介材料 `page_digest()`；AI 起名只认 `title_source=fallback`；**切勿 force 重排 summary**。
 
 ## 账号与班级
