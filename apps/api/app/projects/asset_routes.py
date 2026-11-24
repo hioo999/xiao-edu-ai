@@ -254,29 +254,56 @@ def create_asset_router(auth_service: AuthService, catalog: CreativeAssetCatalog
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.document_uploaded" if is_document else "work.uploaded", target_type="creative_asset", target_id=work.asset_id)
         deployment_record = None
+        upload_mode = "static_html" if is_static_html else ("document" if is_document else "deployment_package")
+        # zip 先分清「纯静态站」还是「要跑服务端的工程」：工程包就算带着构建产物
+        # index.html 也不该拿去做静态托管——它跑不起来，还会把源码目录摊到公开
+        # 静态目录里（等于开源）。只有 projectType == static 才走解包预览。
+        zip_manifest: dict[str, object] | None = None
+        zip_is_static = False
         if extension == "zip":
             try:
-                manifest = analyzer.analyze(content)
-                env_template = {key: "" for key in (manifest.get("envTemplate") or {})}
-                deployment_record = deployment_service.create(work.asset_id, session.organization_id, manifest, env_template)
-                if audit_log:
-                    audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.deployment_prepared", target_type="deployment", target_id=deployment_record.deployment_id)
+                zip_manifest = analyzer.analyze(content)
+                # 只排除要跑服务端的工程包；入口页叫 page.html / game.html 的
+                # 静态站会被判成 unknown，这类照样该解包（解不出入口会自动降级）。
+                zip_is_static = str(zip_manifest.get("projectType") or "") not in {"node", "python"}
             except (zipfile.BadZipFile, OSError, ValueError):
-                deployment_record = None
-        upload_mode = "static_html" if is_static_html else ("document" if is_document else "deployment_package")
-        # 文件夹上传：解包挂预览。纯静态包只有解出来才能真的打开，
-        # 不解就只能下载，而「传到后台就能看」才是老师要的东西。
-        if unpack_folder:
+                zip_manifest = None
+        # 解包挂预览。三条上传路径在这里汇合：
+        #   - 文件夹上传：一定要解开，解不开就是坏包，直接 422；
+        #   - 单个 zip（纯静态）：解出入口页就立即可看；解不出再按部署包处理；
+        #   - 单个 html：包成单文件 zip 走同一条路。只有落进 public-works 才能进
+        #     匿名展厅（``/gallery`` 的可见性要求 preview_url 或 content），
+        #     否则「后台传上去了、展厅里找不到」永远说不清。
+        if unpack_folder or extension == "zip":
+            archive: bytes | None = content if (unpack_folder or zip_is_static) else None
+        elif is_static_html:
+            archive = public_works.build_archive([("index.html", content)])
+        else:
+            archive = None
+        entry = ""
+        if archive is not None:
             try:
-                entry = public_store.unpack(work.asset_id, content)
+                entry = public_store.unpack(work.asset_id, archive)
             except (ValueError, zipfile.BadZipFile, OSError) as exc:
-                raise HTTPException(status_code=422, detail=str(exc) or "作品文件夹解包失败") from exc
-            if not entry:
-                raise HTTPException(status_code=422, detail="文件夹里没有 index.html，无法确定从哪一页打开")
+                if unpack_folder:
+                    raise HTTPException(status_code=422, detail=str(exc) or "作品文件夹解包失败") from exc
+                # 单个 zip / html：解不开就降级，上传本身仍然成功。
+                entry = ""
+            else:
+                if not entry and unpack_folder:
+                    raise HTTPException(status_code=422, detail="文件夹里没有 index.html，无法确定从哪一页打开")
+        if entry:
             work = catalog.update_metadata(work.asset_id, session.organization_id, preview_url=public_works.preview_url_for(work.asset_id, entry))
-            upload_mode = "folder"
+            if unpack_folder or extension == "zip":
+                upload_mode = "folder"
             if audit_log:
                 audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.folder_uploaded", target_type="creative_asset", target_id=work.asset_id)
+        elif extension == "zip" and zip_manifest is not None:
+            # 解不出静态入口页（工程包 / 无 html）：当部署包，准备部署清单。
+            env_template = {key: "" for key in (zip_manifest.get("envTemplate") or {})}
+            deployment_record = deployment_service.create(work.asset_id, session.organization_id, zip_manifest, env_template)
+            if audit_log:
+                audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="work.deployment_prepared", target_type="deployment", target_id=deployment_record.deployment_id)
         # 上传成功后自动排封面 + 简介；任何失败都不影响上传响应。
         enrichment.enqueue_quietly(work, "cover")
         enrichment.enqueue_quietly(work, "summary")

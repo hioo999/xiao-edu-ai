@@ -586,7 +586,7 @@ export function AssetsImportPanel() {
 
       <AdminSection
         title="添加作品"
-        description="单个文件：HTML 做静态网页，ZIP 保存 Web 工程，PDF / DOCX / PPTX 当课件（导入后自动生成封面与简介）。整个文件夹：index.html + css / js / 图片一起传，传完就能在作品详情页直接打开。"
+        description="单个文件：HTML 与纯静态 ZIP 传完就能在作品详情页直接打开（ZIP 会自动解开，含 css / js / 图片一起生效）；PDF / DOCX / PPTX 当课件，导入后自动生成封面与简介。整个文件夹：index.html + css / js / 图片一起传，同样传完即可打开。"
         toolbar={<Link className="admin-primary-button" href="/admin/courses">上传课件</Link>}
       >
         <div className="settings-form">
@@ -609,7 +609,7 @@ export function AssetsImportPanel() {
         {lastUploaded && <div className="admin-empty-action"><span>下一步：为「{lastUploaded.title}」补全标题、封面、年级和展示范围。</span><Link className="admin-primary-button" href={`/admin/showcase?edit=${encodeURIComponent(lastUploaded.assetId)}`}>去编辑这件作品的资料 →</Link></div>}
       </AdminSection>
 
-      {visibleDeployments.length > 0 && <AdminSection title="作品预览登记" description="ZIP 包只做安全保存和解析，不会在平台服务器直接执行。请在独立沙箱或云服务部署，再登记 HTTPS 预览地址。">
+      {visibleDeployments.length > 0 && <AdminSection title="作品预览登记" description="只有要跑服务端的工程包（Node / Python）会走到这里：平台只做安全保存与解析，不在服务器上直接执行。请到独立沙箱或云服务部署，再登记 HTTPS 预览地址。纯静态网页包不用管这一步，上传后已经能直接打开。">
         <DataTable
           rows={visibleDeployments}
           columns={deploymentColumns}

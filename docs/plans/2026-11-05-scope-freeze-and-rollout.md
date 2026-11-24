@@ -626,3 +626,55 @@ class_id = active_class_for_student(student_id) or user.class_id
 - 前端补 1 条「空 `coverMediaUrl` + 有 `previewUrl` 必须落到 image-preview」。
 - 后端 **1122 passed**（基线 1118，+4）；前端 **212 passed**（+1）。
 - 生产只读核验：61 件全部非空、0 件为空；探针记录（无封面图片作品）`coverMediaUrl == ""`。
+
+### 8.7 上传入口打通：单个 html / 单个 zip 传完即能打开（2026-11-24）
+
+起因是问「后台有没有上传入口，html 的、zip 压缩包能不能传」。入口一直有，
+`accept` 里也一直写着 `.zip`，但**传上去用不了**——这才要修。
+
+#### 实测的三种上传（修复前）
+
+| 上传方式 | uploadMode | previewUrl | 登录态展厅 | 匿名展厅 |
+| --- | --- | --- | --- | --- |
+| 单个 `.html` | `static_html` | 空 | 显示 | **不显示** |
+| 单个 `.zip` | `deployment_package` | 空 | 显示但打不开 | **不显示** |
+| 整个文件夹 | `folder` | `/public-works/…/index.html` | 显示且可打开 | 显示 |
+
+单个 zip 只建一条部署清单，从来没有被解包；单个 html 的正文只躺在 artifact 里，
+详情页靠 `srcDoc` 能看，但 `/gallery`（匿名展厅）的可见性要求 `preview_url` 或 `content`，
+两者都空，于是「后台传成功了、展厅里找不到」。
+
+#### 修法
+
+三条路径在 `_register_upload` 里汇合：
+
+- **文件夹上传**：照旧必须解包，解不开直接 422；
+- **单个 zip**：先 `analyzer.analyze()` 判 `projectType`，`node` / `python` 只建部署清单
+  （工程包拿去静态托管跑不起来，还会把源码目录摊到公开静态目录里，等于开源）；
+  其余一律尝试解包，解出入口页即挂预览，解不出自动降级回部署包；
+- **单个 html**：`build_archive()` 包成单文件 zip 走同一条解包路径，于是同样进
+  `public-works`，匿名展厅可见。`uploadMode` 仍保留 `static_html`，前端提示语不受影响。
+
+判定用「排除 node/python」而不是「等于 static」：入口叫 `page.html` / `game.html`
+的包会被 `_project_type` 判成 `unknown`，那也是纯静态站，不该被误伤。
+
+#### 边界用例（实测）
+
+| 包内容 | 结果 |
+| --- | --- |
+| 纯静态（index.html + css） | `folder`，有预览，无部署清单 |
+| 含 `package.json` + `.py` | `deployment_package`，有部署清单，不解包 |
+| 入口叫 `page.html` | `folder`，入口就是 page.html |
+| 只有 css / png，没有 html | `deployment_package` |
+| 坏 zip 字节 | 200，降级为部署包且无清单，**不报错** |
+| 带顶层目录 `我的作品/index.html` | `folder`，入口在 `我的作品/index.html` |
+
+解包后的相对资源（`css/a.css`）实测 200 可读，子资源继承预览令牌。
+
+#### 验收
+
+- 新增 `apps/api/tests/projects/test_zip_upload_preview.py` 8 条（静态包解包、相对资源可读、
+  非 index 入口、工程包分流、无 html、坏包降级、单 html 进 public-works、三种路径都进匿名展厅）。
+- 后端 **1130 passed**（基线 1122，+8）；前端 **212 passed**。
+- 后台文案同步纠正：原来写「ZIP 保存 Web 工程」「ZIP 包只做安全保存和解析」，
+  对纯静态包已经不成立，改为按「静态包传完即开 / 工程包留预览登记」区分。

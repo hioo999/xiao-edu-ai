@@ -6,7 +6,9 @@ test("admin assets page supports safe HTML and ZIP project uploads", async () =>
   const source = await readFile(new URL("../app/admin/components/panels/assets-panel.tsx", import.meta.url), "utf8");
   assert.match(source, /uploadExternalWork/);
   assert.match(source, /\.html,.htm,.zip/);
-  assert.match(source, /不会在平台服务器直接执行/);
+  // 纯静态 ZIP 现在传完就能打开，只有要跑服务端的工程包才留在预览登记里。
+  assert.match(source, /纯静态 ZIP 传完就能在作品详情页直接打开/);
+  assert.match(source, /不在服务器上直接执行/);
   assert.match(source, /listStudents/);
   assert.match(source, /multiple accept=/);
   assert.match(source, /WorkDeployment/);
