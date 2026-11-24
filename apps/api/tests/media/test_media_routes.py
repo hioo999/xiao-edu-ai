@@ -112,7 +112,9 @@ def test_successful_media_worker_update_creates_a_pending_student_work() -> None
                 "coverError": "",
                 "subject": "",
                 "purpose": "",
-                "coverMediaUrl": f"/works/{updated.json()['assetId']}/media/cover",
+                # 这件作品只有 previewUrl 没有封面，不能给取图地址：给了前端就停在
+                # 「封面」这一级，图片本体当封面的回退永远走不到（_cover_media_url）。
+                "coverMediaUrl": "",
         }
     ]
 

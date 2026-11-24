@@ -34,6 +34,20 @@ test("封面地址是空白字符串时当作没有封面", () => {
   assert.equal(resolved.source, "");
 });
 
+test("后端在没封面时返回空 coverMediaUrl，不能把回退堵在第一级", () => {
+  // 真实载荷里 coverMediaUrl 这个键一直存在，只是没封面时为空串。
+  // 之前后端无条件给 /works/{id}/media/cover，前端就永远停在第一级，
+  // 取图 404 后直接掉到占位块，图片本体这一级根本轮不到。
+  const resolved = resolveWorkCover({
+    kind: "image",
+    coverMediaUrl: "",
+    coverUrl: "",
+    previewUrl: "/works/asset-1/media/preview",
+  });
+  assert.equal(resolved.layer, "image-preview");
+  assert.equal(resolved.source, "/works/asset-1/media/preview");
+});
+
 test("没有封面时：图片作品回退到图片本体", () => {
   const resolved = resolveWorkCover({ kind: "image", previewUrl: "/gallery/works/a/media/preview" });
   assert.equal(resolved.layer, "image-preview");

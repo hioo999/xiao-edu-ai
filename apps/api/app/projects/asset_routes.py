@@ -1159,6 +1159,32 @@ def _batch_candidates(catalog: CreativeAssetCatalog, organization_id: str, reque
     return selected
 
 
+def _cover_media_url(asset: CreativeAsset) -> str:
+    """作品封面的稳定取图地址；没有可读封面时返回空串。
+
+    ``coverMediaUrl`` 一旦无条件给值，会把前端四级回退堵死在第一级：
+    ``<img>`` 拿到 404 → 取图结果为空 → 既不会退到「图片本体当封面」，
+    也不会退到「视频首帧」，连网页预览与渐变海报都轮不到，只剩灰底占位块。
+    刚上传还没生成封面的作品、自动生图失败的作品会一直卡在这个状态。
+
+    所以只在该地址**确实读得到图**时才给出：
+
+    - 老师在展示媒体库里上传的封面 → 地址本身就是 ``/works/{id}/media/cover``；
+    - 自动生成的封面（``/generated-assets/cover-*.webp``）→ 由媒体端点回退读取。
+
+    外链与其他相对路径（``/imported/...``）不用 media 端点也能直接访问，
+    原样交回 ``coverUrl`` 就好；硬派一个 media 地址只会 404。
+    """
+    url = (asset.cover_url or "").strip()
+    if not url:
+        return ""
+    if url.startswith(f"/works/{asset.asset_id}/media/cover"):
+        return url
+    if "/generated-assets/" in url:
+        return f"/works/{asset.asset_id}/media/cover"
+    return ""
+
+
 def asset_payload(asset: CreativeAsset, *, include_content: bool = True) -> dict[str, object]:
     """单件作品载荷。
 
@@ -1201,7 +1227,8 @@ def asset_payload(asset: CreativeAsset, *, include_content: bool = True) -> dict
         "coverError": asset.cover_error,
         # 作品分类（学科 + 用途），展示墙与管理端共用。
         "subject": asset.subject, "purpose": asset.purpose,
-        "coverMediaUrl": f"/works/{asset.asset_id}/media/cover",
+        # 只在真有可读封面时给，否则留空让前端走二三四级回退（见 _cover_media_url）。
+        "coverMediaUrl": _cover_media_url(asset),
     }
 
 

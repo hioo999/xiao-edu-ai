@@ -487,5 +487,8 @@ def test_asset_payload_exposes_enrichment_fields() -> None:
 
     for key in ("summary", "summarySource", "coverSource", "coverPrompt", "coverLocked", "summaryLocked", "titleSource", "coverError", "coverMediaUrl"):
         assert key in work
-    assert work["coverMediaUrl"] == f"/works/{work['assetId']}/media/cover"
     assert work["coverSource"] == "none"
+    # 没有封面时不能给出取图地址：一旦给了，前端会停在第一级，图片本体、
+    # 视频首帧、网页预览三级回退全部作废。这条断言原来写的是「无条件有值」，
+    # 等于把 bug 固化成契约（见 _cover_media_url 的说明）。
+    assert work["coverMediaUrl"] == ""

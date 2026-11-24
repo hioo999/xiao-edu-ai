@@ -572,3 +572,57 @@ class_id = active_class_for_student(student_id) or user.class_id
 - 既有断言同步：封面测试的 summary 期望补 `modelId`/`inputTokens`/`outputTokens`，并新增一条
   「封面花费记到作品号」；媒体 worker 测试补 `model_id` 与 `reference == job.job_id`。
 - 后端 **1118 passed**（基线 1111，+7）。
+
+### 8.6 「封面四级回退失效」修复（2026-11-24）
+
+老账里记的是「`coverMediaUrl` 无条件返回导致封面四级回退失效」。查下来这句结论对，
+但**失效的表现不是破图，而是白白丢掉三级回退**——这点值得写清楚，否则容易修错地方。
+
+#### 真实链路
+
+`asset_payload()` 对每件作品都返回 `coverMediaUrl = /works/{id}/media/cover`。
+前端 `resolveWorkCover()` 的第一级是 `coverMediaUrl || coverUrl`，于是：
+
+1. 无封面的作品也命中第一级，`layer = "cover"`；
+2. `useWorkMediaUrl()` 去取图，媒体端点因为没有封面而 **404**；
+3. 取图失败 → `source` 为空 → 直接落到占位块。
+
+第 3 步不会「再试下一级」——四级回退是**静态判定**（先定 layer 再取图），不是加载失败重试。
+所以图片作品拿不到本体当封面、视频拿不到首帧、网页拿不到 iframe 预览、占位块也拿不到色相微调。
+
+#### 修法：只在「确实读得到图」时给地址
+
+`_cover_media_url(asset)` 三种形态分开处理：
+
+| `cover_url` 形态 | 返回 | 理由 |
+| --- | --- | --- |
+| 空 | `""` | 没封面，让前端走二三四级 |
+| `/works/{id}/media/cover` | 原值 | 老师上传，在展示媒体库里，端点读得到 |
+| 含 `/generated-assets/` | `/works/{id}/media/cover` | 自动生成的封面，媒体端点有白名单回退 |
+| 外链、`/imported/...` 等其他 | `""` | 本身就能直接访问，硬派 media 地址只会 404 |
+
+前端**一行都不用改**：`resolveWorkCover()` 本来就是「前者为空才看后者」，
+后端给空串它就正确回退。改前端反而是重复防御。
+
+#### 两条把 bug 当契约的旧断言
+
+| 断言 | 问题 |
+| --- | --- |
+| `test_enrichment_routes.py`：`coverSource == "none"` 却断言 `coverMediaUrl` 有值 | 自相矛盾：没有封面却给出取图地址 |
+| `test_media_routes.py`：图片作品 `coverUrl` 空、只有 `previewUrl`，断言 `coverMediaUrl` 有值 | 正是「本该用本体当封面」的场景被写成了「应该有封面地址」 |
+
+两条均反转为 `== ""`，并加注释说明为什么。
+
+#### 影响面（用数据说话）
+
+- 生产库 61 件作品 `cover_url` 全部是 `generated-assets` 形态 → 改后**全部仍拿到地址，零回归**。
+- 本地开发库 50 件作品**全部无封面**，其中 4 件图片、3 件视频、8 件网页有可用预览
+  → 这 15 件在修复前一律显示灰底占位块，修复后按各自类型出图。
+- 线上触发条件：新上传作品在自动生成封面之前（几十秒到几分钟）、生图失败的作品（长期）。
+
+#### 验收
+
+- 新增 `apps/api/tests/projects/test_cover_media_url.py` 4 条（空 / 自动生成 / 上传 / 外链与其他）。
+- 前端补 1 条「空 `coverMediaUrl` + 有 `previewUrl` 必须落到 image-preview」。
+- 后端 **1122 passed**（基线 1118，+4）；前端 **212 passed**（+1）。
+- 生产只读核验：61 件全部非空、0 件为空；探针记录（无封面图片作品）`coverMediaUrl == ""`。
