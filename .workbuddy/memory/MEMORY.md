@@ -24,6 +24,7 @@
 - `AuthService._users` 是进程内缓存：直接改库后要 `docker compose restart api`；本人改密走 `POST /auth/password`（吊销全部会话），入口 `/settings`。
 - 停用/到期的排队任务由 worker 取消并退预留（`media/account_gate.py`）；已在供应商跑的（有 `external_task_id`）不掐。
 - 提交幂等：`POST /media/jobs` 认 `Idempotency-Key`（前端每次 `crypto.randomUUID()`，重试必须复用同一个键）。
+- 成本归因：`model_calls` 9 列，`reference` 与 `usage_entries.reference` **必须同值**（任务号/作品号/封面号）才连得上两张日志；token 由 `usage/credits.tokens_from_usage()` 统一算，计费与记账共用，别各写一套。老库按 pragma 补列，PG 用 `add column if not exists`。
 
 ## 视觉与前端
 - 后台 token 单一来源 `admin/admin-ui.css` 的 `:root`（**换值不换名**）；覆盖层一律实底；`.admin-shell` 不写 `background-size: cover`。
