@@ -22,6 +22,24 @@ def text_credit_cost(input_tokens: int, output_tokens: int) -> int:
     return max(1, math.ceil((max(0, input_tokens) + 2 * max(0, output_tokens)) / 1000))
 
 
+def tokens_from_usage(usage: dict | None, prompt: str, content: str) -> tuple[int, int]:
+    """Token counts for one text call: provider ``usage`` first, byte estimate otherwise.
+
+    Shared by the billing path and the call log on purpose. If the two computed
+    their own numbers they would drift, and then the ledger and the cost report
+    would disagree about the same call — which is the exact question this
+    attribution work exists to answer. UTF-8 bytes bound typical tokenizer input.
+    """
+    usage = usage if isinstance(usage, dict) else {}
+    input_tokens = usage.get("prompt_tokens")
+    output_tokens = usage.get("completion_tokens")
+    if not isinstance(input_tokens, int) or input_tokens < 0:
+        input_tokens = len(prompt.encode("utf-8"))
+    if not isinstance(output_tokens, int) or output_tokens < 0:
+        output_tokens = min(MAX_TEXT_OUTPUT_TOKENS, len(content.encode("utf-8")))
+    return input_tokens, output_tokens
+
+
 @dataclass
 class StudentCreditMeter:
     ledger: UsageLedger
@@ -39,13 +57,7 @@ class StudentCreditMeter:
         return reservation_id
 
     def settle_text(self, reservation_id: str, prompt: str, content: str, usage: dict | None) -> tuple[int, int]:
-        usage = usage if isinstance(usage, dict) else {}
-        input_tokens = usage.get("prompt_tokens")
-        output_tokens = usage.get("completion_tokens")
-        if not isinstance(input_tokens, int) or input_tokens < 0:
-            input_tokens = len(prompt.encode("utf-8"))
-        if not isinstance(output_tokens, int) or output_tokens < 0:
-            output_tokens = min(MAX_TEXT_OUTPUT_TOKENS, len(content.encode("utf-8")))
+        input_tokens, output_tokens = tokens_from_usage(usage, prompt, content)
         self.ledger.finalize_amount(reservation_id, min(text_credit_cost(input_tokens, output_tokens), self.quotes.pop(reservation_id)))
         return input_tokens, output_tokens
 

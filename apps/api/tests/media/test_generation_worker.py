@@ -66,6 +66,9 @@ def test_worker_generates_image_and_saves_pending_work() -> None:
     assert work.duration_seconds == 42
     assert calls.recent("org-001")[0].capability == "image"
     assert calls.recent("org-001")[0].outcome == "succeeded"
+    # 成本归因：记到具体模型，并挂上任务号，方便与积分账本的 job-<id> 对上。
+    assert calls.recent("org-001")[0].model_id == "doubao-seedream"
+    assert calls.recent("org-001")[0].reference == job.job_id
 
 
 def test_worker_requeues_transient_provider_failure() -> None:

@@ -95,7 +95,17 @@ def test_model_call_is_logged_but_no_credits_are_touched(store, tmp_path) -> Non
     generate_cover_image("画一个太阳系", "org-001", "student-001", FakeRegistry(), gateway=FakeMediaGateway(), store=store, call_log=call_log)
 
     summary = call_log.summary("org-001")
-    assert summary == [{"providerId": "prov-image", "capability": "image", "outcome": "succeeded", "count": 1}]
+    assert summary == [{"providerId": "prov-image", "modelId": "img-1", "capability": "image", "outcome": "succeeded", "count": 1, "inputTokens": 0, "outputTokens": 0}]
+
+
+def test_cover_call_records_the_asset_it_belongs_to(store, tmp_path) -> None:
+    """封面花费要能追到作品号；不给关联号时才退回本次封面任务号。"""
+    call_log = ModelCallLog(tmp_path / "platform.db")
+
+    generate_cover_image("画一个太阳系", "org-001", "student-001", FakeRegistry(), gateway=FakeMediaGateway(), store=store, call_log=call_log, reference="asset-abc")
+
+    assert call_log.recent("org-001")[0].reference == "asset-abc"
+    assert call_log.recent("org-001")[0].model_id == "img-1"
 
 
 def test_missing_image_model_raises_a_clear_error(store) -> None:

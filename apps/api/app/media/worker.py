@@ -136,11 +136,12 @@ class MediaGenerationWorker:
                 result = self._gateway.submit(provider, self._ledger.get(job.job_id))
                 self._apply_result(job.job_id, result)
                 if self._call_log:
-                    self._call_log.record(job.organization_id, provider.provider_id, job.kind, "succeeded")
+                    # reference 用任务号：与 usage_entries 里 job-<id> / job-<id>-credits 对得上。
+                    self._call_log.record(job.organization_id, provider.provider_id, job.kind, "succeeded", model_id=getattr(provider, "model_id", "") or "", reference=job.job_id)
                 return
             except (ValueError, OSError, httpx.HTTPError) as exc:
                 if self._call_log:
-                    self._call_log.record(job.organization_id, provider.provider_id, job.kind, "failed")
+                    self._call_log.record(job.organization_id, provider.provider_id, job.kind, "failed", model_id=getattr(provider, "model_id", "") or "", reference=job.job_id)
                 last_error = exc
         raise ValueError("全部模型供应商都不可用，请稍后重试或联系老师") from last_error
 

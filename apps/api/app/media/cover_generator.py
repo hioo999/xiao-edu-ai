@@ -54,7 +54,7 @@ def _log_prompt(prompt: str) -> str:
     return (prompt or "")[:60]
 
 
-def generate_cover_image(prompt: str, organization_id: str, owner_user_id: str, providers: ProviderRegistry, *, gateway: MediaProviderGateway | None = None, store: AssetStore | None = None, call_log: ModelCallLog | None = None) -> str:
+def generate_cover_image(prompt: str, organization_id: str, owner_user_id: str, providers: ProviderRegistry, *, gateway: MediaProviderGateway | None = None, store: AssetStore | None = None, call_log: ModelCallLog | None = None, reference: str = "") -> str:
     """生成封面并落盘，返回相对 URL ``/generated-assets/cover-<hex>.webp``。
 
     与设计文档的 ``-> bytes`` 有意不同：本函数负责「出图 + 落盘 + 转 WebP + 清理
@@ -68,6 +68,8 @@ def generate_cover_image(prompt: str, organization_id: str, owner_user_id: str, 
     media_gateway = gateway or MediaProviderGateway(providers)
     asset_store = store or build_asset_store()
     job_id = f"cover-{uuid.uuid4().hex[:12]}"
+    # 有关联作品就记作品号，没有才退回本次封面任务号；报表要能回答「这个封面是谁的花费」。
+    call_reference = reference or job_id
     last_error = ""
     for provider in candidates:
         job = MediaJob(
@@ -82,12 +84,12 @@ def generate_cover_image(prompt: str, organization_id: str, owner_user_id: str, 
             result = media_gateway.submit(provider, job)
         except Exception as exc:  # 供应商异常种类极多，逐个兜住继续试下一个
             last_error = (str(exc)[:200] or exc.__class__.__name__)
-            _log_call(call_log, organization_id, provider.provider_id, "failed")
+            _log_call(call_log, organization_id, provider, call_reference, "failed")
             _LOGGER.warning("封面生成失败（provider=%s）：%s；prompt=%s", provider.provider_id, last_error, _log_prompt(prompt))
             continue
         if result.state != "succeeded" or not result.preview_url:
             last_error = f"供应商未返回图片（{result.state}）"
-            _log_call(call_log, organization_id, provider.provider_id, "failed")
+            _log_call(call_log, organization_id, provider, call_reference, "failed")
             continue
         try:
             temp_url = asset_store.persist(job_id, result.preview_url)
@@ -97,12 +99,12 @@ def generate_cover_image(prompt: str, organization_id: str, owner_user_id: str, 
             cover_url = store_cover_webp(raw, store=asset_store)
         except Exception as exc:
             last_error = (str(exc)[:200] or exc.__class__.__name__)
-            _log_call(call_log, organization_id, provider.provider_id, "failed")
+            _log_call(call_log, organization_id, provider, call_reference, "failed")
             _LOGGER.warning("封面后处理失败（provider=%s）：%s", provider.provider_id, last_error)
             continue
         finally:
             _delete_persisted(job_id)
-        _log_call(call_log, organization_id, provider.provider_id, "succeeded")
+        _log_call(call_log, organization_id, provider, call_reference, "succeeded")
         return cover_url
     raise CoverGenerationError(last_error or "封面生成失败")
 
@@ -163,11 +165,15 @@ def _delete_persisted(job_id: str) -> None:
         return
 
 
-def _log_call(call_log: ModelCallLog | None, organization_id: str, provider_id: str, outcome: str) -> None:
-    """只留成本痕迹，不写 UsageLedger、不扣学生积分。"""
+def _log_call(call_log: ModelCallLog | None, organization_id: str, provider, reference: str, outcome: str) -> None:
+    """只留成本痕迹，不写 UsageLedger、不扣学生积分。
+
+    ``reference`` 记封面任务号（``cover-<hex>``），与账本里可能出现的同值条目对得上；
+    ``model_id`` 记真正被调用的模型，否则「同一个 provider 换了模型」在报表里看不出来。
+    """
     if call_log is None:
         return
     try:
-        call_log.record(organization_id, provider_id, "image", outcome)
+        call_log.record(organization_id, provider.provider_id, "image", outcome, model_id=getattr(provider, "model_id", "") or "", reference=reference)
     except Exception:  # pragma: no cover - 观测不该影响主流程
-        _LOGGER.warning("记录封面模型调用失败（provider=%s）", provider_id, exc_info=True)
+        _LOGGER.warning("记录封面模型调用失败（provider=%s）", provider.provider_id, exc_info=True)

@@ -162,8 +162,8 @@ def create_model_router(auth_service: AuthService, registry: ProviderRegistry, g
         return {"calls": call_log.summary(session.organization_id) if call_log else []}
 
     @router.get("/calls")
-    def recent_calls(limit: int = Query(default=100, ge=1, le=500), offset: int = Query(default=0, ge=0), provider_id: str | None = Query(default=None, alias="providerId"), capability: str | None = None, outcome: str | None = None, session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
-        return {"calls": [call.__dict__ for call in call_log.recent(session.organization_id, limit=limit, offset=offset, provider_id=provider_id, capability=capability, outcome=outcome)] if call_log else [], "offset": offset, "limit": limit}
+    def recent_calls(limit: int = Query(default=100, ge=1, le=500), offset: int = Query(default=0, ge=0), provider_id: str | None = Query(default=None, alias="providerId"), capability: str | None = None, outcome: str | None = None, reference: str | None = Query(default=None, description="按关联号反查：任务号、作品号或封面号，与积分账本的 reference 同值"), session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
+        return {"calls": [call.__dict__ for call in call_log.recent(session.organization_id, limit=limit, offset=offset, provider_id=provider_id, capability=capability, outcome=outcome, reference=reference)] if call_log else [], "offset": offset, "limit": limit}
 
     @router.post("/providers/{provider_id}/test")
     def test_provider(provider_id: str, session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:

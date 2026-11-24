@@ -283,7 +283,7 @@ class EnrichmentService:
             try:
                 cover_url = generate_cover_image(
                     cover_prompt, asset.organization_id, asset.owner_user_id, self._providers,
-                    gateway=self._media_gateway, call_log=self._call_log,
+                    gateway=self._media_gateway, call_log=self._call_log, reference=asset.asset_id,
                 )
             except NoImageProviderError as exc:
                 # 没有可用模型是终态：一次判失败，不进 3 次重试。

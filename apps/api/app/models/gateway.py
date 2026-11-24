@@ -6,7 +6,7 @@ import httpx
 
 from .registry import ModelCapability, ModelProvider, ProviderRegistry
 from .calls import ModelCallLog
-from apps.api.app.usage.credits import MAX_TEXT_OUTPUT_TOKENS, current_credit_meter
+from apps.api.app.usage.credits import MAX_TEXT_OUTPUT_TOKENS, current_credit_meter, tokens_from_usage
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,7 @@ class ModelGateway:
         self._client = client or httpx.Client(timeout=60, trust_env=False)
         self._call_log = call_log
 
-    def generate_text(self, organization_id: str, prompt: str, *, allow_foreign: bool = False, provider_id: str | None = None) -> TextGeneration:
+    def generate_text(self, organization_id: str, prompt: str, *, allow_foreign: bool = False, provider_id: str | None = None, reference: str = "") -> TextGeneration:
         if provider_id:
             try:
                 provider = self._registry.provider(provider_id)
@@ -63,12 +63,23 @@ class ModelGateway:
                 if provider.provider_kind in {"deepseek", "doubao", "custom", "qwen", "zhipu"}:
                     generated = self._openai_compatible(provider, prompt)
                     if self._call_log:
-                        self._call_log.record(organization_id, provider.provider_id, "text", "succeeded")
+                        # Token counts come from the provider's own ``usage`` block when
+                        # present; ``_openai_compatible`` falls back to a byte estimate.
+                        self._call_log.record(
+                            organization_id,
+                            provider.provider_id,
+                            "text",
+                            "succeeded",
+                            model_id=generated.model_id,
+                            input_tokens=generated.input_tokens,
+                            output_tokens=generated.output_tokens,
+                            reference=reference,
+                        )
                     return generated
                 raise ValueError(f"unsupported provider kind: {provider.provider_kind}")
             except (httpx.HTTPError, ValueError) as exc:
                 if self._call_log:
-                    self._call_log.record(organization_id, provider.provider_id, "text", "failed")
+                    self._call_log.record(organization_id, provider.provider_id, "text", "failed", model_id=provider.model_id, reference=reference)
                 last_error = exc
                 if isinstance(exc, ValueError) and str(exc).startswith("unsupported provider"):
                     unsupported_error = exc
@@ -139,7 +150,14 @@ class ModelGateway:
                 raise ValueError("provider returned an invalid text response") from exc
             if not isinstance(content, str) or not content.strip():
                 raise ValueError("provider returned empty text")
-            input_tokens, output_tokens = meter.settle_text(reservation_id, prompt, content, payload.get("usage")) if meter and reservation_id else (0, 0)
+            usage = payload.get("usage") if isinstance(payload, dict) else None
+            # Tokens are recorded for every call, not only the ones a student pays for:
+            # teacher and admin generations also cost money, and a report that blanks
+            # them out would undercount exactly the traffic nobody is watching.
+            if meter and reservation_id:
+                input_tokens, output_tokens = meter.settle_text(reservation_id, prompt, content, usage)
+            else:
+                input_tokens, output_tokens = tokens_from_usage(usage, prompt, content)
             return TextGeneration(provider.provider_id, provider.model_id, content, input_tokens, output_tokens)
         except BaseException:
             if meter and reservation_id:

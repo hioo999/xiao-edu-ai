@@ -336,7 +336,7 @@ P2-2 验收闭环（2026-11-06 中午，真实库副本生产预演 + 全角色 
 | 版本审核 | 未完成，已单独立项 | 同上；现状见 P2-1 分解「版本审核」行 | 5–8 人日（沿用 P2-1 分解） | 存量 asset 无版本可对、`html_service._persist` 全删全插，见 P2-1 分解 |
 | HTTP 幂等键 | **部分**（2026-11-22 核实）：`agents/dispatch` 已接 `Idempotency-Key`（`apps/api/app/usage/idempotency.py`：`derive_idempotency_suffix` + `get_cached_result`/`cache_result`）；**`POST /media/jobs` 未接**，重试会重复建任务并重复预留积分 —— 与刚做的账号守卫同一条积分链路，建议紧接着做 | `apps/api/app/agents/routes.py:151-180`、`apps/api/app/usage/idempotency.py`、`apps/api/app/media/routes.py` 建任务段 | 小 | 沿用 dispatch 的既有口径即可，不必再定 |
 | 期初账本缺口 / 存量学生决策 | **待拍板（原定性不成立）** | 本文「已知缺口 4」的「2026-11-06 订正」段（实测缺口恒为 0、「期初缺口长期非 0」原判断不成立）；`docs/plans/2026-11-06-open-decisions-and-budget.md`（D2 / F7 决策选项）；`apps/api/app/usage/service.py:293`（`record_initial_grant` 去重条件）、`POST /usage/entries/opening-balance`（`apps/api/app/usage/routes.py:415`） | 待估 | 改之前先定存量学生怎么处理，见第 156 行 |
-| 调用级成本归因字段 | 未完成 | `apps/api/app/models/calls.py:9-15`（5 列）、`apps/api/app/usage/service.py:65`（11 列），缺 provider/model/token/关联 ID；本文第 183 行 | 待估 | 字段口径与账本迁移方式，需定 |
+| 调用级成本归因字段 | **已落地（2026-11-24）**：`model_calls` 由 5 列扩到 9 列，新增 `model_id` / `input_tokens` / `output_tokens` / `reference`；`reference` 与 `usage_entries.reference` 同值，两张日志这才对得上。见 8.5 | `apps/api/app/models/calls.py`、`apps/api/app/usage/credits.py:tokens_from_usage`、`apps/api/app/models/gateway.py`、`apps/api/app/media/{worker,cover_generator}.py`、`apps/api/app/models/routes.py`（`/models/calls?reference=`） | 待估 | 已定：字段口径与账本迁移方式见 8.5 |
 | 退班事务 + class_id 回填 | **已落地（2026-11-22）**：`POST /classrooms/{id}/members/{sid}/withdraw` 一处关成员关系、清账号班级，失败回滚；启动时给「账号有班、无成员关系」的存量学生补记录 | `apps/api/app/classrooms/routes.py`（withdraw）、`assistance.py:withdraw_student/reopen_membership/append_memberships/forget_presence`、`classrooms/backfill.py`、`main.py` 启动回填、`apps/web/app/admin/classrooms/members-panel.tsx` | 待估 | 已定：退班只清班级归属，作品与积分不动；班级不存在的学生只报不补（见 8.3） |
 | 成员任教后台入口 | 部分，本轮正在补 | `apps/web/app/admin/users/staff-lifecycle-panel.tsx`、`apps/web/e2e/staff-lifecycle.spec.ts`；教学运营计划第 7 项复核 | 待估 | 成员/任教三个新接口的后台表单口径，需定 |
 | 在途生成任务处置 | **已落地（保守版，2026-11-22）**：排队中的任务在账号停用/到期后取消并退回积分；已提交供应商的任务放它跑完 | `apps/api/app/media/account_gate.py`、`worker.py:_cancel_unusable_owners`、`routes.py:owner_unavailable_reason`、`tests/media/test_worker_account_guard.py` | 待估 | 已定：排队退费、在途跑完（钱已花出去，掐断是双输）；详见下方订正 |
@@ -524,3 +524,51 @@ class_id = active_class_for_student(student_id) or user.class_id
 - 首版上线后真浏览器量出来的三个问题（已在 `ec4ec2b` 修）：顶栏被塞进 720 内容栏导致品牌名与导航折行；
   多出来的「⚙ 设置」胶囊把 390 顶栏挤成三行（改为导航第 5 项）；`useState(() => currentSession())`
   让首帧 HTML 与客户端首帧不一致，React 报 #418 水合错误。
+
+### 8.5 「调用级成本归因」落地（2026-11-24）
+
+原判定只写到「`model_calls` 只有 5 列，缺 provider/model/token/关联 ID，字段口径与账本迁移方式需定」。
+真正的问题比这句话更具体：**两张日志各答一半，谁也拼不出全貌。**
+
+- `model_calls` 知道「哪家供应商、什么能力、成没成」，但不知道用了哪个模型、烧了多少 token；
+- `usage_entries` 知道「扣了谁多少积分、关联号是什么」，但不知道这笔钱花在哪个模型上。
+
+#### 字段口径（三列 + 一列关联）
+
+| 列 | 取值 | 为什么要有 |
+| --- | --- | --- |
+| `model_id` | `provider.model_id`（真正发给供应商的那个名字） | 同一个 provider 换模型，只记 provider 在报表里看不出来；供应商侧对账靠的是模型名 |
+| `input_tokens` / `output_tokens` | 供应商 `usage.prompt_tokens` / `completion_tokens`，缺失时按 UTF-8 字节估 | 文本按 token 计费、媒体按次计费，只数调用次数分不出 200 token 和 4000 token |
+| `reference` | 媒体任务号 / 作品号 / 封面任务号，**与 `usage_entries.reference` 同值** | 这是两表唯一的对接口。没有它，「这笔扣费对应哪个模型」永远答不了 |
+
+#### 迁移方式（无停机、可回滚）
+
+- SQLite：启动时 `pragma table_info` 查列，缺哪列 `alter table add column`，默认值写在列上
+  （`text not null default ''` / `integer not null default 0`），**老行拿默认值而不是 null**，读侧不用判空。
+- PostgreSQL：`alter table model_calls add column if not exists ...`，同样带默认值；
+  另加 `model_calls_reference_idx` 支撑按关联号反查。
+- 写入端全部用关键字参数，旧调用点（只传 4 个位置参数）继续工作，不必一次改完。
+
+#### 一个必须一起改的地方：token 不能再只算「学生付过钱的那次」
+
+原实现里 token 只在 `StudentCreditMeter` 存在时才有值（`meter.settle_text(...)`），
+其余路径直接写死 `(0, 0)` —— 也就是说**老师、管理员发起的生成在报表里全是 0 token**，
+而那部分流量恰恰没人盯着看。现在把「从 usage 取 token、缺失时按字节估」抽成
+`usage/credits.py:tokens_from_usage()`，计费与记账**共用同一个函数**：两边各算一套迟早会漂移，
+而「账本和成本报表对不上同一个调用」正是这次要消灭的问题。
+
+#### 接口
+
+- `GET /models/calls/summary`：按 provider + model + 能力 + 结果分组，返回 `count` /
+  `inputTokens` / `outputTokens` 合计（原来只有 `count`）。
+- `GET /models/calls?reference=job-xxx`：按关联号反查，把「这笔扣费 → 哪个模型跑的」接上。
+- `GET /models/calls`：返回体自动带新字段（dataclass 序列化，无需改路由结构）。
+
+#### 验收
+
+- 新增 `apps/api/tests/models/test_model_call_cost_attribution.py` 6 条：老 5 列表结构与老行可读、
+  按 model 分组求和、`reference` 过滤（sqlite 与内存两套后端都跑）、无 meter 时仍取供应商 usage、
+  无 usage 时按字节估、失败调用保留 model 与 reference 但 token 为 0。
+- 既有断言同步：封面测试的 summary 期望补 `modelId`/`inputTokens`/`outputTokens`，并新增一条
+  「封面花费记到作品号」；媒体 worker 测试补 `model_id` 与 `reference == job.job_id`。
+- 后端 **1118 passed**（基线 1111，+7）。
