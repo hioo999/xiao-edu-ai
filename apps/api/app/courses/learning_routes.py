@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from apps.api.app.auth.dependencies import require_role, require_session
 from apps.api.app.auth.access import TeachingAccess
@@ -28,7 +28,10 @@ class SubmissionRequest(BaseModel):
 
 
 class AnnotationRequest(BaseModel):
-    feedback: str = Field(default="", max_length=4000)
+    # feedback 一旦漏传或写错字段名，旧行为是默认 "" 并且静默把老师批注清空。
+    # 这里改成必填 + 拒绝未知字段，让写错的请求直接 422，不再产生「成功返回但批注没了」。
+    model_config = ConfigDict(extra="forbid")
+    feedback: str = Field(max_length=4000)
     status: str = Field(default="reviewed", pattern="^(reviewed|rejected)$")
 
 

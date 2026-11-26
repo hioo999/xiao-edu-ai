@@ -650,6 +650,9 @@ export async function myUsageSummary(accessToken: string): Promise<MyUsageMetric
 export interface ProvisionedStudent { username: string; classId: string; initialPassword: string; initialCredits: number; }
 export async function provisionStudents(accessToken: string, organizationId: string, request: { prefix: string; count: number; classId: string; initialPassword: string; initialCredits: number; expiresAt?: string | null }): Promise<ProvisionedStudent[]> { return (await platformRequest<{ students: ProvisionedStudent[] }>(`/organizations/${encodeURIComponent(organizationId)}/students/batch`, accessToken, request)).students; }
 
+/** 插班生单个补建：用户名由管理员指定，不走 prefix-NNN 的批量生成。 */
+export async function createStudentAccount(accessToken: string, organizationId: string, request: { username: string; password: string; classId?: string; initialCredits?: number; expiresAt?: string | null }): Promise<{ username: string; userId: string; classId: string; initialCredits: number }> { return await platformRequest<{ username: string; userId: string; classId: string; initialCredits: number }>(`/organizations/${encodeURIComponent(organizationId)}/students`, accessToken, request); }
+
 export interface StudentCredits { granted: number; spent: number; reserved: number; balance: number; }
 export type UsageEntryKind = "grant" | "charge" | "refund";
 export interface UsageEntry {
@@ -843,6 +846,19 @@ export async function downloadCourseMaterial(accessToken: string, materialId: st
   const response = await fetch(courseMaterialDownloadUrl(materialId), { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!response.ok) throw new Error(response.status === 401 ? "登录状态已失效，请重新登录后再下载。" : "课件下载失败。");
   saveBlob(await response.blob(), filename || "course-material");
+}
+
+/**
+ * 带令牌下载灵感卡参考素材。
+ *
+ * ``inspirationAttachmentUrl`` 指向的端点同样只认 ``Authorization: Bearer``，
+ * 塞进 ``<a href>`` 会被浏览器裸请求打回 401。文件名取列表里已有的
+ * ``attachmentFilename``，避免再去解析 Content-Disposition。
+ */
+export async function downloadInspirationAttachment(accessToken: string, caseId: string, filename: string): Promise<void> {
+  const response = await fetch(inspirationAttachmentUrl(caseId), { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) throw new Error(response.status === 401 ? "登录状态已失效，请重新登录后再下载。" : "参考素材下载失败。");
+  saveBlob(await response.blob(), filename || "inspiration-resource");
 }
 
 /** 导出整门课程：html 单页或 zip 离线包（含课件附件）。 */

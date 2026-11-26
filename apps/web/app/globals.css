@@ -124,6 +124,9 @@
   min-height: 32px;
 }
 .workspace-back{ margin-bottom: 34px; }
+/* 学生课件下载：由裸链接改成带令牌的按钮，外观保持原来的行内小卡片 */
+.course-player__block .course-material-link{display:inline-flex;align-items:center;margin:6px 6px 0 0;border:0;padding:7px 9px;border-radius:8px;color:#566d92;background:#f5f9ff;font:inherit;font-size:12px;cursor:pointer;text-align:left;}
+.course-player__block .course-material-link:hover{color:var(--island-blue-deep);background:#e8f0ff;}
 
                                   
 .course-card button,.studio-actions button,.kids-mission a{ min-height: 36px; }

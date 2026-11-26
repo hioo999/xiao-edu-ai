@@ -332,13 +332,13 @@ P2-2 验收闭环（2026-11-06 中午，真实库副本生产预演 + 全角色 
 
 | 事项 | 判定 | 证据路径 / 关键符号 | 粗估人日 | 前置决策 |
 |---|---|---|---|---|
-| 三态分离 | 未完成，已单独立项 | `docs/plans/2026-11-06-asset-tri-state-and-version-review-design.md`（本轮创建）；现状见本文 P2-1 分解「三态分离」行 | 4–6 人日（沿用 P2-1 分解） | 三个可写审核入口语义先统一，见 P2-1 分解 |
-| 版本审核 | 未完成，已单独立项 | 同上；现状见 P2-1 分解「版本审核」行 | 5–8 人日（沿用 P2-1 分解） | 存量 asset 无版本可对、`html_service._persist` 全删全插，见 P2-1 分解 |
-| HTTP 幂等键 | **部分**（2026-11-22 核实）：`agents/dispatch` 已接 `Idempotency-Key`（`apps/api/app/usage/idempotency.py`：`derive_idempotency_suffix` + `get_cached_result`/`cache_result`）；**`POST /media/jobs` 未接**，重试会重复建任务并重复预留积分 —— 与刚做的账号守卫同一条积分链路，建议紧接着做 | `apps/api/app/agents/routes.py:151-180`、`apps/api/app/usage/idempotency.py`、`apps/api/app/media/routes.py` 建任务段 | 小 | 沿用 dispatch 的既有口径即可，不必再定 |
+| 三态分离 | **已落地（2026-11-26 核实）**：`projects/state_machine.py` + `work_state` / `review_state` 已在生产代码里，分享页也按草稿态拦公开链接 | `apps/api/app/projects/state_machine.py`、`sharing/routes.py:29,51`、`projects/catalog.py:487` | — | 已定；本表旧结论已过期 |
+| 版本审核 | **已落地（2026-11-26 核实）**：`approve(reviewed_version_id=...)` 与 `reviewed_version_id` 字段已在代码里 | `apps/api/app/projects/state_machine.py:96,109`、`projects/catalog.py` | — | 已定；本表旧结论已过期 |
+| HTTP 幂等键 | **已落地（2026-11-22）**：`agents/dispatch` 与 `POST /media/jobs` 都接了 `Idempotency-Key`，重复请求不再重复预留积分；前端每次 `crypto.randomUUID()`，重试必须复用同一个键 | `apps/api/app/usage/idempotency.py`、`agents/routes.py`、`media/routes.py` | — | 已定 |
 | 期初账本缺口 / 存量学生决策 | **待拍板（原定性不成立）** | 本文「已知缺口 4」的「2026-11-06 订正」段（实测缺口恒为 0、「期初缺口长期非 0」原判断不成立）；`docs/plans/2026-11-06-open-decisions-and-budget.md`（D2 / F7 决策选项）；`apps/api/app/usage/service.py:293`（`record_initial_grant` 去重条件）、`POST /usage/entries/opening-balance`（`apps/api/app/usage/routes.py:415`） | 待估 | 改之前先定存量学生怎么处理，见第 156 行 |
 | 调用级成本归因字段 | **已落地（2026-11-24）**：`model_calls` 由 5 列扩到 9 列，新增 `model_id` / `input_tokens` / `output_tokens` / `reference`；`reference` 与 `usage_entries.reference` 同值，两张日志这才对得上。见 8.5 | `apps/api/app/models/calls.py`、`apps/api/app/usage/credits.py:tokens_from_usage`、`apps/api/app/models/gateway.py`、`apps/api/app/media/{worker,cover_generator}.py`、`apps/api/app/models/routes.py`（`/models/calls?reference=`） | 待估 | 已定：字段口径与账本迁移方式见 8.5 |
 | 退班事务 + class_id 回填 | **已落地（2026-11-22）**：`POST /classrooms/{id}/members/{sid}/withdraw` 一处关成员关系、清账号班级，失败回滚；启动时给「账号有班、无成员关系」的存量学生补记录 | `apps/api/app/classrooms/routes.py`（withdraw）、`assistance.py:withdraw_student/reopen_membership/append_memberships/forget_presence`、`classrooms/backfill.py`、`main.py` 启动回填、`apps/web/app/admin/classrooms/members-panel.tsx` | 待估 | 已定：退班只清班级归属，作品与积分不动；班级不存在的学生只报不补（见 8.3） |
-| 成员任教后台入口 | 部分，本轮正在补 | `apps/web/app/admin/users/staff-lifecycle-panel.tsx`、`apps/web/e2e/staff-lifecycle.spec.ts`；教学运营计划第 7 项复核 | 待估 | 成员/任教三个新接口的后台表单口径，需定 |
+| 成员任教后台入口 | **已落地**：`staff-lifecycle-panel.tsx` + E2E；入班/退班端点也齐（`classrooms/routes.py:252,266`） | `apps/web/app/admin/users/staff-lifecycle-panel.tsx`、`apps/web/e2e/staff-lifecycle.spec.ts` | — | 已定 |
 | 在途生成任务处置 | **已落地（保守版，2026-11-22）**：排队中的任务在账号停用/到期后取消并退回积分；已提交供应商的任务放它跑完 | `apps/api/app/media/account_gate.py`、`worker.py:_cancel_unusable_owners`、`routes.py:owner_unavailable_reason`、`tests/media/test_worker_account_guard.py` | 待估 | 已定：排队退费、在途跑完（钱已花出去，掐断是双输）；详见下方订正 |
 | 个人自助改密 / 改资料 | 改密已完成，改资料未做 | 2026-11-23：`/settings`（`apps/web/app/settings/page.tsx`）+ 老师侧栏「账号设置」；`/auth/me` 增 `username`。改资料（昵称/头像）仍未做，且无对应字段 | 待估 | 见 8.4 小节 |
 | 五类意图路由接线 | 部分实现（润色已接、dispatch 未接） | 已有调用点 `apps/api/app/polishing/routes.py:12,91`（`apps/api/app/main.py:197` 注册路由）；`packages/agent_runtime/src/intent.py:infer_capability`、`packages/agent_runtime/src/capabilities.py`；生产枚举调用点 `apps/api/app/media/routes.py:25,84-87`、`apps/api/app/agents/routes.py:14,20-25`；dispatch 仍由前端指定 agentId `apps/api/app/agents/routes.py:28-37,149-176` | 待估 | 11-03 PRD 待评审；是否按 PRD 把意图路由接入 `POST /agents/dispatch`，需待评审后决定 |
@@ -727,3 +727,27 @@ class_id = active_class_for_student(student_id) or user.class_id
 - 真浏览器 1440 / 390 两档 × 四种状态：正文走端点取回（4 段、缩进 32px、行高 32px）、
   正文内联、无正文（诚实空态）、网页 `srcDoc` 回归（iframe 470px）。
   零控制台报错、零横向溢出；分享页两档同样正确（页眉中文、正文成稿纸、空态共用）。
+
+### 8.9 P0/P1 功能可用性欠账清账（2026-11-26）
+
+按 `docs/audits/2026-11-20-functional-gap-audit.md` 的清单全推，能自主交付的 7 项一次做完；
+需要拍板或花钱的（真实供应商 V1–V8、11-03 PRD 接线、视频音乐供应商配置、数据考古）保持不动。
+
+| 项 | 修法 | 证据 |
+| --- | --- | --- |
+| 学生课件下载 401 | 裸 `<a href>` 改为带令牌的 `downloadCourseMaterial()` → blob 存盘 | `apps/web/app/courses/page.tsx`、`src/api-client.ts:842` |
+| 灵感卡素材下载 401 | 新增 `downloadInspirationAttachment()`，同样带 Bearer；按钮沿用 `.case-actions button` 样式 | `apps/web/app/inspiration/page.tsx`、`src/api-client.ts` |
+| 课程审核可绕过 | `approve` 增加 `pending_review` 状态校验与内容校验（与 `submit-review` 同口径）；reject 不动（保留审核后再驳回的既有路径） | `apps/api/app/courses/routes.py:144-155` |
+| 批注静默清空 | `feedback` 改必填 + `extra="forbid"`，漏传/错字段直接 422；前端本来就传 feedback | `apps/api/app/courses/learning_routes.py:30-36` |
+| 静默吞错 | 学习事件、项目列表、积分余额、互动数失败都给可读降级提示；成功路径语义不变 | `courses/page.tsx`、`workspace/html/page.tsx`、`works/[id]/page.tsx`、`creative-workspace.tsx` |
+| 单个建学生账号 | 新增 `POST /organizations/{id}/students`（指定用户名，不走 prefix-NNN）；`create_student_user` 原语；账号 + 成员关系 + 积分流水三处一起写；后台「账号管理 → 批量创建」加表单 | `apps/api/app/auth/service.py`、`provisioning_routes.py`、`apps/web/app/admin/users/page.tsx` |
+| `/courses` 水合 #418 | 根因是渲染期 `currentSession()`：服务端 null、客户端首帧真实登录态。改为 state 初值 null + effect 里补 | `apps/web/app/courses/page.tsx`、`tests/courses-hydration.test.ts` |
+
+#### 验收
+
+- 后端 **1134 passed**（基线 1130，+4：审核绕过 1、批注 1、单个开户 2）；前端 **226 passed**
+  （基线 219，+7：下载契约 3、降级提示 2、开户入口 1、水合 1）。
+- `tsc --noEmit` 干净；`next build` 通过（44 路由）。
+- 真浏览器 1440 / 390：课程页、灵感页、后台开户页全部 200、零控制台报错、零横向溢出；
+  后台「添加学生账号（插班生）」表单确认渲染。
+- `/courses` 水合告警从根因处消除（会话不再在渲染期读），静态测试锁定该契约。

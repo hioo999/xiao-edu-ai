@@ -10,6 +10,7 @@ import { useTabFromQuery } from "../components/use-query-tab";
 import { AccountBatchPanel } from "../components/panels/organizations-panel";
 import {
   createStaff,
+  createStudentAccount,
   currentSession,
   listStaff,
   listExpiringStaff,
@@ -41,6 +42,10 @@ export default function UsersAdminPage() {
   const [hasMoreStudents, setHasMoreStudents] = useState(false);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [studentUsername, setStudentUsername] = useState("");
+  const [studentPassword, setStudentPassword] = useState("");
+  const [studentClassId, setStudentClassId] = useState("");
+  const [studentCredits, setStudentCredits] = useState(100);
   const [staffUsername, setStaffUsername] = useState("");
   const [staffPassword, setStaffPassword] = useState("");
   const [staffRole, setStaffRole] = useState<"teacher" | "organization_admin">("teacher");
@@ -104,6 +109,25 @@ export default function UsersAdminPage() {
   }
 
   useEffect(() => { void refresh(); }, [session]);
+
+  async function createStudent(event: FormEvent) {
+    event.preventDefault();
+    if (!session) return;
+    try {
+      const created = await createStudentAccount(session.accessToken, session.organizationId, {
+        username: studentUsername.trim(),
+        password: studentPassword,
+        classId: studentClassId.trim(),
+        initialCredits: studentCredits,
+      });
+      await refresh();
+      setStatus(`已创建学生账号 ${created.username}${created.classId ? `（${created.classId}）` : ""}。`);
+      setStudentUsername("");
+      setStudentPassword("");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "学生账号创建失败。");
+    }
+  }
 
   async function createTeacher(event: FormEvent) {
     event.preventDefault();
@@ -222,6 +246,15 @@ export default function UsersAdminPage() {
               <label>角色<select value={staffRole} onChange={(event) => setStaffRole(event.target.value as "teacher" | "organization_admin")}><option value="teacher">教师</option><option value="organization_admin">机构管理员</option></select></label>
               <label>截止时间（可选）<input type="datetime-local" value={staffExpiry} onChange={(event) => setStaffExpiry(event.target.value)} /></label>
               <div className="admin-wide-field"><button className="admin-primary-button" type="submit">创建账号</button></div>
+            </form>
+          </AdminSection>
+          <AdminSection title="添加学生账号（插班生）" description="单个补建账号，用户名自己定；班级留空则先建账号，之后再进班级加入。">
+            <form className="settings-form" onSubmit={createStudent}>
+              <label>学生账号<input value={studentUsername} onChange={(event) => setStudentUsername(event.target.value)} placeholder="transfer-001" required /></label>
+              <label>初始密码<input type="password" minLength={8} value={studentPassword} onChange={(event) => setStudentPassword(event.target.value)} required /></label>
+              <label>班级 ID（可选）<input value={studentClassId} onChange={(event) => setStudentClassId(event.target.value)} placeholder="class-001" /></label>
+              <label>初始积分<input type="number" min={0} max={1000000} value={studentCredits} onChange={(event) => setStudentCredits(Number(event.target.value))} /></label>
+              <div className="admin-wide-field"><button className="admin-primary-button" type="submit">创建学生账号</button></div>
             </form>
           </AdminSection>
           <AccountBatchPanel />

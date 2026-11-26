@@ -84,6 +84,7 @@ export default function WorkDetailPage() {
   const [message, setMessage] = useState("");
   const [comments, setComments] = useState<WorkComment[]>([]);
   const [likeCount, setLikeCount] = useState(0);
+  const [interactionsUnavailable, setInteractionsUnavailable] = useState(false);
   const [liked, setLiked] = useState(false);
   const [favoriteCount, setFavoriteCount] = useState(0);
   const [favorited, setFavorited] = useState(false);
@@ -108,7 +109,7 @@ export default function WorkDetailPage() {
     }
     if (session && params.id) {
       // Interaction data is secondary; never block the first screen on it.
-      void getWorkInteractions(session.accessToken, params.id).then((data) => { setComments(data.comments); setLikeCount(data.likeCount); setLiked(data.liked); setFavoriteCount(data.favoriteCount); setFavorited(data.favorited); }).catch(() => {});
+      void getWorkInteractions(session.accessToken, params.id).then((data) => { setComments(data.comments); setLikeCount(data.likeCount); setLiked(data.liked); setFavoriteCount(data.favoriteCount); setFavorited(data.favorited); setInteractionsUnavailable(false); }).catch(() => setInteractionsUnavailable(true));
     }
   }, [params.id]);
 
@@ -201,5 +202,5 @@ export default function WorkDetailPage() {
           {work.summary && <section><h2>作品简介</h2><div className="work-detail__summary">{work.summary}</div></section>}
           <section><h2>我是怎样做出来的？</h2><ol className="work-detail__steps">{steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}</ol></section>
           {/* 一句话创作想法降级成灰色引文，不再冒充作品简介。 */}
-          {work.prompt && <section><h2>创作想法</h2><div className="work-detail__prompt work-detail__quote">{work.prompt}</div></section>}<section><h2>老师点评</h2><div className="work-comment-list">{comments.length === 0 ? <p className="work-comment-empty">老师点评会出现在这里；喜欢这件作品可以点一颗小心心。</p> : comments.map((comment) => <div className="work-comment" key={comment.commentId}><span className="work-comment__teacher">老师点评 · {new Date(comment.createdAt).toLocaleString()}</span><p>{comment.body}</p></div>)}</div>{canComment && <div className="work-comment-form"><input value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="写下给学生的鼓励与建议…" maxLength={2000} /><button type="button" disabled={busy} onClick={() => void submitComment()}>{busy ? "发送中…" : "发布点评"}</button></div>}</section>{message && <div className="settings-note">{message}</div>}<div className="work-detail__actions"><a href={createRoute}>用这个灵感创作</a><a href="/">继续逛逛</a></div></article></div></main>;
+          {work.prompt && <section><h2>创作想法</h2><div className="work-detail__prompt work-detail__quote">{work.prompt}</div></section>}<section><h2>老师点评</h2><div className="work-comment-list">{comments.length === 0 ? <p className="work-comment-empty">{interactionsUnavailable ? "互动数据暂时读不到，刷新页面可以重试。" : "老师点评会出现在这里；喜欢这件作品可以点一颗小心心。"}</p> : comments.map((comment) => <div className="work-comment" key={comment.commentId}><span className="work-comment__teacher">老师点评 · {new Date(comment.createdAt).toLocaleString()}</span><p>{comment.body}</p></div>)}</div>{canComment && <div className="work-comment-form"><input value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder="写下给学生的鼓励与建议…" maxLength={2000} /><button type="button" disabled={busy} onClick={() => void submitComment()}>{busy ? "发送中…" : "发布点评"}</button></div>}</section>{message && <div className="settings-note">{message}</div>}<div className="work-detail__actions"><a href={createRoute}>用这个灵感创作</a><a href="/">继续逛逛</a></div></article></div></main>;
 }

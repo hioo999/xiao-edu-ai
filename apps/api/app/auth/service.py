@@ -170,6 +170,37 @@ class AuthService:
             self._persist_user(student.username, self._users[student.username])
         return students
 
+    def create_student_user(
+        self,
+        *,
+        username: str,
+        password: str,
+        organization_id: str,
+        class_id: str = "",
+        expires_at: datetime | None = None,
+    ) -> UserRecord:
+        """插班生补建：用户名由管理员指定，不走 prefix-NNN 的批量生成。
+
+        学生 user_id 与用户名保持一致（批量开户也是这个口径），否则作品、
+        积分与班级归属会挂到两套 id 上。
+        """
+        normalized_username = username.strip()
+        if not normalized_username or len(password) < 8:
+            raise ValueError("username and an 8 character password are required")
+        if normalized_username in self._users:
+            raise ValueError("username already exists")
+        user = UserRecord(
+            user_id=normalized_username,
+            organization_id=organization_id,
+            role="student",
+            password_hash=hash_password(password),
+            expires_at=expires_at,
+            class_id=class_id.strip(),
+        )
+        self._users[normalized_username] = user
+        self._persist_user(normalized_username, user)
+        return user
+
     def create_staff_user(
         self,
         *,

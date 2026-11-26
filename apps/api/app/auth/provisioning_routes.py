@@ -22,6 +22,14 @@ class BatchProvisionRequest(BaseModel):
     expiresAt: datetime | None = None
 
 
+class StudentAccountRequest(BaseModel):
+    username: str
+    password: str
+    classId: str = ""
+    initialCredits: int = Field(default=100, ge=0, le=1000000)
+    expiresAt: datetime | None = None
+
+
 class ResetPasswordRequest(BaseModel):
     password: str
 
@@ -172,6 +180,39 @@ def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | 
         if audit_log:
             audit_log.record(organization_id=organization_id, actor_id=session.user_id, action="accounts.bulk_expiry_changed", target_type="organization", target_id=organization_id)
         return {"changed": changed}
+
+    @router.post("/{organization_id}/students")
+    def create_student(
+        organization_id: str,
+        request: StudentAccountRequest,
+        session: SessionContext = Depends(staff_dependency),
+    ) -> dict[str, object]:
+        """单个补建插班生账号；批量生成继续走 /students/batch。"""
+        if session.role != "platform_admin" and session.organization_id != organization_id:
+            raise HTTPException(status_code=403, detail="organization access denied")
+        if session.role == "teacher":
+            access.require_classroom(session, request.classId)
+        expires_at = normalize_account_expiry(request.expiresAt)
+        try:
+            user = auth_service.create_student_user(
+                username=request.username,
+                password=request.password,
+                organization_id=organization_id,
+                class_id=request.classId,
+                expires_at=expires_at,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        username = request.username.strip()
+        if usage is not None:
+            usage.set_limit("student", username, "credits", request.initialCredits)
+            usage.record_initial_grant("student", username, "credits", request.initialCredits, actor_id=session.user_id)
+        # 班级两个真相源：账号 class_id 与成员关系一起写，避免又造出悬挂归属。
+        if request.classId.strip() and classrooms is not None:
+            classrooms.enroll_student(user.user_id, organization_id, request.classId.strip(), reason="单个开户")
+        if audit_log:
+            audit_log.record(organization_id=organization_id, actor_id=session.user_id, action="student.created", target_type="student", target_id=user.user_id)
+        return {"username": username, "userId": user.user_id, "classId": request.classId.strip(), "initialCredits": request.initialCredits}
 
     @router.post("/{organization_id}/students/batch")
     def batch_provision(

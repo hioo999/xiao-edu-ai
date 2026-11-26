@@ -67,6 +67,36 @@ def test_student_progress_homework_and_teacher_annotation_closed_loop() -> None:
     assert report.json()["submittedAssignments"] == ["网页创作第一课"]
 
 
+def test_annotation_requires_feedback_so_a_bad_field_cannot_wipe_it() -> None:
+    """漏传 feedback 或字段名写错，必须 422 而不是 200 + 清空老师写的话。"""
+    auth = AuthService(users={
+        "teacher": UserRecord("teacher-1", "org-1", "teacher", hash_password("password")),
+        "student": UserRecord("student-1", "org-1", "student", hash_password("password"), class_id="class-1"),
+    })
+    classrooms = AssistanceManager()
+    classrooms.create("class-1", "org-1").teachers = {"teacher-1"}
+    client = TestClient(create_app(auth_service=auth, assistance_manager=classrooms))
+    teacher_token = client.post("/auth/login", json={"username": "teacher", "password": "password"}).json()["accessToken"]
+    student_token = client.post("/auth/login", json={"username": "student", "password": "password"}).json()["accessToken"]
+    teacher_headers = {"Authorization": f"Bearer {teacher_token}"}
+    student_headers = {"Authorization": f"Bearer {student_token}"}
+
+    client.post("/courses", headers=teacher_headers, json={"courseId": "course-1", "title": "网页创作第一课", "blocks": [{"kind": "step", "content": "做一个网页"}]})
+    client.post("/courses/course-1/publish", headers=teacher_headers, json={"classId": "class-1"})
+    submission_id = client.post("/learning/courses/course-1/submissions", headers=student_headers, json={"content": "我的网页作业"}).json()["submissionId"]
+
+    first = client.post(f"/learning/submissions/{submission_id}/annotate", headers=teacher_headers, json={"feedback": "老师原话，别丢", "status": "reviewed"})
+    assert first.status_code == 200
+
+    missing = client.post(f"/learning/submissions/{submission_id}/annotate", headers=teacher_headers, json={"status": "reviewed"})
+    assert missing.status_code == 422
+    wrong_field = client.post(f"/learning/submissions/{submission_id}/annotate", headers=teacher_headers, json={"note": "字段名写错", "status": "reviewed"})
+    assert wrong_field.status_code == 422
+
+    saved = client.get("/learning/courses/course-1/submissions", headers=teacher_headers).json()["submissions"]
+    assert saved[0]["teacherFeedback"] == "老师原话，别丢"
+
+
 def test_student_cannot_access_unpublished_course_learning() -> None:
     auth = AuthService(users={
         "student": UserRecord("student-1", "org-1", "student", hash_password("password"), class_id="class-1"),

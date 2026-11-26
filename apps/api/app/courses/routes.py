@@ -145,6 +145,11 @@ def create_course_router(auth_service: AuthService, material_store: CourseMateri
     def approve_review(course_id: str, request: ReviewRequest, session: SessionContext = Depends(require_role(require_session(auth_service), "organization_admin", "platform_admin"))) -> dict[str, object]:
         try: course = courses.get(course_id, session.organization_id)
         except (KeyError, PermissionError) as exc: raise HTTPException(status_code=404, detail="course not found") from exc
+        if course.review_status != "pending_review":
+            raise HTTPException(status_code=422, detail="course is not pending review")
+        # 与 submit-review 用同一套内容校验：送审后内容被清空，也不能直接放行。
+        if not course.title.strip() or not (course.blocks or course.student_flow):
+            raise HTTPException(status_code=422, detail="course needs title and lesson content before approval")
         saved = courses.save(replace(course, review_status="approved", review_note=request.note))
         return course_payload(saved)
 

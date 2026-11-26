@@ -92,7 +92,7 @@ export default function HtmlWorkspacePage() {
     if (!session || session.role !== "student") return;
     const selected = new URLSearchParams(window.location.search).get("projectId") || window.localStorage.getItem(`html-project:${session.organizationId}:${session.userId}`) || `web-${session.userId}`;
     setProjectId(selected);
-    void creationRequest<{ projects: { projectId: string; title: string }[] }>(session.accessToken, "/projects/html").then((data) => setProjects(data.projects)).catch(() => {});
+    void creationRequest<{ projects: { projectId: string; title: string }[] }>(session.accessToken, "/projects/html").then((data) => setProjects(data.projects)).catch(() => setMessages((current) => [...current, { role: "assistant", text: "历史网页列表暂时读不到，刷新页面可以重试；当前创作不受影响。" }]));
     setVersionBusy(true);
     void getHtmlProject(session.accessToken, selected).then((project) => {
       if (!project) return;
