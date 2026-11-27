@@ -762,3 +762,17 @@ class_id = active_class_for_student(student_id) or user.class_id
 - 验收脚本踩坑：后台走独立会话过期机制（`session-expiry.ts`），只伪造 `/auth/me` 不够，
   任何未伪造的 `/api/**` 返回真 401 都会被踢到 `?expired=1` 登录页 → 需通配伪造全部 `/api/**`。
   这是验证脚本问题，非代码回归。
+
+### 8.10 遗留清单全量核销（2026-11-27）
+
+海鸥「继续，全部做完」→ 对上轮列的 7 项遗留逐项考古，能自主交付的做完，需外部资源的标注。
+
+| 项 | 结论 | 证据 |
+| --- | --- | --- |
+| 6.3MB 水浒单页 | **已修并上生产**。25 张内联 base64 JPEG 拆成 `images/p01~p25.jpg`，HTML 6.0MB→15KB；首屏实测 6MB/26s → 155KB/0.6s，翻页与图片解码正常 | 目录被 gitignore（不进 git），直接 rsync 到生产 bind mount；重启 web 容器后外网 200 |
+| 悬空班号 + 孤儿额度 | **已治理**（海鸥选「建班级+清孤儿」）。建 `class-001` 实体（org-001）、补 30 人成员关系、删 2 条测试残留额度（`student-u001`/`u-001`） | 备份 `var/backups/platform-before-governance-20261127T221924.db`；复核班级1/成员30/孤儿0 |
+| 4 篇作文正文 | **数据已丢失，不可恢复**。生产与本地库 `student_agent_sessions` 均 0 行，无历史库备份，git/zip 无残留。不编造正文，维持诚实空状态 | 只读考古 |
+| 3 件草稿网页正文 | **数据已丢失，不可恢复**。`html_versions`/`html_projects` 两库均 0 行，无残留 | 只读考古 |
+| 11-03 PRD 五类意图接线 | **待评审，未动**。PRD 明标「待评审、不得作为依据」，按项目规矩不照它开发；JobState 仍 4 值 | `docs/index.md` 第二节、`apps/api/app/media/jobs.py:60` |
+| 真实供应商 V1–V8 + 预算 | **做不了，需外部资源**。生产只配 text(DeepSeek)/image(豆包) 两个 provider，音乐/视频无 key；单价表明确「待海鸥按采购价填，不编造」 | `model_providers` 表、`open-decisions` 第五节 |
+| 视频/音乐供应商配置 | **做不了，缺 key**。同上，属钱与资源硬缺口 | 同上 |
