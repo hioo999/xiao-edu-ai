@@ -776,3 +776,38 @@ class_id = active_class_for_student(student_id) or user.class_id
 | 11-03 PRD 五类意图接线 | **待评审，未动**。PRD 明标「待评审、不得作为依据」，按项目规矩不照它开发；JobState 仍 4 值 | `docs/index.md` 第二节、`apps/api/app/media/jobs.py:60` |
 | 真实供应商 V1–V8 + 预算 | **做不了，需外部资源**。生产只配 text(DeepSeek)/image(豆包) 两个 provider，音乐/视频无 key；单价表明确「待海鸥按采购价填，不编造」 | `model_providers` 表、`open-decisions` 第五节 |
 | 视频/音乐供应商配置 | **做不了，缺 key**。同上，属钱与资源硬缺口 | 同上 |
+
+### 8.11 后台端到端冒烟（2026-11-27）
+
+**背景**：此前所有「验证」只有三类——单元/契约测试、伪造接口（`page.route`）的页面渲染检查、生产域名 200 探活。
+**没有任何一次**跑过「真实登录 → 真实 API → 真实读写」的完整链路。现有 `apps/web/e2e/*.spec.ts` 全部用
+`page.route` 伪造响应，验证的是前端渲染契约，不是真链路。本轮补齐。
+
+#### 环境（隔离，不碰生产、不碰原库）
+
+- 复制 `var/platform.db` → `/tmp/smoke/platform.db`，只在副本上重置管理员密码（argon2），原库零改动。
+- 真实后端：`uvicorn apps.api.app.main:create_app --factory`，`PLATFORM_DB_PATH` 指向副本库。
+- 真实前端：`next build` + `next start`，`NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000`。
+- 真实浏览器：Playwright + Chrome，无任何 `route.fulfill` 伪造。
+
+#### 结果
+
+| 层 | 用例数 | 结果 |
+| --- | --- | --- |
+| 后端真实 API 链路 | 21 | **21/21 通过**：建班→激活→入班→教师建课→送审→审核→发布→学生提交→批注→退班→报表/设置/列表 |
+| 后台页面遍历（真实登录后） | 17 页 | **17/17 HTTP 200、零控制台报错、零 5xx** |
+| 真实写操作（UI 触发） | 3 | 建学生账号（→ 库内账号 + 70 积分 + 审计 `student.created`）、建班级（→ 库内 `ui-class-*` + 审计 `classroom.created`）、保存内容安全策略 |
+
+#### 验证脚本自身踩的坑（均非产品缺陷）
+
+1. `getByLabel('初始密码')` 在「教师」和「学生」两个表单里都命中，`.last()` 填错框 → 浏览器原生校验拦住提交，
+   表现为「点按钮没反应」。改为 `form.locator('input[type=password]')` 精确限定表单后通过。
+2. 路径猜错：批注是 `/learning/submissions/{id}/annotate`（前缀 `/learning`）、审核队列是 `/courses/admin/review`、
+   设置是 `/settings`（无子路径）。
+3. 权限设计正确但测试没对齐：课程由管理员创建时教师不是作者，不能发布；任教要传 `teacher-<hash>` 的 userId 而非用户名；
+   新建班级默认 `paused`，发布前需 `open`。
+
+#### 结论
+
+后台主链路（账号/班级/课程/审核/学习提交/批注/退班/报表/设置）在真实数据上闭环成立。
+**仍未验证**：需要外部资源的图片/音乐/视频真实供应商出图、支付、以及生产库上的同等轮次（本轮用副本库，避免污染生产）。
