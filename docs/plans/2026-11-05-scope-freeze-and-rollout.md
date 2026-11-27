@@ -751,3 +751,14 @@ class_id = active_class_for_student(student_id) or user.class_id
 - 真浏览器 1440 / 390：课程页、灵感页、后台开户页全部 200、零控制台报错、零横向溢出；
   后台「添加学生账号（插班生）」表单确认渲染。
 - `/courses` 水合告警从根因处消除（会话不再在渲染期读），静态测试锁定该契约。
+
+#### 生产部署（2026-11-27）
+
+- rsync `apps/web/app/`(--delete)、`apps/web/src/`、`apps/api/app/` → 生产；预演无删除项。
+- `docker compose -p shaoerseaaicomcn build api enrichment web` 54 秒完成（node:22-slim 实际已缓存，无需重拉），
+  `up -d api web` 重建两容器；caddy 未启；磁盘 79% → 80%。
+- 外网验收：课程页（1440/390）、灵感页、后台开户页全部 200；零控制台报错、零横向溢出；
+  后台「添加学生账号（插班生）」表单在生产确认渲染；两个新 API 路由非 404（401 = 假令牌预期）。
+- 验收脚本踩坑：后台走独立会话过期机制（`session-expiry.ts`），只伪造 `/auth/me` 不够，
+  任何未伪造的 `/api/**` 返回真 401 都会被踢到 `?expired=1` 登录页 → 需通配伪造全部 `/api/**`。
+  这是验证脚本问题，非代码回归。
