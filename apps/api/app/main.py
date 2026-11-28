@@ -26,6 +26,7 @@ from .classrooms.routes import create_classroom_router
 from .projects.html_service import HtmlWorkspaceService, PostgresHtmlWorkspaceService
 from .projects.html_dispatcher import HtmlModelDispatcher
 from .agents.student_workspace import StudentAgentWorkspace
+from .agents.managed_chat import ManagedAgentChat
 from .agents.student_runner import StudentAgentRunner
 from .agents.student_routes import create_student_workspace_router
 from .projects.routes import create_project_router
@@ -231,12 +232,15 @@ def create_app(
                 instructions.append(tool.instruction)
         return instructions
 
-    application.include_router(create_agent_router(service, agent_tools, audit, agent_runtime or build_agent_runtime(gateway, approved_mcp_servers, enabled_skill_instructions), settings, classrooms, usage))
+    # 托管智能体（后台写提示词）与学生自建智能体共用同一张会话表：
+    # 两处必须拿同一个实例，否则同一个库文件被两个连接各写一半，历史记录会互相看不见。
+    agent_workspace = StudentAgentWorkspace(os.getenv("PLATFORM_DB_PATH"))
+    application.include_router(create_agent_router(service, agent_tools, audit, agent_runtime or build_agent_runtime(gateway, approved_mcp_servers, enabled_skill_instructions), settings, classrooms, usage, workspace=agent_workspace, chat=ManagedAgentChat(gateway)))
     application.include_router(create_polishing_router(service, gateway, agent_tools, audit, usage))
     application.include_router(create_media_router(service, media, models, usage, creative_assets, settings, calls, classrooms, media_queue, audit))
     application.include_router(create_classroom_router(service, classrooms, audit, staff_lifecycle))
     work_artifacts = WorkArtifactStore(os.getenv("WORK_ARTIFACT_STORAGE_PATH", "var/work-artifacts"))
-    application.include_router(create_student_workspace_router(service, agent_tools, StudentAgentWorkspace(os.getenv("PLATFORM_DB_PATH")), StudentAgentRunner(gateway, models, agent_tools, knowledge), models, creative_assets, work_artifacts, usage, settings, classrooms, media, media_queue, audit))
+    application.include_router(create_student_workspace_router(service, agent_tools, agent_workspace, StudentAgentRunner(gateway, models, agent_tools, knowledge), models, creative_assets, work_artifacts, usage, settings, classrooms, media, media_queue, audit))
     application.include_router(create_project_router(service, workspace, creative_assets, settings, classrooms, work_artifacts, usage))
     work_interactions = WorkInteractionStore(os.getenv("WORK_INTERACTION_STORAGE_PATH", "var/work-interactions"))
     deployments = DeploymentService(os.getenv("DEPLOYMENT_STORAGE_PATH", "var/deployments"))

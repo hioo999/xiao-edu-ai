@@ -18,12 +18,18 @@ class ManagedTool:
 
 @dataclass(frozen=True)
 class ManagedAgent:
+    """后台创建的智能体：能力完全由 instructions（提示词）决定。"""
+
     agent_id: str
     name: str
     capability: str
     grade_range: str
     published: bool
     organization_id: str | None = None
+    instructions: str = ""
+    description: str = ""
+    icon: str = "🤖"
+    sort_order: int = 0
 
 
 @dataclass(frozen=True)
@@ -51,7 +57,7 @@ class AgentCatalog:
                     "create table if not exists managed_tools (tool_id text primary key, kind text not null, name text not null, capabilities text not null, enabled integer not null, organization_id text, instruction text not null default '')"
                 )
                 connection.execute(
-                    "create table if not exists managed_agents (agent_id text primary key, name text not null, capability text not null, grade_range text not null, published integer not null, organization_id text)"
+                    "create table if not exists managed_agents (agent_id text primary key, name text not null, capability text not null, grade_range text not null, published integer not null, organization_id text, instructions text not null default '', description text not null default '', icon text not null default '🤖', sort_order integer not null default 0)"
                 )
                 connection.execute("create table if not exists student_agents (agent_id text primary key, organization_id text not null, owner_user_id text not null, name text not null, description text not null, category text not null, instructions text not null, provider_id text not null)")
                 tool_columns = {row[1] for row in connection.execute("pragma table_info(managed_tools)")}
@@ -62,13 +68,23 @@ class AgentCatalog:
                     connection.execute("alter table managed_tools add column instruction text not null default ''")
                 if "organization_id" not in agent_columns:
                     connection.execute("alter table managed_agents add column organization_id text")
+                # 提示词是「智能体」的核心字段；老库建表时还没有这几列，按 pragma 补齐，
+                # 否则升级后读取会直接抛 no such column。
+                for column, ddl in (
+                    ("instructions", "alter table managed_agents add column instructions text not null default ''"),
+                    ("description", "alter table managed_agents add column description text not null default ''"),
+                    ("icon", "alter table managed_agents add column icon text not null default '🤖'"),
+                    ("sort_order", "alter table managed_agents add column sort_order integer not null default 0"),
+                ):
+                    if column not in agent_columns:
+                        connection.execute(ddl)
                 self._tools = {
                     row[0]: ManagedTool(row[0], row[1], row[2], row[3], bool(row[4]), row[5], row[6])
                     for row in connection.execute("select tool_id, kind, name, capabilities, enabled, organization_id, instruction from managed_tools")
                 }
                 self._agents = {
-                    row[0]: ManagedAgent(row[0], row[1], row[2], row[3], bool(row[4]), row[5])
-                    for row in connection.execute("select agent_id, name, capability, grade_range, published, organization_id from managed_agents")
+                    row[0]: ManagedAgent(row[0], row[1], row[2], row[3], bool(row[4]), row[5], row[6], row[7], row[8], row[9])
+                    for row in connection.execute("select agent_id, name, capability, grade_range, published, organization_id, instructions, description, icon, sort_order from managed_agents")
                 }
                 self._student_agents = {
                     row[0]: StudentAgent(*row)
@@ -121,13 +137,16 @@ class AgentCatalog:
         if self._storage_path:
             with sqlite3.connect(self._storage_path) as connection:
                 connection.execute(
-                    "insert into managed_agents (agent_id, name, capability, grade_range, published, organization_id) values (?, ?, ?, ?, ?, ?) on conflict(agent_id) do update set name=excluded.name, capability=excluded.capability, grade_range=excluded.grade_range, published=excluded.published, organization_id=excluded.organization_id",
-                    (agent.agent_id, agent.name, agent.capability, agent.grade_range, int(agent.published), agent.organization_id),
+                    "insert into managed_agents (agent_id, name, capability, grade_range, published, organization_id, instructions, description, icon, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict(agent_id) do update set name=excluded.name, capability=excluded.capability, grade_range=excluded.grade_range, published=excluded.published, organization_id=excluded.organization_id, instructions=excluded.instructions, description=excluded.description, icon=excluded.icon, sort_order=excluded.sort_order",
+                    (agent.agent_id, agent.name, agent.capability, agent.grade_range, int(agent.published), agent.organization_id, agent.instructions, agent.description, agent.icon, agent.sort_order),
                 )
         return agent
 
     def list_agents(self, organization_id: str | None = None) -> list[ManagedAgent]:
-        return sorted((agent for agent in self._agents.values() if agent.organization_id in (None, organization_id)), key=lambda agent: agent.name)
+        return sorted(
+            (agent for agent in self._agents.values() if agent.organization_id in (None, organization_id)),
+            key=lambda agent: (agent.sort_order, agent.name),
+        )
 
     def delete_agent(self, agent_id: str) -> None:
         if agent_id not in self._agents:
@@ -149,7 +168,14 @@ class PostgresAgentCatalog(AgentCatalog):
         with self._connect_postgres() as connection, connection.cursor() as cursor:
             cursor.execute("create table if not exists runtime_managed_tools (tool_id text primary key, kind text not null, name text not null, capabilities text not null, enabled boolean not null, organization_id text, instruction text not null default '')")
             cursor.execute("alter table runtime_managed_tools add column if not exists instruction text not null default ''")
-            cursor.execute("create table if not exists runtime_managed_agents (agent_id text primary key, name text not null, capability text not null, grade_range text not null, published boolean not null, organization_id text)")
+            cursor.execute("create table if not exists runtime_managed_agents (agent_id text primary key, name text not null, capability text not null, grade_range text not null, published boolean not null, organization_id text, instructions text not null default '', description text not null default '', icon text not null default '🤖', sort_order integer not null default 0)")
+            for _column, ddl in (
+                ("instructions", "alter table runtime_managed_agents add column if not exists instructions text not null default ''"),
+                ("description", "alter table runtime_managed_agents add column if not exists description text not null default ''"),
+                ("icon", "alter table runtime_managed_agents add column if not exists icon text not null default '🤖'"),
+                ("sort_order", "alter table runtime_managed_agents add column if not exists sort_order integer not null default 0"),
+            ):
+                cursor.execute(ddl)
             cursor.execute("create table if not exists runtime_student_agents (agent_id text primary key, organization_id text not null, owner_user_id text not null, name text not null, description text not null, category text not null, instructions text not null, provider_id text not null)")
         self._refresh()
 
@@ -158,8 +184,8 @@ class PostgresAgentCatalog(AgentCatalog):
         with self._connect_postgres() as connection, connection.cursor() as cursor:
             cursor.execute("select tool_id, kind, name, capabilities, enabled, organization_id, instruction from runtime_managed_tools")
             self._tools = {str(row[0]): ManagedTool(str(row[0]), str(row[1]), str(row[2]), str(row[3]), bool(row[4]), row[5], str(row[6])) for row in cursor.fetchall()}
-            cursor.execute("select agent_id, name, capability, grade_range, published, organization_id from runtime_managed_agents")
-            self._agents = {str(row[0]): ManagedAgent(str(row[0]), str(row[1]), str(row[2]), str(row[3]), bool(row[4]), row[5]) for row in cursor.fetchall()}
+            cursor.execute("select agent_id, name, capability, grade_range, published, organization_id, instructions, description, icon, sort_order from runtime_managed_agents")
+            self._agents = {str(row[0]): ManagedAgent(str(row[0]), str(row[1]), str(row[2]), str(row[3]), bool(row[4]), row[5], str(row[6] or ""), str(row[7] or ""), str(row[8] or "🤖"), int(row[9] or 0)) for row in cursor.fetchall()}
             cursor.execute("select agent_id, organization_id, owner_user_id, name, description, category, instructions, provider_id from runtime_student_agents")
             self._student_agents = {str(row[0]): StudentAgent(*row) for row in cursor.fetchall()}
     def save(self, tool: ManagedTool) -> ManagedTool:
@@ -172,7 +198,7 @@ class PostgresAgentCatalog(AgentCatalog):
         with self._connect_postgres() as connection, connection.cursor() as cursor: cursor.execute("delete from runtime_managed_tools where tool_id = %s", (tool_id,))
     def save_agent(self, agent: ManagedAgent) -> ManagedAgent:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("insert into runtime_managed_agents values (%s,%s,%s,%s,%s,%s) on conflict(agent_id) do update set name=excluded.name,capability=excluded.capability,grade_range=excluded.grade_range,published=excluded.published,organization_id=excluded.organization_id", (agent.agent_id, agent.name, agent.capability, agent.grade_range, agent.published, agent.organization_id))
+            cursor.execute("insert into runtime_managed_agents (agent_id, name, capability, grade_range, published, organization_id, instructions, description, icon, sort_order) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) on conflict(agent_id) do update set name=excluded.name,capability=excluded.capability,grade_range=excluded.grade_range,published=excluded.published,organization_id=excluded.organization_id,instructions=excluded.instructions,description=excluded.description,icon=excluded.icon,sort_order=excluded.sort_order", (agent.agent_id, agent.name, agent.capability, agent.grade_range, agent.published, agent.organization_id, agent.instructions, agent.description, agent.icon, agent.sort_order))
         self._agents[agent.agent_id] = agent; return agent
     def list_agents(self, organization_id: str | None = None) -> list[ManagedAgent]: self._refresh(); return super().list_agents(organization_id)
     def delete_agent(self, agent_id: str) -> None:

@@ -776,11 +776,40 @@ export async function setUsageLimit(accessToken: string, metric: "text" | "image
 export async function modelCallSummary(accessToken: string): Promise<{ providerId: string; capability: string; outcome: string; count: number }[]> { const response = await fetch(apiUrl("/models/calls/summary"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取调用日志"); return (await response.json() as { calls: { providerId: string; capability: string; outcome: string; count: number }[] }).calls; }
 export interface ModelCallRecord { organization_id: string; provider_id: string; capability: string; outcome: string; created_at: string; }
 export async function listModelCalls(accessToken: string, filters: { offset?: number; limit?: number; providerId?: string; capability?: string; outcome?: string } = {}): Promise<ModelCallRecord[]> { const query = new URLSearchParams({ ...(filters.limit !== undefined ? { limit: String(filters.limit) } : {}), ...(filters.offset !== undefined ? { offset: String(filters.offset) } : {}), ...(filters.providerId ? { providerId: filters.providerId } : {}), ...(filters.capability ? { capability: filters.capability } : {}), ...(filters.outcome ? { outcome: filters.outcome } : {}) }); const response = await fetch(apiUrl(`/models/calls?${query.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取模型调用记录"); return (await response.json() as { calls: ModelCallRecord[] }).calls; }
-export interface ManagedAgent { agentId: string; name: string; capability: "text" | "image" | "video" | "music" | "html"; gradeRange: string; published: boolean; }
+export type AgentCapability = "text" | "image" | "video" | "music" | "html";
+export interface ManagedAgent {
+  agentId: string;
+  name: string;
+  capability: AgentCapability;
+  gradeRange: string;
+  published: boolean;
+  description: string;
+  icon: string;
+  sortOrder: number;
+  /** 只有管理员能拿到：后台设定的提示词就是智能体的全部能力来源。 */
+  instructions?: string;
+}
+export interface ManagedAgentMessage { role: "student" | "assistant"; text: string; capability?: string; html?: string }
+export interface ManagedAgentConversation { sessionId: string; agentId: string; title: string; createdAt: string; messages: ManagedAgentMessage[] }
 export async function listAgents(accessToken: string): Promise<ManagedAgent[]> { const response = await fetch(apiUrl("/agents"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取智能体列表"); return (await response.json() as { agents: ManagedAgent[] }).agents; }
+export async function getAgent(accessToken: string, agentId: string): Promise<ManagedAgent> {
+  // 走裸 fetch：platformRequest 会带上 body，而浏览器不允许 GET 带 body。
+  const response = await fetch(apiUrl(`/agents/${encodeURIComponent(agentId)}`), { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) throw new Error(response.status === 404 ? "这位智能体已经下线了。" : "智能体暂时打不开。");
+  return await response.json() as ManagedAgent;
+}
 export async function dispatchAgent(accessToken: string, payload: { agentId: string; prompt: string }): Promise<{ agentId: string; status: string; message: string }> { return await platformRequest<{ agentId: string; status: string; message: string }>("/agents/dispatch", accessToken, { ...payload, classroomOpen: true, featureEnabled: true, quotaAvailable: true, modelAvailable: true, modelRegion: "domestic", mcpApproved: true }); }
 export async function saveAgent(accessToken: string, agent: ManagedAgent): Promise<ManagedAgent> { return await platformRequest<ManagedAgent>("/agents", accessToken, agent); }
 export async function deleteAgent(accessToken: string, agentId: string): Promise<void> { const response = await fetch(apiUrl(`/agents/${encodeURIComponent(agentId)}`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("删除智能体失败"); }
+
+export async function listManagedAgentSessions(accessToken: string, agentId: string): Promise<ManagedAgentConversation[]> {
+  const response = await fetch(apiUrl(`/agents/${encodeURIComponent(agentId)}/sessions`), { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) throw new Error("无法读取对话记录");
+  return (await response.json() as { sessions: ManagedAgentConversation[] }).sessions;
+}
+export async function chatWithAgent(accessToken: string, agentId: string, payload: { text: string; sessionId?: string }): Promise<{ agent: ManagedAgent; conversation: ManagedAgentConversation; reply: string }> {
+  return await platformRequest(`/agents/${encodeURIComponent(agentId)}/chat`, accessToken, payload);
+}
 
 export async function uploadCourseMaterial(accessToken: string, courseId: string, file: File, lessonId?: string): Promise<CourseMaterial> {
   const body = new FormData();
