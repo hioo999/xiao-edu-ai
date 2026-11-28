@@ -841,5 +841,12 @@ Postgres 用 `add column if not exists`）。老库同 id 的旧记录没有提�
 「我的」空状态、模板填充、创建后面板自动切到新智能体、老链接重定向、390px 无横向溢出。
 学生自建智能体发消息 `POST /student-agents/sessions/{id}/messages` 打真实网关，假 key 返回中文 502（预期）。
 
-**未完成**：图片/视频/音乐三档目前只出文本（分镜、描述、歌词），不出图不出片；本地无真实模型 Key，
-真实回答只能在生产验证。站点 `favicon.ico` 404 是既存问题，与本次无关。
+**部署（2026-11-28 12:13）**：`rsync` 三处（`apps/web/app`、`apps/web/src`、`apps/api/app`）→
+`build api enrichment web` → `up -d api web`，未启 caddy。外网验收：`/` 200、`/agents` 200、
+`/agents/my` 200、`/api/health/ready` 200、`/agents/essay-coach` → **307** → `/agents?agent=essay-coach`；
+线上 CSS chunk 已含 `agent-hub`；只读 `pragma` 确认 `managed_agents` 10 列齐全（`instructions/description/icon/sort_order` 已补），
+当前 0 条记录，前台显示内置智能体；api 启动日志无异常。
+
+**未完成**：图片/视频/音乐三档目前只出文本（分镜、描述、歌词），不出图不出片。线上真实登录的
+「后台建 → 学生见 → 对话」还缺一次人工点击（本地已用副本库跑通全链路，线上未持有管理员/学生凭据）。
+站点 `favicon.ico` 404 是既存问题，与本次无关。
