@@ -135,3 +135,44 @@ def test_approve_rejects_a_course_that_was_never_submitted(tmp_path: Path) -> No
     assert client.post("/courses", headers=teacher_headers, json={"courseId": "cleared-course", "title": "被清空的课", "studentFlow": []}).status_code == 200
     blocked_cleared = client.post("/courses/cleared-course/review/approve", headers=admin_headers, json={"note": "照旧放行"})
     assert blocked_cleared.status_code == 422
+
+
+def test_teacher_can_replace_material_and_keep_lesson_binding(tmp_path: Path) -> None:
+    """替换课件换内容不换绑定：materialId 会变，lessonId 与所属课程不变。"""
+    service = AuthService({"teacher-001": UserRecord("teacher-001", "org-001", "teacher", hash_password("teacher-password"))})
+    client = TestClient(create_app(service, ProviderRegistry(SecretVault(Fernet.generate_key())), course_material_store=CourseMaterialStore(tmp_path)))
+    headers = {"Authorization": f"Bearer {client.post('/auth/login', json={'username': 'teacher-001', 'password': 'teacher-password'}).json()['accessToken']}"}
+    client.post("/courses", headers=headers, json={"courseId": "course-replace", "title": "替换课", "lessons": [{"lessonId": "lesson-1", "title": "第一课"}]})
+
+    created = client.post("/courses/course-replace/materials?lessonId=lesson-1", headers=headers, files={"file": ("v1.pdf", b"%PDF-1.7 first version", "application/pdf")})
+    assert created.status_code == 200
+    old_id = created.json()["materialId"]
+
+    replaced = client.put(f"/courses/materials/{old_id}", headers=headers, files={"file": ("v2.pdf", b"%PDF-1.7 second version", "application/pdf")})
+    assert replaced.status_code == 200
+    body = replaced.json()
+    assert body["filename"] == "v2.pdf"
+    assert body["lessonId"] == "lesson-1"
+    assert body["courseId"] == "course-replace"
+    assert body["materialId"] != old_id
+
+    listed = client.get("/courses/course-replace/materials", headers=headers).json()["materials"]
+    assert [item["filename"] for item in listed] == ["v2.pdf"]
+
+    # 旧记录已经不存在，再删就是 404，保证不会留两条同课时课件。
+    assert client.delete(f"/courses/materials/{old_id}", headers=headers).status_code == 404
+
+
+def test_replace_rejects_a_file_that_fails_validation(tmp_path: Path) -> None:
+    service = AuthService({"teacher-001": UserRecord("teacher-001", "org-001", "teacher", hash_password("teacher-password"))})
+    client = TestClient(create_app(service, ProviderRegistry(SecretVault(Fernet.generate_key())), course_material_store=CourseMaterialStore(tmp_path)))
+    headers = {"Authorization": f"Bearer {client.post('/auth/login', json={'username': 'teacher-001', 'password': 'teacher-password'}).json()['accessToken']}"}
+    client.post("/courses", headers=headers, json={"courseId": "course-bad", "title": "校验课"})
+    created = client.post("/courses/course-bad/materials", headers=headers, files={"file": ("ok.pdf", b"%PDF-1.7 ok", "application/pdf")})
+
+    rejected = client.put(f"/courses/materials/{created.json()['materialId']}", headers=headers, files={"file": ("virus.exe", b"MZ binary", "application/octet-stream")})
+
+    assert rejected.status_code == 422
+    # 失败时不删旧文件：列表里仍然是原来那份。
+    listed = client.get("/courses/course-bad/materials", headers=headers).json()["materials"]
+    assert [item["filename"] for item in listed] == ["ok.pdf"]

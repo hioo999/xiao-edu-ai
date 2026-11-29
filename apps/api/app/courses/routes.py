@@ -418,6 +418,41 @@ def create_course_router(auth_service: AuthService, material_store: CourseMateri
                 raise HTTPException(status_code=404, detail="course material not found") from exc
         return Response(content, media_type=material.content_type, headers={"Content-Disposition": f'attachment; filename="{material.filename}"'})
 
+    @router.put("/materials/{material_id}")
+    async def replace_material(material_id: str, file: UploadFile = File(...), session: SessionContext = Depends(teacher_dependency)) -> dict[str, object]:
+        """用新文件替换课件内容，保留所属课程与课时绑定。
+
+        没有这个接口时，老师改一版课件只能「删掉重传」，课时绑定一起丢，
+        学生那边还会先看到课件消失、再看到重新出现。
+        """
+        filename = file.filename or "course-material"
+        content = await file.read()
+        try:
+            validate_course_material(filename, content)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        try:
+            scan_upload(upload_scanner, content)
+        except UnsafeUploadError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        with (staff_lifecycle.lock if staff_lifecycle else nullcontext()):
+            if staff_lifecycle:
+                staff_lifecycle.require_active_session(session)
+            try:
+                previous = material_store.get(material_id, session.organization_id)
+                checked_course(previous.course_id, session, write=True)
+            except (KeyError, PermissionError) as exc:
+                raise HTTPException(status_code=404, detail="course material not found") from exc
+            replacement = material_store.save(previous.course_id, session.organization_id, filename, file.content_type or "", content, previous.lesson_id)
+            # 先写新的再删旧的：中途失败最多留一份多余文件，不会出现「旧删了新的没写成」。
+            try:
+                material_store.delete(material_id, session.organization_id)
+            except (KeyError, OSError):
+                pass
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="course.material_replaced", target_type="course_material", target_id=replacement.material_id)
+        return material_payload(replacement)
+
     @router.delete("/materials/{material_id}")
     def delete_material(material_id: str, session: SessionContext = Depends(teacher_dependency)) -> dict[str, str]:
         with (staff_lifecycle.lock if staff_lifecycle else nullcontext()):

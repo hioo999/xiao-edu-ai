@@ -10,7 +10,7 @@ from apps.api.app.core.scanning import UnsafeUploadError, build_upload_scanner, 
 from apps.api.app.projects.artifact_storage import WorkArtifactStore
 
 from .catalog import InspirationCatalog
-from .models import InspirationCase
+from .models import InspirationCase, is_visible_to
 from .recommender import recommend_cases
 
 
@@ -31,7 +31,7 @@ class FavoriteRequest(BaseModel):
 
 
 def case_payload(case: InspirationCase, *, favorite: bool = False) -> dict[str, object]:
-    return {"caseId": case.case_id, "title": case.title, "gradeRange": list(case.grade_range), "interests": sorted(case.interests), "difficulty": case.difficulty, "durationMinutes": case.duration_minutes, "prompt": case.prompt, "capability": case.capability, "favorite": favorite, "attachmentId": case.attachment_id, "attachmentFilename": case.attachment_filename}
+    return {"caseId": case.case_id, "title": case.title, "gradeRange": list(case.grade_range), "interests": sorted(case.interests), "difficulty": case.difficulty, "durationMinutes": case.duration_minutes, "prompt": case.prompt, "capability": case.capability, "favorite": favorite, "attachmentId": case.attachment_id, "attachmentFilename": case.attachment_filename, "organizationIds": sorted(case.approved_organization_ids)}
 
 
 def create_inspiration_router(auth_service: AuthService, catalog: InspirationCatalog, audit_log: AuditLog | None = None, artifact_store: WorkArtifactStore | None = None) -> APIRouter:
@@ -58,6 +58,41 @@ def create_inspiration_router(auth_service: AuthService, catalog: InspirationCat
         case = catalog.create(title=request.title.strip(), grade_range=(request.gradeMin, request.gradeMax), interests={item.strip() for item in request.interests if item.strip()}, difficulty=request.difficulty, duration_minutes=request.durationMinutes, prompt=request.prompt.strip(), capability=request.capability, organization_ids=organizations)
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="inspiration.saved", target_type="inspiration_case", target_id=case.case_id)
+        return case_payload(case)
+
+    @router.get("/manage")
+    def list_manageable(session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
+        """后台管理列表：平台管理员看全部，其他人只看本机构可见的。"""
+        cases = catalog.list_manageable(session.organization_id, everything=session.role == "platform_admin")
+        return {"cases": [case_payload(case) for case in cases]}
+
+    @router.put("/{case_id}")
+    def update_case(case_id: str, request: InspirationCaseRequest, session: SessionContext = Depends(admin_dependency)) -> dict[str, object]:
+        """改灵感卡内容。附件不在这个接口里换，避免一次提交丢掉已上传的素材。"""
+        existing = catalog.get(case_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="inspiration case not found")
+        if session.role != "platform_admin" and not is_visible_to(existing, session.organization_id):
+            raise HTTPException(status_code=404, detail="inspiration case not found")
+        if request.gradeMin > request.gradeMax:
+            raise HTTPException(status_code=422, detail="grade range is invalid")
+        # 归属只允许平台管理员改；机构管理员改不动别的机构的卡，也不该改可见范围。
+        organizations = existing.approved_organization_ids
+        if session.role == "platform_admin" and request.organizationIds:
+            organizations = set(request.organizationIds)
+        case = catalog.save(replace(
+            existing,
+            title=request.title.strip(),
+            grade_range=(request.gradeMin, request.gradeMax),
+            interests={item.strip() for item in request.interests if item.strip()},
+            difficulty=request.difficulty,
+            duration_minutes=request.durationMinutes,
+            prompt=request.prompt.strip(),
+            capability=request.capability,
+            approved_organization_ids=organizations,
+        ))
+        if audit_log:
+            audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="inspiration.updated", target_type="inspiration_case", target_id=case.case_id)
         return case_payload(case)
 
     @router.post("/import")

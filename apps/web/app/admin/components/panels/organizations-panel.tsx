@@ -10,8 +10,10 @@ import {
   currentSession,
   grantStudentCredits,
   studentCreditDetail,
+  listProvisionBatches,
   listStudents,
   ManagedStudent,
+  ProvisionBatch,
   ProvisionedStudent,
   provisionStudents,
   resetStudentPassword,
@@ -30,6 +32,7 @@ export function AccountBatchPanel() {
   const [batchId, setBatchId] = useState("");
   const [batchCreatedAt, setBatchCreatedAt] = useState("");
   const [managed, setManaged] = useState<ManagedStudent[]>([]);
+  const [batches, setBatches] = useState<ProvisionBatch[]>([]);
   const [search, setSearch] = useState("");
   const [filterClassId, setFilterClassId] = useState("");
   const [filterState, setFilterState] = useState<"all" | "enabled" | "disabled" | "expired">("all");
@@ -50,7 +53,14 @@ export function AccountBatchPanel() {
     }));
   }
 
+  async function refreshBatches() {
+    const session = currentSession();
+    if (!session) return;
+    try { setBatches(await listProvisionBatches(session.accessToken, session.organizationId)); } catch { setBatches([]); }
+  }
+
   useEffect(() => { void refresh().catch(() => setStatus("无法读取学生账号。")); }, [search, filterClassId, filterState]);
+  useEffect(() => { void refreshBatches(); }, []);
   const accountStats = { total: managed.length, enabled: managed.filter((student) => student.enabled && !student.expired).length, disabled: managed.filter((student) => !student.enabled).length, expired: managed.filter((student) => student.expired).length };
 
   function downloadCredentials() {
@@ -68,11 +78,14 @@ export function AccountBatchPanel() {
     const session = currentSession();
     if (!session) return setStatus("请先登录平台管理员账号。");
     try {
-      setStudents(await provisionStudents(session.accessToken, session.organizationId, { prefix, count, classId, initialPassword: password, initialCredits, ...(batchExpiry ? { expiresAt: new Date(batchExpiry).toISOString() } : {}) }));
-      setBatchId(`STU-${new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14)}`);
-      setBatchCreatedAt(new Date().toLocaleString("zh-CN", { hour12: false }));
+      const result = await provisionStudents(session.accessToken, session.organizationId, { prefix, count, classId, initialPassword: password, initialCredits, ...(batchExpiry ? { expiresAt: new Date(batchExpiry).toISOString() } : {}) });
+      setStudents(result.students);
+      setBatchId(result.batch?.batchId ?? `STU-${Date.now()}`);
+      setBatchCreatedAt(result.batch ? new Date(result.batch.createdAt).toLocaleString("zh-CN", { hour12: false }) : new Date().toLocaleString("zh-CN", { hour12: false }));
       await refresh();
-      setStatus("学生账号已生成。请下载或安全地发放下方的初始凭据。");
+      await refreshBatches();
+      const skipped = count - result.students.length;
+      setStatus(`学生账号已生成：请求 ${count} 个，成功 ${result.students.length} 个${skipped > 0 ? `，跳过 ${skipped} 个（前缀命名与现有账号冲突）` : ""}。请下载或安全地发放下方的初始凭据。`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "生成账号失败。");
     }
@@ -138,6 +151,48 @@ export function AccountBatchPanel() {
     }
   }
 
+  /** 分发记录：每一批的请求数、成功数、被跳过数与实际账号都在这里。 */
+  const batchColumns: Array<DataTableColumn<ProvisionBatch>> = [
+    {
+      key: "batch",
+      header: "批次 / 时间",
+      size: "minmax(0,1.6fr)",
+      render: (row) => (
+        <span>
+          <strong style={{ fontWeight: 500 }}>{row.batchId}</strong>
+          <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 12 }}>{new Date(row.createdAt).toLocaleString("zh-CN", { hour12: false })}</small>
+        </span>
+      ),
+    },
+    { key: "class", header: "班级 / 前缀", size: "minmax(0,1fr)", render: (row) => `${row.classId || "未填"} · ${row.prefix}` },
+    {
+      key: "count",
+      header: "请求 / 成功 / 跳过",
+      size: "minmax(0,1.2fr)",
+      render: (row) => {
+        const skipped = Math.max(row.requested - row.created, 0);
+        return (
+          <span>
+            {row.requested} / {row.created} / {skipped}
+            {skipped > 0 && <small style={{ display: "block", color: "var(--adm-label-2)", fontSize: 12 }}>重名冲突，生成器自动跳过</small>}
+          </span>
+        );
+      },
+    },
+    { key: "operator", header: "操作者", size: "minmax(0,.9fr)", render: (row) => row.operatorId },
+    {
+      key: "accounts",
+      header: "本批账号",
+      size: "minmax(0,1.6fr)",
+      render: (row) => (
+        <span title={row.usernames.join("、")}>
+          {row.usernames.slice(0, 4).join("、")}
+          {row.usernames.length > 4 ? ` 等 ${row.usernames.length} 个` : ""}
+        </span>
+      ),
+    },
+  ];
+
   const columns: Array<DataTableColumn<ManagedStudent>> = [
     { key: "username", header: "学生账号", size: "minmax(0,1fr)", render: (row) => row.username },
     {
@@ -187,6 +242,20 @@ export function AccountBatchPanel() {
           <label>班级筛选<input value={filterClassId} onChange={(event) => setFilterClassId(event.target.value)} placeholder="例如 class-001" /></label>
           <label>状态筛选<select value={filterState} onChange={(event) => setFilterState(event.target.value as typeof filterState)}><option value="all">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option><option value="expired">已过期</option></select></label>
         </div>
+      </AdminSection>
+      <AdminSection
+        title="分发记录"
+        description="最近 20 批账号生成记录，含请求数、实际成功数与被跳过的数量；页面刷新后仍可回查。"
+        toolbar={<button className="admin-secondary-button" type="button" onClick={() => void refreshBatches()}>刷新</button>}
+      >
+        <DataTable
+          rows={batches}
+          columns={batchColumns}
+          rowKey={(row) => row.batchId}
+          pageSize={8}
+          rowActionsLabel="账号分发记录"
+          empty={<><strong>还没有分发记录</strong><span>用上面的表单生成一批账号后，这里会留下批次号、时间与成功的账号。</span></>}
+        />
       </AdminSection>
       <div className="admin-metrics">
         <article><span>当前结果</span><strong>{accountStats.total}</strong><p>个账号</p></article>

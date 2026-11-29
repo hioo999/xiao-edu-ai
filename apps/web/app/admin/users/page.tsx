@@ -10,6 +10,7 @@ import { useTabFromQuery } from "../components/use-query-tab";
 import { AccountBatchPanel } from "../components/panels/organizations-panel";
 import {
   createStaff,
+  createStaffBatch,
   createStudentAccount,
   currentSession,
   listStaff,
@@ -55,6 +56,12 @@ export default function UsersAdminPage() {
   const [newPassword, setNewPassword] = useState("");
   const [expiryDraft, setExpiryDraft] = useState<string | null>(null);
   const [confirmDisable, setConfirmDisable] = useState(false);
+  /** 批量建老师：开学前一个年级十来位老师，逐个填表太低效。 */
+  const [staffBatchPrefix, setStaffBatchPrefix] = useState("teacher");
+  const [staffBatchCount, setStaffBatchCount] = useState(5);
+  const [staffBatchPassword, setStaffBatchPassword] = useState("");
+  const [staffBatchBusy, setStaffBatchBusy] = useState(false);
+  const [staffBatchResult, setStaffBatchResult] = useState<{ staff: Array<{ username: string; initialPassword: string }>; failed: Array<{ username: string; reason: string }> } | null>(null);
   const managedStaff = staff.find(item => item.username === managedUsername);
   const toast = useAdminToast();
 
@@ -140,6 +147,40 @@ export default function UsersAdminPage() {
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "创建教师账号失败。");
     }
+  }
+
+  async function createTeacherBatch(event: FormEvent) {
+    event.preventDefault();
+    if (!session) return;
+    if (staffBatchPassword.length < 8) return setStatus("批量创建老师的初始密码不少于 8 位。");
+    setStaffBatchBusy(true);
+    setStatus("");
+    try {
+      const result = await createStaffBatch(session.accessToken, session.organizationId, {
+        prefix: staffBatchPrefix.trim(),
+        count: staffBatchCount,
+        password: staffBatchPassword,
+        role: staffRole,
+        expiresAt: staffExpiry ? new Date(staffExpiry).toISOString() : null,
+      });
+      setStaffBatchResult({ staff: result.staff, failed: result.failed });
+      toast.show(`已创建 ${result.staff.length} 位${staffRole === "teacher" ? "教师" : "机构管理员"}账号`);
+      await refresh();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "批量创建老师失败。");
+    } finally {
+      setStaffBatchBusy(false);
+    }
+  }
+
+  function downloadStaffCredentials() {
+    if (!staffBatchResult?.staff.length) return;
+    const csv = ["账号,角色,初始密码", ...staffBatchResult.staff.map((item) => [item.username, staffRole === "teacher" ? "教师" : "机构管理员", item.initialPassword].map((value) => `"${value.replaceAll('"', '""')}"`).join(","))].join("\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+    link.download = `教师初始凭据-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
   }
 
   async function bulkSetEnabled(enabled: boolean) {
@@ -247,6 +288,21 @@ export default function UsersAdminPage() {
               <label>截止时间（可选）<input type="datetime-local" value={staffExpiry} onChange={(event) => setStaffExpiry(event.target.value)} /></label>
               <div className="admin-wide-field"><button className="admin-primary-button" type="submit">创建账号</button></div>
             </form>
+            <form className="settings-form" onSubmit={createTeacherBatch} style={{ marginTop: 18, paddingTop: 18, borderTop: "1px solid var(--adm-separator)" }}>
+              <label>批量前缀<input value={staffBatchPrefix} onChange={(event) => setStaffBatchPrefix(event.target.value)} placeholder="teacher" required /></label>
+              <label>数量<input type="number" min={1} max={50} value={staffBatchCount} onChange={(event) => setStaffBatchCount(Number(event.target.value) || 1)} required /></label>
+              <label>统一初始密码<input type="password" minLength={8} value={staffBatchPassword} onChange={(event) => setStaffBatchPassword(event.target.value)} placeholder="不少于 8 位" required /></label>
+              <label>沿用上面选择的角色与截止时间<small style={{ color: "var(--adm-label-2)" }}>角色、截止时间与单个创建共用同一组输入。</small></label>
+              <div className="admin-wide-field"><button className="admin-primary-button" type="submit" disabled={staffBatchBusy}>{staffBatchBusy ? "正在创建…" : "批量创建老师"}</button></div>
+            </form>
+            {staffBatchResult && (
+              <div className="admin-feedback">
+                <strong>本批已创建 {staffBatchResult.staff.length} 个账号</strong>
+                {staffBatchResult.failed.length > 0 && `，${staffBatchResult.failed.length} 个失败：${staffBatchResult.failed.map((item) => `${item.username}（${item.reason}）`).join("、")}`}
+                。初始密码只在这里显示一次。
+                <button type="button" onClick={downloadStaffCredentials}>下载本批凭据 CSV</button>
+              </div>
+            )}
           </AdminSection>
           <AdminSection title="添加学生账号（插班生）" description="单个补建账号，用户名自己定；班级留空则先建账号，之后再进班级加入。">
             <form className="settings-form" onSubmit={createStudent}>

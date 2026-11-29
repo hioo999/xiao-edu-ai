@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .auth.routes import create_auth_router
+from .auth.provision_batches import PostgresProvisionBatchStore, ProvisionBatchStore
 from .auth.provisioning_routes import create_provisioning_router
 from .auth.staff_lifecycle import StaffLifecycle
 from .auth.staff_routes import create_staff_router
@@ -93,6 +94,7 @@ def create_app(
     settings_store: SettingsStore | None = None,
     inspiration_catalog: InspirationCatalog | None = None,
     agent_runtime: AgentRuntime | None = None,
+    provision_batch_store: ProvisionBatchStore | None = None,
 ) -> FastAPI:
     configure_structured_logging()
     deployment_storage = deployment_storage_from_env()
@@ -214,7 +216,8 @@ def create_app(
         return response
     application.include_router(create_auth_router(service), prefix="/auth")
     staff_lifecycle = StaffLifecycle(service, classrooms, courses, audit)
-    application.include_router(create_provisioning_router(service, audit, classrooms, staff_lifecycle, usage, media))
+    provision_batches = provision_batch_store or (PostgresProvisionBatchStore(deployment_storage.database_url) if deployment_storage.mode == "postgres" and deployment_storage.database_url else ProvisionBatchStore(os.getenv("PLATFORM_DB_PATH")))
+    application.include_router(create_provisioning_router(service, audit, classrooms, staff_lifecycle, usage, media, provision_batches))
     application.include_router(create_staff_router(service, staff_lifecycle, audit))
     application.include_router(create_model_router(service, models, gateway, audit, calls, settings, usage, classrooms, knowledge, courses))
     def approved_mcp_servers(organization_id: str) -> list[McpServer]:

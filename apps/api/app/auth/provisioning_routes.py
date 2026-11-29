@@ -8,6 +8,7 @@ from .service import AuthService, SessionContext
 from apps.api.app.audit.service import AuditLog
 from apps.api.app.classrooms.assistance import AssistanceManager
 from .access import TeachingAccess
+from .provision_batches import ProvisionBatchStore
 from .staff_lifecycle import StaffLifecycle, normalize_account_expiry
 from apps.api.app.usage.service import UsageLedger
 from apps.api.app.media.jobs import MediaJobLedger, JobState
@@ -49,6 +50,14 @@ class StaffAccountRequest(BaseModel):
     expiresAt: datetime | None = None
 
 
+class StaffBatchRequest(BaseModel):
+    prefix: str = Field(min_length=1, max_length=32)
+    count: int = Field(ge=1, le=50)
+    password: str = Field(min_length=8, max_length=120)
+    role: str = "teacher"
+    expiresAt: datetime | None = None
+
+
 class BulkAccountStateRequest(BaseModel):
     usernames: list[str]
     enabled: bool
@@ -59,7 +68,7 @@ class BulkAccountExpiryRequest(BaseModel):
     expiresAt: datetime | None = None
 
 
-def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, staff_lifecycle: StaffLifecycle | None = None, usage: UsageLedger | None = None, media: MediaJobLedger | None = None) -> APIRouter:
+def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | None = None, classrooms: AssistanceManager | None = None, staff_lifecycle: StaffLifecycle | None = None, usage: UsageLedger | None = None, media: MediaJobLedger | None = None, provision_batches: ProvisionBatchStore | None = None) -> APIRouter:
     router = APIRouter(prefix="/organizations", tags=["students"])
     session_dependency = require_session(auth_service)
     staff_dependency = require_role(
@@ -143,6 +152,41 @@ def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | 
             audit_log.record(organization_id=organization_id, actor_id=session.user_id, action="staff.created", target_type="staff", target_id=request.username)
         return {"username": request.username.strip(), "userId": user.user_id, "role": user.role, "expiresAt": user.expires_at.isoformat() if user.expires_at else None}
 
+    @router.post("/{organization_id}/staff/batch")
+    def batch_create_staff(organization_id: str, request: StaffBatchRequest, session: SessionContext = Depends(account_admin_dependency)) -> dict[str, object]:
+        """一次建多位老师：前缀 + 序号，撞名自动跳过，逐个返回成功与失败原因。
+
+        原先批量只有学生账号，老师要一个一个填表单；开学前给一个年级配十位老师，
+        管理员得重复十次同样的操作。
+        """
+        if session.role != "platform_admin" and session.organization_id != organization_id:
+            raise HTTPException(status_code=403, detail="organization access denied")
+        if request.role not in {"teacher", "organization_admin"}:
+            raise HTTPException(status_code=422, detail="unsupported staff role")
+        expires_at = normalize_account_expiry(request.expiresAt)
+        existing = {username for username, _ in auth_service.users_for_organization(organization_id)}
+        created: list[dict[str, object]] = []
+        failed: list[dict[str, str]] = []
+        serial = 1
+        while len(created) < request.count:
+            username = f"{request.prefix.strip()}-{serial:02d}"
+            serial += 1
+            if username in existing:
+                if serial > request.count + 200:
+                    failed.append({"username": username, "reason": "连续撞名过多，请换一个前缀"})
+                    break
+                continue
+            try:
+                user = auth_service.create_staff_user(username=username, password=request.password, organization_id=organization_id, role=request.role, expires_at=expires_at)
+            except ValueError as exc:
+                failed.append({"username": username, "reason": str(exc)})
+                continue
+            existing.add(username)
+            created.append({"username": username, "userId": user.user_id, "role": user.role, "initialPassword": request.password})
+        if audit_log:
+            audit_log.record(organization_id=organization_id, actor_id=session.user_id, action="staff.batch_created", target_type="organization", target_id=organization_id)
+        return {"staff": created, "failed": failed, "requested": request.count}
+
     @router.post("/{organization_id}/accounts/bulk-state")
     def bulk_account_state(organization_id: str, request: BulkAccountStateRequest, session: SessionContext = Depends(account_admin_dependency)) -> dict[str, int]:
         if session.role != "platform_admin" and session.organization_id != organization_id:
@@ -219,7 +263,7 @@ def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | 
         organization_id: str,
         request: BatchProvisionRequest,
         session: SessionContext = Depends(staff_dependency),
-    ) -> dict[str, list[dict[str, str | int]]]:
+    ) -> dict[str, object]:
         if session.role != "platform_admin" and session.organization_id != organization_id:
             raise HTTPException(status_code=403, detail="organization access denied")
         if session.role == "teacher":
@@ -241,6 +285,20 @@ def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | 
                 usage.record_initial_grant("student", student.username, "credits", request.initialCredits, actor_id=session.user_id)
         if audit_log:
             audit_log.record(organization_id=organization_id, actor_id=session.user_id, action="students.provisioned", target_type="classroom", target_id=request.classId)
+        # 记录这一批：请求数、实际写入数、班级、操作者、初始积分与有效期。
+        # 少了这一条，页面刷新后「昨天开了几个、为什么少了两个」就再也查不到。
+        batch = None
+        if provision_batches is not None:
+            batch = provision_batches.record(
+                organization_id=organization_id,
+                operator_id=session.user_id,
+                prefix=request.prefix,
+                class_id=request.classId,
+                requested=request.count,
+                usernames=[student.username for student in students],
+                initial_credits=request.initialCredits,
+                expires_at=expires_at.isoformat() if expires_at else None,
+            )
         return {
             "students": [
                 {
@@ -250,8 +308,18 @@ def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | 
                     "initialCredits": request.initialCredits,
                 }
                 for student in students
-            ]
+            ],
+            "batch": batch,
         }
+
+    @router.get("/{organization_id}/provision-batches")
+    def list_provision_batches(organization_id: str, limit: int = Query(default=20, ge=1, le=100), session: SessionContext = Depends(account_admin_dependency)) -> dict[str, object]:
+        """账号分发记录：按时间倒序，带每批实际写入的账号名。"""
+        if session.role != "platform_admin" and session.organization_id != organization_id:
+            raise HTTPException(status_code=403, detail="organization access denied")
+        if provision_batches is None:
+            return {"batches": []}
+        return {"batches": provision_batches.list_for_organization(organization_id, limit)}
 
     @router.get("/{organization_id}/students")
     def list_students(

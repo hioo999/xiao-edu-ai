@@ -105,6 +105,19 @@ class InspirationCatalog:
     def list_visible(self, organization_id: str) -> list[InspirationCase]:
         return sorted((case for case in self._cases.values() if is_visible_to(case, organization_id)), key=lambda item: item.case_id)
 
+    def get(self, case_id: str) -> InspirationCase | None:
+        return self._cases.get(case_id)
+
+    def list_manageable(self, organization_id: str, *, everything: bool = False) -> list[InspirationCase]:
+        """管理员视角：``everything`` 为真时给平台管理员看全部（含未挂机构的）。
+
+        学生端的 ``list_visible`` 会按机构过滤，平台管理员在后台却看不到自己刚发的
+        平台级灵感卡，等于发完就丢；所以管理列表单独走这条。
+        """
+        if everything:
+            return sorted(self._cases.values(), key=lambda item: item.case_id)
+        return self.list_visible(organization_id)
+
     def favorite(self, case_id: str, user_id: str, organization_id: str, enabled: bool) -> None:
         if case_id not in self._cases or not is_visible_to(self._cases[case_id], organization_id):
             raise KeyError(case_id)
@@ -164,6 +177,8 @@ class PostgresInspirationCatalog(InspirationCatalog):
         self._cases[case.case_id] = case
         return case
     def list_visible(self, organization_id: str) -> list[InspirationCase]: self._refresh(); return super().list_visible(organization_id)
+    def get(self, case_id: str) -> InspirationCase | None: self._refresh(); return super().get(case_id)
+    def list_manageable(self, organization_id: str, *, everything: bool = False) -> list[InspirationCase]: self._refresh(); return super().list_manageable(organization_id, everything=everything)
     def _seed_batch_applied(self, seed_key: str) -> bool:
         if seed_key in self._seeded_batches:
             return True

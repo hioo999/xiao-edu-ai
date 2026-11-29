@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 
 import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
@@ -25,6 +25,7 @@ import {
   CourseMaterial,
   CourseVersionSummary,
   publishCourse,
+  replaceCourseMaterial,
   restoreCourseVersion,
   reviewCourse,
   saveCourse,
@@ -123,6 +124,10 @@ export default function CoursesAdminPage() {
   const [versions, setVersions] = useState<CourseVersionSummary[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [confirmPurgeCourse, setConfirmPurgeCourse] = useState<ManagedCourse | null>(null);
+  /** 替换课件：点行内「替换」再选文件，选完立即上传，不弹抽屉。 */
+  const [replacing, setReplacing] = useState<CourseMaterial | null>(null);
+  const [replaceBusy, setReplaceBusy] = useState(false);
+  const replaceInput = useRef<HTMLInputElement>(null);
   const toast = useAdminToast();
   const confirm = useConfirm();
 
@@ -426,6 +431,33 @@ export default function CoursesAdminPage() {
     }
   }
 
+  function pickReplacement(material: CourseMaterial) {
+    setReplacing(material);
+    if (replaceInput.current) {
+      replaceInput.current.value = "";
+      replaceInput.current.click();
+    }
+  }
+
+  async function submitReplacement(event: ChangeEvent<HTMLInputElement>) {
+    const session = currentSession();
+    const file = event.target.files?.[0];
+    if (!session || !file || !replacing) return;
+    if (file.size > MAX_BYTES) { setStatus(`文件超过 ${formatSize(MAX_BYTES)}，请压缩后再传。`); return; }
+    setReplaceBusy(true);
+    setStatus("");
+    try {
+      const saved = await replaceCourseMaterial(session.accessToken, replacing.materialId, file);
+      setMaterials((items) => items.map((item) => item.materialId === replacing.materialId ? saved : item));
+      toast.show(`已替换为「${saved.filename}」，课时绑定保持不变`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "课件替换失败。");
+    } finally {
+      setReplaceBusy(false);
+      setReplacing(null);
+    }
+  }
+
   const materialColumns: Array<DataTableColumn<CourseMaterial>> = [
     {
       key: "filename",
@@ -438,11 +470,12 @@ export default function CoursesAdminPage() {
     {
       key: "actions",
       header: "操作",
-      size: "132px",
+      size: "196px",
       end: true,
       render: (row) => (
         <>
           <button type="button" onClick={() => void downloadMaterial(row)}>下载</button>
+          <button type="button" disabled={replaceBusy} onClick={() => pickReplacement(row)}>替换</button>
           <button type="button" className="is-danger" onClick={() => remove(row)}>删除</button>
         </>
       ),
@@ -621,6 +654,9 @@ export default function CoursesAdminPage() {
           </AdminSection>
         )}
       </AdminPageLayout>
+
+      {/* 替换课件用的隐藏文件选择框：行内点「替换」直接弹系统选择器。 */}
+      <input ref={replaceInput} type="file" accept={ACCEPTED} hidden onChange={(event) => void submitReplacement(event)} />
 
       <Drawer
         open={uploadOpen}

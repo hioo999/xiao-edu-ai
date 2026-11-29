@@ -16,6 +16,7 @@ const MODERATION_PAGE = "../app/admin/moderation/page.tsx";
 const SHOWCASE_PAGE = "../app/admin/showcase/page.tsx";
 const QUOTAS_PANEL = "../app/admin/components/panels/quotas-panel.tsx";
 const ASSETS_PANEL = "../app/admin/components/panels/assets-panel.tsx";
+const TRASH_PANEL = "../app/admin/components/panels/work-trash-panel.tsx";
 const API_CLIENT = "../src/api-client.ts";
 const AUDIT_PANEL = "../app/admin/components/panels/audit-panel.tsx";
 const USERS_PAGE = "../app/admin/users/page.tsx";
@@ -182,11 +183,16 @@ test("trash and model call logs page forward instead of stopping at one batch", 
   assert.match(client, /limit: String\(filters.limit \?\? 200\)/);
   assert.match(client, /filters: \{ offset\?: number; limit\?: number; providerId\?/);
 
-  const assets = await readFile(new URL(ASSETS_PANEL, import.meta.url), "utf8");
-  assert.match(assets, /const TRASH_PAGE = 200/);
-  assert.match(assets, /加载更多已删除作品/);
+  // 回收站从「批量导入」搬到了独立面板，入口挂在作品库的第三个 tab。
+  const trash = await readFile(new URL(TRASH_PANEL, import.meta.url), "utf8");
+  assert.match(trash, /const TRASH_PAGE = 200/);
+  assert.match(trash, /加载更多已删除作品/);
   // 旧文案把 200 说成「一次最多显示」，现在能翻了。
-  assert.doesNotMatch(assets, /回收站一次最多显示 200 件/);
+  assert.doesNotMatch(trash, /回收站一次最多显示 200 件/);
+
+  const showcase = await readFile(new URL(SHOWCASE_PAGE, import.meta.url), "utf8");
+  assert.match(showcase, /WorkTrashPanel/);
+  assert.match(showcase, /value: "trash", label: "回收站"/);
 
   const providers = await readFile(new URL(PROVIDERS_PAGE, import.meta.url), "utf8");
   assert.match(providers, /const CALL_PAGE = 100/);

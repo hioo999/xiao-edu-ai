@@ -6,6 +6,7 @@ import { AdminPageLayout, AdminSection } from "../components/admin-page-layout";
 import { Drawer, Tabs, useAdminToast, useConfirm } from "../components/admin-ui-kit";
 import { DataTable, type DataTableColumn } from "../components/data-table";
 import { AssetsImportPanel } from "../components/panels/assets-panel";
+import { WorkTrashPanel } from "../components/panels/work-trash-panel";
 import { useQueryValue, useTabFromQuery } from "../components/use-query-tab";
 import { batchReviewWorks, CreativeWork, WORK_PURPOSES, WORK_SUBJECTS, currentSession, deleteWork, getOrganizationSettings, OrganizationSettings, resubmitWork, reviewWork, saveOrganizationSettings, updateWorkMetadata, uploadWorkMedia } from "../../../src/api-client";
 import { listReviewWorks } from "../../../src/api-client";
@@ -14,8 +15,8 @@ const kindLabels: Record<string, string> = { webpage: "网页", image: "图片",
 const stateLabels: Record<string, string> = { approved: "已发布", pending: "待处理", rejected: "已下架" };
 
 export default function ShowcaseAdminPage() {
-  const [tab, setTab] = useState<"library" | "import">("library");
-  useTabFromQuery<"library" | "import">(["library", "import"] as const, setTab, "library");
+  const [tab, setTab] = useState<"library" | "import" | "trash">("library");
+  useTabFromQuery<"library" | "import" | "trash">(["library", "import", "trash"] as const, setTab, "library");
   const [works, setWorks] = useState<CreativeWork[]>([]);
   /** ``null`` = 还没读到，规则表单不渲染，避免把硬编码默认值保存回线上。 */
   const [settings, setSettings] = useState<OrganizationSettings | null>(null);
@@ -61,6 +62,15 @@ export default function ShowcaseAdminPage() {
   }
 
   const editAssetIdParam = useQueryValue("edit");
+  /** 工作台「待审作品」跳过来时带 ?state=pending，直接筛出该状态，省一次手点。 */
+  const stateParam = useQueryValue("state");
+
+  useEffect(() => {
+    if (stateParam && ["approved", "pending", "rejected"].includes(stateParam)) {
+      setStateFilter(stateParam as "approved" | "pending" | "rejected");
+      setTab("library");
+    }
+  }, [stateParam]);
 
   useEffect(() => {
     const session = currentSession();
@@ -268,8 +278,8 @@ export default function ShowcaseAdminPage() {
         description="管理员加入和维护平台作品，设置分类、展示范围与发布状态。"
         actions={<><button className="admin-primary-button" type="button" onClick={() => setTab("import")}>添加作品</button><a className="admin-button--quiet" href="/showcase">查看作品墙</a></>}
       >
-        <Tabs<"library" | "import">
-          tabs={[{ value: "library", label: "作品列表", count: works.length }, { value: "import", label: "批量导入" }]}
+        <Tabs<"library" | "import" | "trash">
+          tabs={[{ value: "library", label: "作品列表", count: works.length }, { value: "import", label: "批量导入" }, { value: "trash", label: "回收站" }]}
           value={tab}
           onChange={setTab}
         />
@@ -283,6 +293,7 @@ export default function ShowcaseAdminPage() {
         )}
 
         {tab === "import" && <div className="admin-embedded"><AssetsImportPanel /></div>}
+        {tab === "trash" && <div className="admin-embedded"><WorkTrashPanel onChanged={() => void loadWorks()} /></div>}
 
         {tab === "library" && <>
           <AdminSection

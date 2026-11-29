@@ -22,7 +22,7 @@ export interface MediaJob { jobId: string; state: string; statusUrl: string; }
 export interface MediaJobStatus { jobId: string; kind: string; state: string; providerId: string | null; assetId: string | null; error: string | null; attempts: number; progress: number; lyrics?: string; durationSeconds?: number | null; }
 export interface MediaOperation { jobId: string; kind: string; ownerUserId: string; state: string; providerId: string | null; progress: number; assetId: string | null; error: string | null; attempts: number; }
 export interface HtmlGeneration { projectId: string; assetId?: string | null; currentVersion: { versionId: string; title: string; html: string; teachingSteps: string[]; }; }
-export interface InspirationCase { caseId: string; title: string; gradeRange: number[]; interests: string[]; difficulty: string; durationMinutes: number; prompt: string; capability: "text" | "html" | "image" | "music" | "video"; favorite: boolean; attachmentId: string; attachmentFilename: string; }
+export interface InspirationCase { caseId: string; title: string; gradeRange: number[]; interests: string[]; difficulty: string; durationMinutes: number; prompt: string; capability: "text" | "html" | "image" | "music" | "video"; favorite: boolean; attachmentId: string; attachmentFilename: string; organizationIds?: string[]; }
 export interface ProviderSummary { provider_id: string; capability: string; region: string; priority: number; enabled: boolean; api_key: string; provider_kind: string; model_id: string; base_url: string; model_catalog: string[]; }
 export interface CourseMaterial { materialId: string; courseId?: string; lessonId?: string | null; filename: string; contentType: string; size: number; }
 export interface ManagedCourse { courseId: string; title: string; summary: string; blocks: { kind: string; content: string; authoredBy: string }[]; teacherScript: string; promptExamples: string[]; studentFlow: string[]; lessons?: CourseLesson[]; published: boolean; reviewStatus?: string; reviewNote?: string; archived?: boolean; archivedAt?: string; }
@@ -299,6 +299,21 @@ export async function importInspirationCase(accessToken: string, input: { title:
   return await response.json() as InspirationCase;
 }
 export function inspirationAttachmentUrl(caseId: string): string { return apiUrl(`/inspiration/${encodeURIComponent(caseId)}/attachment`); }
+
+/** 后台管理视角的灵感卡清单（含平台通用卡与种子卡）。 */
+export async function listManageableInspirationCases(accessToken: string): Promise<InspirationCase[]> {
+  const response = await fetch(apiUrl("/inspiration/manage"), { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) throw new Error("无法读取灵感卡列表");
+  return (await response.json() as { cases: InspirationCase[] }).cases;
+}
+export interface InspirationCaseInput { title: string; prompt: string; capability: InspirationCase["capability"]; gradeMin: number; gradeMax: number; difficulty: string; durationMinutes: number; interests: string[]; organizationIds?: string[]; }
+export async function updateInspirationCase(accessToken: string, caseId: string, input: InspirationCaseInput): Promise<InspirationCase> {
+  return await platformRequest<InspirationCase>(`/inspiration/${encodeURIComponent(caseId)}`, accessToken, input, "PUT");
+}
+export async function deleteInspirationCase(accessToken: string, caseId: string): Promise<void> {
+  const response = await fetch(apiUrl(`/inspiration/${encodeURIComponent(caseId)}`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) throw new Error("删除灵感卡失败");
+}
 
 export async function listProviders(accessToken: string): Promise<ProviderSummary[]> {
   const response = await fetch(apiUrl("/models/providers"), { headers: { Authorization: `Bearer ${accessToken}` } });
@@ -648,7 +663,14 @@ export interface UsageMetric { metric: string; limit: number; used: number; rese
 export interface MyUsageMetric extends UsageMetric { scope: string; scopeId: string; remaining: number; }
 export async function myUsageSummary(accessToken: string): Promise<MyUsageMetric[]> { const response = await fetch(apiUrl("/usage/mine"), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取创作积分"); return (await response.json() as { metrics: MyUsageMetric[] }).metrics; }
 export interface ProvisionedStudent { username: string; classId: string; initialPassword: string; initialCredits: number; }
-export async function provisionStudents(accessToken: string, organizationId: string, request: { prefix: string; count: number; classId: string; initialPassword: string; initialCredits: number; expiresAt?: string | null }): Promise<ProvisionedStudent[]> { return (await platformRequest<{ students: ProvisionedStudent[] }>(`/organizations/${encodeURIComponent(organizationId)}/students/batch`, accessToken, request)).students; }
+export interface ProvisionBatch { batchId: string; organizationId: string; operatorId: string; prefix: string; classId: string; requested: number; created: number; initialCredits: number; expiresAt: string | null; createdAt: string; usernames: string[]; }
+export async function provisionStudents(accessToken: string, organizationId: string, request: { prefix: string; count: number; classId: string; initialPassword: string; initialCredits: number; expiresAt?: string | null }): Promise<{ students: ProvisionedStudent[]; batch: ProvisionBatch | null }> { return await platformRequest<{ students: ProvisionedStudent[]; batch: ProvisionBatch | null }>(`/organizations/${encodeURIComponent(organizationId)}/students/batch`, accessToken, request); }
+/** 账号分发记录：服务端按时间倒序，带每批实际写入的账号名。 */
+export async function listProvisionBatches(accessToken: string, organizationId: string, limit = 20): Promise<ProvisionBatch[]> {
+  const response = await fetch(apiUrl(`/organizations/${encodeURIComponent(organizationId)}/provision-batches?limit=${limit}`), { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) throw new Error("无法读取账号分发记录");
+  return (await response.json() as { batches: ProvisionBatch[] }).batches;
+}
 
 /** 插班生单个补建：用户名由管理员指定，不走 prefix-NNN 的批量生成。 */
 export async function createStudentAccount(accessToken: string, organizationId: string, request: { username: string; password: string; classId?: string; initialCredits?: number; expiresAt?: string | null }): Promise<{ username: string; userId: string; classId: string; initialCredits: number }> { return await platformRequest<{ username: string; userId: string; classId: string; initialCredits: number }>(`/organizations/${encodeURIComponent(organizationId)}/students`, accessToken, request); }
@@ -765,6 +787,11 @@ export async function listStaff(accessToken: string, organizationId: string): Pr
 export interface ExpiringStaff extends Pick<ManagedStaff, "username" | "userId" | "role" | "expiresAt"> { daysRemaining: number; pendingTaskCount: number; }
 export async function listExpiringStaff(accessToken: string, organizationId: string, days = 7): Promise<ExpiringStaff[]> { const response = await fetch(apiUrl(`/organizations/${encodeURIComponent(organizationId)}/staff/expiring?days=${days}`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取账号到期提醒"); return (await response.json() as { staff: ExpiringStaff[] }).staff; }
 export async function createStaff(accessToken: string, organizationId: string, request: { username: string; password: string; role: "teacher" | "organization_admin"; expiresAt?: string | null }): Promise<ManagedStaff> { return await platformRequest<ManagedStaff>(`/organizations/${encodeURIComponent(organizationId)}/staff`, accessToken, request); }
+export interface StaffBatchResult { staff: Array<{ username: string; userId: string; role: string; initialPassword: string }>; failed: Array<{ username: string; reason: string }>; requested: number; }
+/** 一次建多位老师：前缀 + 序号，撞名自动续号。 */
+export async function createStaffBatch(accessToken: string, organizationId: string, request: { prefix: string; count: number; password: string; role: "teacher" | "organization_admin"; expiresAt?: string | null }): Promise<StaffBatchResult> {
+  return await platformRequest<StaffBatchResult>(`/organizations/${encodeURIComponent(organizationId)}/staff/batch`, accessToken, request);
+}
 export async function setAccountsState(accessToken: string, organizationId: string, usernames: string[], enabled: boolean): Promise<number> { return (await platformRequest<{ changed: number }>(`/organizations/${encodeURIComponent(organizationId)}/accounts/bulk-state`, accessToken, { usernames, enabled })).changed; }
 export async function setAccountsExpiry(accessToken: string, organizationId: string, usernames: string[], expiresAt: string | null): Promise<number> { return (await platformRequest<{ changed: number }>(`/organizations/${encodeURIComponent(organizationId)}/accounts/bulk-expiry`, accessToken, { usernames, expiresAt })).changed; }
 export interface AuditRecord { record_id: number; organization_id: string; actor_id: string; action: string; target_type: string; target_id: string; created_at: string; }
@@ -913,6 +940,16 @@ export async function reviewCourse(accessToken: string, courseId: string, action
 export interface CourseLesson { lessonId: string; courseId: string; title: string; sortOrder: number; content: string; required: boolean; }
 export async function listCourseLessons(accessToken: string, courseId: string): Promise<CourseLesson[]> { const response = await fetch(apiUrl(`/courses/${encodeURIComponent(courseId)}/lessons`), { headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("无法读取课程课时"); return (await response.json() as { lessons: CourseLesson[] }).lessons; }
 export async function deleteCourse(accessToken: string, courseId: string): Promise<void> { const response = await fetch(apiUrl(`/courses/${encodeURIComponent(courseId)}`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("删除课程失败"); }
+export async function replaceCourseMaterial(accessToken: string, materialId: string, file: File): Promise<CourseMaterial> {
+  const body = new FormData();
+  body.append("file", file);
+  const response = await fetch(apiUrl(`/courses/materials/${encodeURIComponent(materialId)}`), { method: "PUT", headers: { Authorization: `Bearer ${accessToken}` }, body });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { detail?: string } | null;
+    throw new Error(payload?.detail ?? "课件替换失败，请确认文件类型与大小。");
+  }
+  return await response.json() as CourseMaterial;
+}
 export async function deleteCourseMaterial(accessToken: string, materialId: string): Promise<void> { const response = await fetch(apiUrl(`/courses/materials/${encodeURIComponent(materialId)}`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("删除课件失败"); }
 
 export interface LearningProgress { studentId: string; courseId: string; percent: number; completed: boolean; lastBlockIndex: number; updatedAt: string; }

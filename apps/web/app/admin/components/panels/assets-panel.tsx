@@ -21,13 +21,10 @@ import {
   listStudents,
   ManagedStudent,
   listWorkDeployments,
-  listTrashedWorks,
   normalizeWorkTitle,
   publishWorkDeployment,
-  purgeWork,
   regenerateWorkCover,
   regenerateWorkSummary,
-  restoreWork,
   uploadExternalWork,
   uploadWorkFolder,
   WorkDeployment,
@@ -44,8 +41,6 @@ const TITLE_SOURCE_LABELS: Record<string, string> = { legacy: "历史标题", ma
 /** 一张 AI 生图的成本估算，仅用于批量操作前的确认弹窗。 */
 const COVER_COST_YUAN = 0.2;
 
-/** 回收站单批取多少件。接口上限 500，取 200 兼顾首屏与翻页次数。 */
-const TRASH_PAGE = 200;
 const KIND_ICONS: Record<string, string> = { webpage: "⌘", image: "◉", music: "♫", video: "▶", document: "▤", text: "✎" };
 
 function workOriginLabel(work: CreativeWork): string {
@@ -126,32 +121,12 @@ export function AssetsImportPanel() {
   const [publishExample, setPublishExample] = useState(false);
   const [deployments, setDeployments] = useState<WorkDeployment[]>([]);
   const [publishUrls, setPublishUrls] = useState<Record<string, string>>({});
-  const [trashed, setTrashed] = useState<CreativeWork[]>([]);
-  const [retentionDays, setRetentionDays] = useState(30);
-  /** 回收站按批取；上一批取满说明还有更早删的件。 */
-  const [trashHasMore, setTrashHasMore] = useState(false);
-  const [trashLoading, setTrashLoading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [lastUploaded, setLastUploaded] = useState<{ assetId: string; title: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   /** 整个文件夹上传：老师交的作品通常是 index.html + css/ + js/ + assets/。 */
   const folderInput = useRef<HTMLInputElement>(null);
   const confirm = useConfirm();
-
-  /** ``append = true`` 时接着往后取，用于「加载更多」；否则从头取。 */
-  const refreshTrash = async (append = false) => {
-    const session = currentSession();
-    if (!session) return;
-    if (append) setTrashLoading(true);
-    try {
-      const trash = await listTrashedWorks(session.accessToken, { offset: append ? trashed.length : 0, limit: TRASH_PAGE });
-      setTrashed((current) => append ? [...current, ...trash.works] : trash.works);
-      setRetentionDays(trash.retentionDays);
-      setTrashHasMore(trash.works.length >= TRASH_PAGE);
-    } finally {
-      if (append) setTrashLoading(false);
-    }
-  };
 
   const refreshStats = async () => {
     const session = currentSession();
@@ -174,7 +149,6 @@ export function AssetsImportPanel() {
       try { return await listWorkDeployments(session.accessToken, work.assetId); } catch { return []; }
     }));
     setDeployments(records.flat());
-    await refreshTrash();
     await refreshStats();
     await refreshJobs();
   };
@@ -202,49 +176,6 @@ export function AssetsImportPanel() {
         } catch { setStatus("删除失败，请确认管理员权限。"); }
       },
     });
-  }
-
-  function restore(work: CreativeWork) {
-    const session = currentSession();
-    if (!session) return;
-    confirm.ask({
-      title: `恢复「${work.title}」？`,
-      description: "恢复后会回到原来的作品列表，展厅与分享链接重新可见。",
-      confirmText: "恢复作品",
-      run: async () => {
-        try {
-          await restoreWork(session.accessToken, work.assetId);
-          setTrashed((items) => items.filter((item) => item.assetId !== work.assetId));
-          await refresh();
-          setStatus("作品已恢复。");
-        } catch { setStatus("恢复失败，请确认管理员权限。"); }
-      },
-    });
-  }
-
-  function purge(work: CreativeWork) {
-    const session = currentSession();
-    if (!session) return;
-    confirm.ask({
-      title: `彻底删除「${work.title}」？`,
-      description: "作品文件、封面、部署记录、评论和分享链接都会被永久删除，回收站里也无法找回，只能依赖备份。仅平台管理员可以执行。",
-      confirmText: "彻底删除",
-      destructive: true,
-      run: async () => {
-        try {
-          await purgeWork(session.accessToken, work.assetId);
-          setTrashed((items) => items.filter((item) => item.assetId !== work.assetId));
-          setStatus("作品已彻底删除。");
-        } catch { setStatus("彻底删除失败，仅平台管理员可以执行。"); }
-      },
-    });
-  }
-
-  function retainedDays(work: CreativeWork): number {
-    if (!work.deletedAt) return 0;
-    const elapsed = (Date.now() - new Date(work.deletedAt).getTime()) / 86_400_000;
-    if (!Number.isFinite(elapsed)) return 0;
-    return Math.min(Math.max(Math.floor(elapsed), 0), retentionDays);
   }
 
   /** 单件重生成封面。已锁定的封面要先确认，避免一键覆盖掉老师手传的图。 */
@@ -534,24 +465,6 @@ export function AssetsImportPanel() {
     },
   ];
 
-  const trashColumns: Array<DataTableColumn<CreativeWork>> = [
-    { key: "work", header: "作品", size: "minmax(0,2.4fr)", render: (work) => work.title },
-    { key: "deletedAt", header: "删除时间", size: "minmax(0,1fr)", render: (work) => work.deletedAt ? new Date(work.deletedAt).toLocaleString("zh-CN") : "—" },
-    { key: "deletedBy", header: "删除人", size: "minmax(0,1.2fr)", render: (work) => `${work.deletedBy || "—"}${work.deletedReason ? ` · ${work.deletedReason}` : ""}` },
-    { key: "retention", header: "保留期", size: "minmax(0,1fr)", render: (work) => retainedDays(work) >= retentionDays ? `已超过 ${retentionDays} 天，可彻底删除` : `已保留 ${retainedDays(work)}/${retentionDays} 天` },
-    {
-      key: "actions",
-      header: "操作",
-      size: "auto",
-      render: (work) => (
-        <>
-          <button type="button" onClick={() => void restore(work)}>恢复</button>
-          <button type="button" className="is-danger" onClick={() => void purge(work)}>彻底删除</button>
-        </>
-      ),
-    },
-  ];
-
   return (
     <>
       <AdminSection
@@ -622,7 +535,7 @@ export function AssetsImportPanel() {
 
       <AdminSection
         title="作品库"
-        description="作品可在作品管理中发布和维护；删除会把作品移入下面的回收站，30 天内可恢复。"
+        description="作品可在作品管理中发布和维护；删除会把作品移入作品库的「回收站」，30 天内可恢复。"
         toolbar={<div className="admin-toolbar-group">
           <label className="admin-toolbar__select">类型筛选<select value={filter} disabled={loading} onChange={(event) => setFilter(event.target.value)}><option value="all">全部类型</option><option value="webpage">网页</option><option value="image">图片</option><option value="music">音乐</option><option value="video">视频</option><option value="document">课件</option><option value="text">文字</option></select></label>
           <label className="admin-toolbar__select">来源筛选<select value={originFilter} disabled={loading} onChange={(event) => setOriginFilter(event.target.value as WorkOrigin | "all")}><option value="all">全部来源</option><option value="student">学生创作</option><option value="teacher_upload">教师上传</option><option value="platform">平台示例</option></select></label>
@@ -642,25 +555,6 @@ export function AssetsImportPanel() {
           empty={<><strong>暂无符合条件的作品</strong><Link href="/admin/showcase">去作品管理 →</Link></>}
         />
         <p className="admin-section__note">当前筛选出 {visibleWorks.length} 件 / 共 {works.length} 件。缩略图与展厅使用同一套封面回退规则，这里看到的就是访客看到的。</p>
-      </AdminSection>
-
-      <AdminSection title="回收站" description={`已删除的作品会在这里保留 ${retentionDays} 天，期间可以随时恢复；超过保留期后建议彻底删除。${trashHasMore ? `已加载最近 ${trashed.length} 件，更早删的还在后面。` : ""}`}>
-        <DataTable
-          rows={trashed}
-          columns={trashColumns}
-          rowKey={(work) => work.assetId}
-          pageSize={10}
-          rowActionsLabel="回收站"
-          empty={<><strong>回收站是空的</strong><Link href="/admin/showcase">去作品管理 →</Link></>}
-        />
-        {trashHasMore && (
-          <div className="admin-inline-actions" style={{ marginTop: 10 }}>
-            <button className="admin-secondary-button" type="button" disabled={trashLoading} onClick={() => void refreshTrash(true)}>
-              {trashLoading ? "读取中…" : "加载更多已删除作品"}
-            </button>
-            <small style={{ color: "var(--adm-label-2)" }}>回收站按删除时间倒序，30 天后由后台任务清理。</small>
-          </div>
-        )}
       </AdminSection>
       {confirm.node}
     </>

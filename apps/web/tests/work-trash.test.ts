@@ -19,13 +19,13 @@ test("api client exposes the work trash, restore and purge endpoints", async () 
 });
 
 test("admin assets page offers a trash view with restore and irreversible purge", async () => {
-  const source = await readFile(new URL("../app/admin/components/panels/assets-panel.tsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../app/admin/components/panels/work-trash-panel.tsx", import.meta.url), "utf8");
 
   assert.match(source, /回收站/);
   assert.match(source, /listTrashedWorks/);
   assert.match(source, /restoreWork/);
   assert.match(source, /purgeWork/);
-  assert.match(source, /30 天内可以恢复/);
+  assert.match(source, /30 天内都能恢复/);
   assert.doesNotMatch(source, /此操作不能撤销/);
   // Retained days are computed from the server timestamp, capped by retentionDays.
   assert.match(source, /retainedDays/);
@@ -69,4 +69,13 @@ test("works carry an explicit origin and the showcase labels by origin first", a
   assert.match(adminAssets, /教师上传/);
   assert.match(adminAssets, /workOriginLabel\(work\)/);
   assert.match(adminAssets, /originFilter/);
+});
+
+test("the work library links the trash panel as its own tab", async () => {
+  const showcase = await readFile(new URL("../app/admin/showcase/page.tsx", import.meta.url), "utf8");
+
+  // 回收站原先只藏在「批量导入」页底部，作品库列表页没有入口，删完就找不回来。
+  assert.match(showcase, /import \{ WorkTrashPanel \}/);
+  assert.match(showcase, /\{ value: "trash", label: "回收站" \}/);
+  assert.match(showcase, /tab === "trash"/);
 });
