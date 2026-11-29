@@ -894,3 +894,26 @@ Postgres 用 `add column if not exists`）。老库同 id 的旧记录没有提�
 | 前端 | **198 passed**（基线 193，+5 契约测试锁定五项入口）；`tsc` 干净；`next build` 通过 |
 | 真链路（副本库 + 真 uvicorn + next start + Playwright，零伪造） | **33/33**：13 条路由全 200、工作台待办 4 卡、灵感卡 17 行并可编辑保存、回收站 tab、分发记录写入、课件「替换」真上传 v1→v2 且行数不变、灵感卡删除二次确认后行数 -1、零 JS 错误、零 5xx |
 | 视觉 | 工作台/灵感卡/回收站/分发记录四张实拍逐张核对，无错位与溢出 |
+
+#### 部署与外网验收（2026-11-30）
+
+代码同步（`apps/web/app`、`apps/web/src`、`apps/api/app` 三处 rsync，web 侧 `--delete`）→
+`docker compose -p shaoerseaaicomcn build api enrichment web`（52s，命中缓存）→ `up -d api web`。
+**未启 caddy proxy**（会抢 80/443）；`enrichment` 只重建镜像未重启，避免打断在跑任务。
+
+| 外网项 | 结果 |
+| --- | --- |
+| `/`、`/admin/sign-in`、`/api/health/ready`、`/icon.svg` | 全 200（icon 为 `image/svg+xml`，`favicon.ico` 404 已消失） |
+| 后台 13 条路由 | 全 200 |
+| 新后端路由 | `GET /organizations/{id}/provision-batches` 401、`POST .../staff/batch` 405、`GET /inspiration/manage` 401、`PUT /courses/materials/{id}` 405 —— 均为「已注册、需鉴权」，非 404 |
+| 新表 | `account_provision_batches` 已建，11 列齐全，线上 0 行（尚未真开过批量） |
+| 前端产物 | 三个页面 chunk 内含本轮文案（回收站/加载更多已删除作品/30 天内都能恢复、灵感卡列表/学生端预览、需要处理/常用入口/待审作品/生成失败） |
+| 静态资源 | 5 个后台页面共 13–14 个 chunk/CSS 全部 200，零 404 |
+| 容器日志 | 重启后 6 分钟内 api / web 零 error、零 traceback；`api healthy` |
+
+**注意**：后台是纯客户端渲染，SSR 只有 9.4KB 骨架，**用 curl 抓 HTML 里搜文案必然搜不到**——
+线上校验前端改动要看 `/_next/static/chunks/app/<route>/page-*.js` 的内容，或用浏览器实跑。
+
+**仍缺人工观感**：生产管理员账号只有海鸥本人持有，本轮未在生产造临时管理员，
+四张实拍来自副本库真链路（同一份源码 + 同一 Next 配置）。建议海鸥登录后看四眼：
+工作台「需要处理」、作品库「回收站」tab、灵感卡「列表/发布」双 tab、账号管理「分发记录」。
