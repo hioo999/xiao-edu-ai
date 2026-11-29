@@ -35,8 +35,9 @@
 - 会话只能在 effect 里读：`useState(() => currentSession())` 会让 SSR 与客户端首帧不一致，撞 React #418。
 
 ## 验证
-- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q` → 基线 **1111 passed**（约 9 分钟，后台跑）；前端 `pnpm --dir apps/web test`（212）+ `bash scripts/verify-web.sh`。
+- 后端 `PYTHONPATH=<repo> uv run --project apps/api --with pytest python -m pytest apps/api/tests -q` → 基线 **1157 passed**（约 9 分钟，后台跑）；前端 `pnpm --dir apps/web test` → **232 passed**（`node --test` 会自动去重两个 glob，报数不必除二）。**报数只认全量实跑**：曾把子集跑的 198 写进文档，比历史 219 还低却没人发现——数字比上一轮小就要先怀疑自己。
 - **本机 `next build` 能跑通**（44 路由约 2 分钟），是 CSS 解析错误的唯一本地校验；`pnpm test` 只跑 `tests/*.test.ts`，不查类型也不解析 CSS。**gitee 不跑 GitHub Actions**（它要 `.workflow/` + Gitee Go）。门禁配置 `.workflow/web-gate.yml`（云端未实跑验证），本地等价 `bash scripts/verify-web.sh`。
 - 线上验收用 Playwright（`node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs` + `channel:"chrome"`）：前端走同源 `/api`，假令牌会 401 被踢回登录页 → 按路径 `route.fulfill` 伪造 `/auth/me`、`/usage/credits/mine`、`/settings/student-access`（`enabled:false` 即维护页）。
 - `docs/reviews/*/tools/` 脚本必须在 `apps/web` 下跑（`@playwright/test` 解析不到），先 `rsync -a --delete tools/ apps/web/.audit-run/`。**「0 条问题」先核页面 200 与控件数**，否则会拿到假绿。
+- **后台是纯客户端渲染**：SSR 只有 ~9.4KB 骨架（title + 10 个 chunk 引用），curl 抓 HTML 搜「回收站」之类必然 0 命中，别当成部署失败。线上校验前端改动有两条路：查 `/_next/static/chunks/app/<route>/page-*.js` 里的文案，或浏览器实跑。旧路径（`/admin/assets` 等 6 条）是 `redirect()` 桩，线上返回 200 + 内嵌 `NEXT_REDIRECT`，不是 307。
 - 半透明卡片压渐变，几何法算不出落点色，标 `risky` ≠ 没问题，判死用 `pixel-contrast.mjs`（文字设 `transparent` 后截元素取色）。误差两条：方形元素内缩 `min(14px,短边/4)` 排除四角底色；`worst` 含子元素图标，只作看图线索。
