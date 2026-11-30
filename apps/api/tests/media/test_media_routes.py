@@ -174,7 +174,7 @@ def test_admin_can_list_and_retry_sqlite_dead_letters(tmp_path) -> None:
     assert dead_letters.status_code == 200
     assert dead_letters.json()["jobs"] == [{"jobId": job_id, "error": "provider unavailable"}]
     assert retried.status_code == 202
-    assert ledger.get(job_id).state.value == "queued"
+    assert ledger.get(job_id).state.value == "retrying"
 
 
 def test_requeue_is_refused_for_a_disabled_or_expired_student() -> None:

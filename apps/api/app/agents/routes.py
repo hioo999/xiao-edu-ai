@@ -16,6 +16,7 @@ from apps.api.app.usage.credits import student_credit_context
 from apps.api.app.usage.idempotency import derive_idempotency_suffix, get_cached_result, cache_result
 from packages.agent_runtime.src.dispatch_policy import AgentDispatchRequest, DispatchDenied, evaluate_dispatch
 from packages.agent_runtime.src.capabilities import Capability
+from packages.agent_runtime.src.intent import infer_capability
 
 from .catalog import AgentCatalog, ManagedAgent, StudentAgent
 from .managed_chat import ManagedAgentChat
@@ -54,7 +55,8 @@ DEFAULT_AGENTS = (
 
 
 class AgentDispatchPayload(BaseModel):
-    agentId: str
+    # 留空 = 按 prompt 推断能力后自动选一个；传了就按传的走，老调用方行为不变。
+    agentId: str = ""
     prompt: str = Field(min_length=1, max_length=4000)
     classroomOpen: bool = True
     featureEnabled: bool = True
@@ -303,13 +305,34 @@ def create_agent_router(
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="agent.chatted", target_type="agent", target_id=agent.agent_id)
         return {"agent": agent_payload(agent), "conversation": updated, "reply": reply}
 
+    def resolve_dispatch_agent(agent_id: str, prompt: str, session: SessionContext) -> tuple[ManagedAgent, str]:
+        """挑出这次要跑的智能体，返回 ``(agent, routedBy)``。
+
+        显式传了 ``agentId`` 就按它走（老调用方行为一字不变）；留空才按提示词推能力。
+        推断只认关键词，所以匹配不到同能力智能体时回落 TEXT —— 宁可交给写作/算术教练，
+        也不要因为「视频」这个词把学生的需求直接拒掉。同能力有多个时按 sort_order 稳定取第一个，
+        顺序不会在两次请求之间跳。
+        """
+        published = [candidate for candidate in all_agents(session.organization_id) if candidate.published]
+        if agent_id:
+            agent = next((candidate for candidate in published if candidate.agent_id == agent_id), None)
+            if agent is None:
+                raise HTTPException(status_code=404, detail="agent not found")
+            return agent, "explicit"
+        capability = infer_capability(prompt)
+        matched = [candidate for candidate in published if candidate.capability == capability.value]
+        if not matched:
+            matched = [candidate for candidate in published if candidate.capability == Capability.TEXT.value]
+        if not matched:
+            raise HTTPException(status_code=404, detail="当前还没有可用的智能体，请先让老师配置。")
+        matched.sort(key=lambda candidate: (candidate.sort_order, candidate.agent_id))
+        return matched[0], "inferred"
+
     @router.post("/dispatch")
     def dispatch_agent(payload: AgentDispatchPayload, session: SessionContext = Depends(creative_dependency), idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")) -> dict[str, object]:
-        agent = next((candidate for candidate in all_agents(session.organization_id) if candidate.agent_id == payload.agentId and candidate.published), None)
-        if agent is None:
-            raise HTTPException(status_code=404, detail="agent not found")
+        agent, routed_by = resolve_dispatch_agent(payload.agentId, payload.prompt, session)
         try:
-            evaluate_dispatch(AgentDispatchRequest(agent_kind=payload.agentId, capability=agent.capability, classroom_open=True, feature_enabled=True, quota_available=True, model_available=True, allow_foreign=False, model_region="domestic", mcp_approved=True))
+            evaluate_dispatch(AgentDispatchRequest(agent_kind=agent.agent_id, capability=agent.capability, classroom_open=True, feature_enabled=True, quota_available=True, model_available=True, allow_foreign=False, model_region="domestic", mcp_approved=True))
         except DispatchDenied as exc:
             raise HTTPException(status_code=403, detail={"code": exc.code, "message": str(exc)}) from exc
         if runtime is None:
@@ -355,7 +378,7 @@ def create_agent_router(
             usage.finalize(reservation_id)
         if audit_log:
             audit_log.record(organization_id=session.organization_id, actor_id=session.user_id, action="agent.executed", target_type="agent", target_id=agent.agent_id)
-        result_payload = {"agentId": agent.agent_id, "status": "completed", "message": "智能体已完成本次创作。", "ownerUserId": session.user_id, "content": result.html, "teachingSteps": result.teaching_steps}
+        result_payload = {"agentId": agent.agent_id, "capability": agent.capability, "routedBy": routed_by, "status": "completed", "message": "智能体已完成本次创作。", "ownerUserId": session.user_id, "content": result.html, "teachingSteps": result.teaching_steps}
         cache_result(idem_suffix, result_payload)
         return result_payload
 

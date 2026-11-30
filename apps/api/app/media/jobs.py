@@ -52,16 +52,35 @@ def job_verdict(ledger: MediaJobLedger, reservation_id: str) -> JobVerdict:
         return "missing"
     if job.state is JobState.SUCCEEDED:
         return "succeeded"
-    if job.state is JobState.FAILED:
+    # 取消也按 failed 处理：预留该退就退。取消路径已经退过一次，
+    # release_orphan_reservation 对不存在的预留是幂等的，再扫一遍不会多退。
+    if job.state in {JobState.FAILED, JobState.CANCELLED}:
         return "failed"
     return "live"
 
 
 class JobState(StrEnum):
+    """任务状态。
+
+    ``RETRYING`` 与 ``CANCELLED`` 是后补的两态，语义差别必须留着：
+    - ``RETRYING``：失败过、等下一次自动重试，**仍可被 worker 认领**，
+      和 ``QUEUED`` 的唯一区别是「不是第一次排队」，页面上要能看出来在重试。
+    - ``CANCELLED``：主人被停用/到期、或人工取消，积分已退回。它不再重试，
+      也不该显示成「失败」——失败意味着系统出错，取消是主动止损。
+    """
+
     QUEUED = "queued"
+    RETRYING = "retrying"
     RUNNING = "running"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+# 单一来源：凡是「能不能被认领」「算不算还在进行」都从这里取，
+# 不要在 SQL 和 Python 里各写一遍 —— 那正是旧代码最容易漂移的地方。
+CLAIMABLE_STATES = frozenset({JobState.QUEUED, JobState.RETRYING})
+LIVE_STATES = frozenset({JobState.QUEUED, JobState.RETRYING, JobState.RUNNING})
 
 
 @dataclass
@@ -189,7 +208,7 @@ class MediaJobLedger:
     def list_pending(self) -> list[MediaJob]:
         self._refresh_from_storage()
         now = datetime.now(timezone.utc)
-        return [job for job in self._jobs.values() if job.state in {JobState.QUEUED, JobState.RUNNING} and (job.next_attempt_at is None or datetime.fromisoformat(job.next_attempt_at) <= now)]
+        return [job for job in self._jobs.values() if job.state in LIVE_STATES and (job.next_attempt_at is None or datetime.fromisoformat(job.next_attempt_at) <= now)]
 
     def assign_provider(self, job_id: str, provider_id: str) -> None:
         job = self.get(job_id)
@@ -209,7 +228,8 @@ class MediaJobLedger:
 
     def start(self, job_id: str) -> None:
         job = self.get(job_id)
-        if job.state is not JobState.QUEUED:
+        # 报错文案保持原样：worker 靠这句字符串区分「被别人抢走了」和真失败。
+        if job.state not in CLAIMABLE_STATES:
             raise ValueError("only queued jobs can start")
         now = datetime.now(timezone.utc).isoformat()
         job.state, job.attempts, job.progress = JobState.RUNNING, job.attempts + 1, max(job.progress, 5)
@@ -255,16 +275,27 @@ class MediaJobLedger:
 
     def fail_after_queue(self, job_id: str, error: str) -> None:
         job = self.get(job_id)
-        if job.state is not JobState.QUEUED:
+        if job.state not in CLAIMABLE_STATES:
             raise ValueError("only queued jobs can fail before start")
         job.state, job.error = JobState.FAILED, error
         self._persist(job)
 
+    def cancel(self, job_id: str, error: str) -> None:
+        """还没交给供应商的任务，主动停下。与 ``fail_after_queue`` 的区别只在语义：
+        取消是「人不能用了，别再花时间」，失败是「这次出错了」；页面上要分开显示。"""
+        job = self.get(job_id)
+        if job.state not in CLAIMABLE_STATES:
+            raise ValueError("only queued jobs can cancel")
+        job.state, job.error = JobState.CANCELLED, error
+        job.next_attempt_at = None
+        self._persist(job)
+
     def retry(self, job_id: str, *, delay_seconds: int = 0) -> None:
         job = self.get(job_id)
-        if job.state is not JobState.FAILED:
+        if job.state not in {JobState.FAILED, JobState.CANCELLED}:
             raise ValueError("only failed jobs can retry")
-        job.state, job.error, job.progress = JobState.QUEUED, None, 0
+        # 置 RETRYING 而不是 QUEUED：管理端要能分辨「第一次排队」和「重试中」。
+        job.state, job.error, job.progress = JobState.RETRYING, None, 0
         job.next_attempt_at = (datetime.now(timezone.utc) + timedelta(seconds=delay_seconds)).isoformat() if delay_seconds else None
         self._persist(job)
 
@@ -312,7 +343,7 @@ class MediaJobLedger:
             return {"queueDepth": 0, "deadLetterDepth": 0, "workerReady": False, "lastHeartbeat": None}
         with self._connect() as connection:
             row = connection.execute("select last_heartbeat_at from media_worker_heartbeat where worker_id = ?", (worker_id,)).fetchone()
-            pending = connection.execute("select count(*) from media_jobs where state in (?, ?)", (JobState.QUEUED.value, JobState.RUNNING.value)).fetchone()[0]
+            pending = connection.execute(f"select count(*) from media_jobs where state in ({','.join('?' for _ in LIVE_STATES)})", tuple(state.value for state in LIVE_STATES)).fetchone()[0]
             dead = connection.execute("select count(*) from media_dead_letters").fetchone()[0]
         last_heartbeat = row["last_heartbeat_at"] if row else None
         ready = False
@@ -381,11 +412,12 @@ class PostgresMediaJobLedger(MediaJobLedger):
         return self._job(row)
 
     def start(self, job_id: str) -> None:
-        """Atomically claim a queued job so only one worker submits it."""
+        """Atomically claim a claimable job so only one worker submits it."""
+        states = tuple(state.value for state in CLAIMABLE_STATES)
         with self._connect() as connection, connection.cursor() as cursor:
-            cursor.execute("""update media_jobs set state = %s, attempts = attempts + 1,
+            cursor.execute(f"""update media_jobs set state = %s, attempts = attempts + 1,
                 progress = greatest(progress, 5), started_at = now(), last_heartbeat_at = now()
-                where job_id = %s and state = %s returning job_id""", (JobState.RUNNING.value, job_id, JobState.QUEUED.value))
+                where job_id = %s and state in ({','.join('%s' for _ in states)}) returning job_id""", (JobState.RUNNING.value, job_id, *states))
             if cursor.fetchone() is None:
                 raise ValueError("only queued jobs can start")
 
@@ -406,7 +438,8 @@ class PostgresMediaJobLedger(MediaJobLedger):
         return self._list(" and ".join(clauses), tuple(values))
 
     def list_pending(self) -> list[MediaJob]:
-        return self._list("state in (%s, %s) and (next_attempt_at is null or next_attempt_at <= now())", (JobState.QUEUED.value, JobState.RUNNING.value))
+        states = tuple(state.value for state in LIVE_STATES)
+        return self._list(f"state in ({','.join('%s' for _ in states)}) and (next_attempt_at is null or next_attempt_at <= now())", states)
 
     def _list(self, clause: str, values: tuple[object, ...]) -> list[MediaJob]:
         with self._connect() as connection, connection.cursor() as cursor:
@@ -450,7 +483,8 @@ class PostgresMediaJobLedger(MediaJobLedger):
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute("select last_heartbeat_at from media_worker_heartbeat where worker_id = %s", (worker_id,))
             row = cursor.fetchone()
-            cursor.execute("select count(*) from media_jobs where state in (%s, %s)", (JobState.QUEUED.value, JobState.RUNNING.value))
+            states = tuple(state.value for state in LIVE_STATES)
+            cursor.execute(f"select count(*) from media_jobs where state in ({','.join('%s' for _ in states)})", states)
             pending = cursor.fetchone()[0]
             cursor.execute("select count(*) from media_dead_letters")
             dead = cursor.fetchone()[0]

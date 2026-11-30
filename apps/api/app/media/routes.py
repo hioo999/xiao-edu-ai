@@ -13,7 +13,7 @@ from apps.api.app.auth.service import AuthService, SessionContext
 from apps.api.app.settings.dependencies import require_student_creative_access
 from apps.api.app.settings.service import SettingsStore
 
-from .jobs import JobState, MediaJobLedger
+from .jobs import CLAIMABLE_STATES, JobState, MediaJobLedger
 from .queue import MediaJobQueue
 from .reference_images import reference_folder, reference_path, valid_reference_payload
 from apps.api.app.models.registry import ModelCapability, ProviderRegistry
@@ -266,7 +266,7 @@ def create_media_router(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="media job not found") from exc
         require_job_access(job, session)
-        if job.state is not JobState.FAILED:
+        if job.state not in {JobState.FAILED, JobState.CANCELLED}:
             raise HTTPException(status_code=409, detail="only failed jobs can retry")
         # 账号已停用/到期时重排是白费：worker 下一轮就会取消它并退回积分。
         # 与其让老师点两次看到「排队中→失败」，不如当场说清要恢复账号。
@@ -300,7 +300,7 @@ def create_media_router(
                 usage.release(job_id)
                 usage.release(f"{job_id}-credits")
             raise
-        return {"jobId": job_id, "state": JobState.QUEUED}
+        return {"jobId": job_id, "state": JobState.RETRYING}
 
     @router.get("/{job_id}")
     def get_job(job_id: str, session: SessionContext = Depends(session_dependency)) -> dict[str, str | int | None]:
@@ -321,7 +321,7 @@ def create_media_router(
             raise HTTPException(status_code=404, detail="media job not found") from exc
         if job.owner_user_id != session.user_id:
             raise HTTPException(status_code=404, detail="media job not found")
-        if job.state is not JobState.FAILED:
+        if job.state not in {JobState.FAILED, JobState.CANCELLED}:
             raise HTTPException(status_code=409, detail="only failed jobs can retry")
         quota_scope = None
         if usage:
@@ -350,20 +350,20 @@ def create_media_router(
                 usage.release(job_id)
                 usage.release(f"{job_id}-credits")
             raise
-        return {"jobId": job_id, "state": JobState.QUEUED}
+        return {"jobId": job_id, "state": JobState.RETRYING}
 
     @router.post("/{job_id}/worker-update")
     def worker_update(job_id: str, request: MediaWorkerUpdate, session: SessionContext = Depends(require_role(session_dependency, "platform_admin"))) -> dict[str, str | int | None]:
         try:
             job = ledger.get(job_id)
             if request.state is JobState.RUNNING:
-                if job.state is JobState.QUEUED:
+                if job.state in CLAIMABLE_STATES:
                     ledger.start(job_id)
                 ledger.update_progress(job_id, request.progress)
             elif request.state is JobState.SUCCEEDED:
                 if not request.assetId and not request.previewUrl.strip():
                     raise HTTPException(status_code=422, detail="successful media job requires a preview URL or existing asset ID")
-                if job.state is JobState.QUEUED:
+                if job.state in CLAIMABLE_STATES:
                     ledger.start(job_id)
                 asset_id = request.assetId
                 if asset_catalog is not None and not asset_id:
@@ -390,7 +390,7 @@ def create_media_router(
                     usage.finalize(job_id)
                     usage.finalize(f"{job_id}-credits")
             elif request.state is JobState.FAILED:
-                if job.state is JobState.QUEUED:
+                if job.state in CLAIMABLE_STATES:
                     ledger.start(job_id)
                 ledger.fail(job_id, request.error or "media worker failed")
                 if call_log and job.provider_id:

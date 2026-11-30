@@ -328,3 +328,89 @@
     transform: none;
   }
 }
+
+/* ---------- 个人资料：昵称 + 内置头像 ---------- */
+
+.avatar svg {
+  /* 首字回退是文字，选图案时换成 24×24 视图框的线稿，两态共用同一块 60px 底。 */
+  width: 34px;
+  height: 34px;
+}
+
+.fieldHint {
+  color: var(--island-copy);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.avatarPicker {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.avatarPicker legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* 8 个 44px 的触控目标：小于 44 在平板上点不准，这是硬下限。 */
+.avatarGrid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.avatarOption {
+  display: grid;
+  width: 100%;
+  min-width: 44px;
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--island-line-soft);
+  border-radius: 14px;
+  color: #6b4a12;
+  background: #fffaf0;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.avatarOption svg {
+  /* 24px 放在 54px 的钮里偏小，视觉重心发飘；26px 与下方正文字号拉开又不抢眼。 */
+  width: 26px;
+  height: 26px;
+}
+
+.avatarOption:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #e8b072;
+}
+
+.avatarOption:focus-visible {
+  outline: 3px solid #f0b45c;
+  outline-offset: 2px;
+}
+
+.avatarOption:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* 选中态不只换颜色：加内环，色盲用户也能看出来选的是哪个。 */
+.avatarOptionActive {
+  border-color: #d98324;
+  background: linear-gradient(140deg, #fff2c9, #ffdcc4);
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #d98324;
+}
+
+@media (max-width: 520px) {
+  /* 窄屏一行 8 个会挤到 30px，改成两行 4 个，正好卡在 44px 以上。 */
+  .avatarGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

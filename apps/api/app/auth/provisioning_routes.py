@@ -11,7 +11,7 @@ from .access import TeachingAccess
 from .provision_batches import ProvisionBatchStore
 from .staff_lifecycle import StaffLifecycle, normalize_account_expiry
 from apps.api.app.usage.service import UsageLedger
-from apps.api.app.media.jobs import MediaJobLedger, JobState
+from apps.api.app.media.jobs import LIVE_STATES, MediaJobLedger
 
 
 class BatchProvisionRequest(BaseModel):
@@ -132,7 +132,7 @@ def create_provisioning_router(auth_service: AuthService, audit_log: AuditLog | 
                 "role": user.role,
                 "expiresAt": expiry.isoformat(),
                 "daysRemaining": max(0, (expiry - now).days),
-                "pendingTaskCount": len([job for job in media.list_for_owner(user.user_id, organization_id) if job.state in {JobState.QUEUED, JobState.RUNNING}]) if media else 0,
+                "pendingTaskCount": len([job for job in media.list_for_owner(user.user_id, organization_id) if job.state in LIVE_STATES]) if media else 0,
             })
         result.sort(key=lambda item: str(item["expiresAt"]))
         return {"days": days, "staff": result}

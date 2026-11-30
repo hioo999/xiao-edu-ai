@@ -178,7 +178,9 @@ def create_app(
         CORSMiddleware,
         allow_origins=cors_allowed_origins(),
         allow_credentials=False,
-        allow_methods=["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"],
+        # PATCH 是账号资料（/auth/profile）在用：漏掉它，跨域部署下浏览器预检直接 400，
+        # 本地起 next dev + uvicorn 也会复现 —— 但生产走同源 /api 反代时看不出来，正是容易漏的那类。
+        allow_methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Range"],
         expose_headers=["Content-Length", "Content-Range", "Accept-Ranges"],
     )

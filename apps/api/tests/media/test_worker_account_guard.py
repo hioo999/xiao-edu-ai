@@ -122,7 +122,8 @@ def test_queued_job_of_disabled_student_is_cancelled_with_credits_returned(tmp_p
     # 任务没有交给供应商
     assert processed == 0
     cancelled = ledger.get(job.job_id)
-    assert cancelled.state is JobState.FAILED
+    # 状态是「已取消」而不是「失败」：账号不可用是主动止损，不是系统故障。
+    assert cancelled.state is JobState.CANCELLED
     assert cancelled.error == REASON_DISABLED
     # 预留全部退回，学生下个月还能用这笔积分
     assert usage.list_reservations() == []
@@ -139,7 +140,7 @@ def test_queued_job_of_expired_student_is_cancelled(tmp_path) -> None:
     _worker(database, ledger, usage, BrokenGateway()).process_once()
 
     assert ledger.get(job.job_id).error == REASON_EXPIRED
-    assert ledger.get(job.job_id).state is JobState.FAILED
+    assert ledger.get(job.job_id).state is JobState.CANCELLED
     assert usage.list_reservations() == []
 
 

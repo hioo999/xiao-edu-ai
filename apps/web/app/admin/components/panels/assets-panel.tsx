@@ -377,7 +377,7 @@ export function AssetsImportPanel() {
     .filter((work) => summaryFilter === "all" || (summaryFilter === "has" ? Boolean(work.summary) : !work.summary))
     .filter((work) => titleFilter === "all" || titleSourceOf(work) === titleFilter);
   const visibleDeployments = deployments.filter((deployment) => works.some((work) => work.assetId === deployment.assetId) || !works.length).slice(0, 30);
-  const pendingJobs = jobs?.jobs.filter((job) => job.state === "queued" || job.state === "running").length ?? 0;
+  const pendingJobs = jobs?.jobs.filter((job) => job.state === "queued" || job.state === "retrying" || job.state === "running").length ?? 0;
   const failedJobs = jobs?.jobs.filter((job) => job.state === "failed").length ?? 0;
 
   const deploymentColumns: Array<DataTableColumn<WorkDeployment>> = [
@@ -490,7 +490,7 @@ export function AssetsImportPanel() {
         </div>
         {jobs && jobs.jobs.length > 0 && <div className="admin-inline-actions">
           <span className="status-chip">最近生成进度（{jobs.jobs.length} 条）</span>
-          <span className="status-chip">排队 {jobs.jobs.filter((job) => job.state === "queued").length}</span>
+          <span className="status-chip">排队 {jobs.jobs.filter((job) => job.state === "queued" || job.state === "retrying").length}</span>
           <span className="status-chip">生成中 {jobs.jobs.filter((job) => job.state === "running").length}</span>
           <span className="status-chip status-chip--good">已完成 {jobs.jobs.filter((job) => job.state === "succeeded").length}</span>
           <span className="status-chip status-chip--bad">失败 {failedJobs}</span>

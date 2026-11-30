@@ -810,6 +810,12 @@
   margin: 0;
 }
 
+/* 六张卡（生成任务面板）用 3×2：按 4 列排会剩两张孤零零挤在第二行左侧，
+   右边一大片空白。放在这里而不是文件末尾，是为了让下面 1180px 的 2 列规则照常生效。 */
+.admin-metrics--triple {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .admin-metrics article {
   display: grid;
   min-width: 0;

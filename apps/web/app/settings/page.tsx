@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
+  AVATAR_KEYS,
   changePassword,
   clearSession,
   CurrentUser,
@@ -14,9 +15,46 @@ import {
   PlatformRole,
   PlatformSession,
   signOut,
+  updateProfile,
 } from "../../src/api-client";
 import { StudentTopBar } from "../components/student-topbar";
 import styles from "./settings.module.css";
+
+/**
+ * 内置头像：8 个图案，一律 24×24 视图框的线稿，颜色继承 currentColor。
+ * 不做上传 —— 学生的真人照片要过内容审核，还得占存储，这一版刻意只给图案。
+ */
+const AVATAR_ART: Record<string, string> = {
+  sprout: "M12 20v-6m0 0c0-3 2-5 5-5 0 3-2 5-5 5Zm0 0c0-3-2-5-5-5 0 3 2 5 5 5Z",
+  star: "M12 4l2.3 4.9 5.2.6-3.9 3.6 1.1 5.1L12 15.9 7.3 18.2l1.1-5.1L4.5 9.5l5.2-.6L12 4Z",
+  cloud: "M7.5 18h9a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 7.3 10a4 4 0 0 0 .2 8Z",
+  wave: "M4 14c2-3 4-3 6 0s4 3 6 0 3-3 4-1M4 19c2-3 4-3 6 0s4 3 6 0 3-3 4-1",
+  flame: "M12 20c3 0 5-2 5-5 0-4-5-9-5-9s-1 3-3 5-2 3-2 4c0 3 2 5 5 5Z",
+  leaf: "M5 19c0-8 5-13 14-13 0 9-5 14-14 13Zm0 0 9-9",
+  moon: "M15 4a8 8 0 1 0 5 12 7 7 0 0 1-5-12Z",
+  mountain: "M3 18h18L14 7l-3 5-2-2-6 8Z",
+};
+
+const AVATAR_LABELS: Record<string, string> = {
+  sprout: "小芽",
+  star: "星",
+  cloud: "云",
+  wave: "浪",
+  flame: "火",
+  leaf: "叶",
+  moon: "月",
+  mountain: "山",
+};
+
+function AvatarGlyph({ name }: { name: string }) {
+  const path = AVATAR_ART[name];
+  if (!path) return null;
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
 
 const roleLabels: Record<PlatformRole, string> = {
   platform_admin: "平台管理员",
@@ -52,6 +90,14 @@ export default function AccountSettingsPage() {
   const [savedPassword, setSavedPassword] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
+  // 资料表单：user 回来之后填充一次，之后以输入框为准，别把用户正在打的字冲掉。
+  const [displayName, setDisplayName] = useState("");
+  const [avatar, setAvatar] = useState("");
+  const [profileReady, setProfileReady] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileSaved, setProfileSaved] = useState(false);
+
   useEffect(() => {
     const current = currentSession();
     setSession(current);
@@ -72,6 +118,13 @@ export default function AccountSettingsPage() {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!user || profileReady) return;
+    setDisplayName(user.displayName ?? "");
+    setAvatar(user.avatar ?? "");
+    setProfileReady(true);
+  }, [user, profileReady]);
 
   function toLogin() {
     clearSession();
@@ -107,6 +160,26 @@ export default function AccountSettingsPage() {
     }
   }
 
+  async function submitProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session) return;
+    setProfileError("");
+    setProfileSaved(false);
+    setProfileSaving(true);
+    try {
+      const saved = await updateProfile(session.accessToken, displayName.trim(), avatar);
+      setDisplayName(saved.displayName);
+      setAvatar(saved.avatar);
+      // 本地 /auth/me 的缓存副本也要跟着改，否则返回别的页面还是旧昵称。
+      setUser((current) => (current ? { ...current, displayName: saved.displayName, avatar: saved.avatar } : current));
+      setProfileSaved(true);
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : "保存资料失败，请稍后再试。");
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
   async function logout() {
     setLeaving(true);
     await signOut(session?.accessToken).catch(() => undefined);
@@ -136,7 +209,7 @@ export default function AccountSettingsPage() {
             )}
             <p className={styles.eyebrow}>ACCOUNT</p>
             <h1 className={styles.title}>账号设置</h1>
-            <p className={styles.lead}>先确认这是你自己的账号，改密码，或者在共用设备上退出登录。</p>
+            <p className={styles.lead}>先确认这是你自己的账号，改昵称和头像、改密码，或者在共用设备上退出登录。</p>
           </header>
 
           {!sessionReady ? (
@@ -153,16 +226,63 @@ export default function AccountSettingsPage() {
           ) : (
         <>
           <section className={styles.identity} aria-live="polite">
-            <span className={styles.avatar} aria-hidden="true">{(user?.username ?? user?.userId ?? "?").slice(0, 1).toUpperCase()}</span>
+            <span className={styles.avatar} aria-hidden="true">
+              {avatar ? <AvatarGlyph name={avatar} /> : (displayName || user?.username || user?.userId || "?").slice(0, 1).toUpperCase()}
+            </span>
             <div className={styles.identityText}>
-              <b className={styles.username}>{user?.username ?? (loading ? "正在读取账号…" : "账号信息不可用")}</b>
+              <b className={styles.username}>{displayName || user?.username || (loading ? "正在读取账号…" : "账号信息不可用")}</b>
               <span className={styles.identityMeta}>
+                {displayName && user?.username ? `@${user.username} · ` : ""}
                 {roleLabel}
                 {isStudent && ` · ${user?.classId ? `班级 ${user.classId}` : "还没有分配班级"}`}
                 {isStudent && credits !== null && ` · 剩 ${credits} 积分`}
               </span>
               {loadError && <span className={styles.identityError} role="alert">{loadError}</span>}
             </div>
+          </section>
+
+          <section className={styles.card}>
+            <h2 className={styles.cardTitle}>个人资料</h2>
+            <p className={styles.cardLead}>昵称和头像只有自己人看得见，登录名不会跟着变。头像从下面 8 个图案里挑一个。</p>
+            <form className={styles.form} onSubmit={(event) => void submitProfile(event)} noValidate>
+              <label className={styles.field} htmlFor="display-name">
+                <span>昵称</span>
+                <input
+                  id="display-name"
+                  type="text"
+                  maxLength={24}
+                  placeholder={user?.username ?? "给自己起个名字"}
+                  value={displayName}
+                  onChange={(event) => { setDisplayName(event.target.value); setProfileSaved(false); }}
+                  disabled={profileSaving}
+                />
+                <small className={styles.fieldHint}>最多 24 个字。留空就显示登录名。</small>
+              </label>
+              <fieldset className={styles.avatarPicker}>
+                <legend>头像</legend>
+                <div className={styles.avatarGrid}>
+                  {AVATAR_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={avatar === key ? `${styles.avatarOption} ${styles.avatarOptionActive}` : styles.avatarOption}
+                      aria-pressed={avatar === key}
+                      aria-label={`头像：${AVATAR_LABELS[key]}${avatar === key ? "（已选，再点一次取消）" : ""}`}
+                      title={AVATAR_LABELS[key]}
+                      onClick={() => { setAvatar(avatar === key ? "" : key); setProfileSaved(false); }}
+                      disabled={profileSaving}
+                    >
+                      <AvatarGlyph name={key} />
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              {profileError && <p className={styles.formError} role="alert">{profileError}</p>}
+              {profileSaved && <p className={styles.formSuccess} role="status">资料已保存。</p>}
+              <button className={styles.primaryButton} type="submit" disabled={profileSaving}>
+                {profileSaving ? "保存中…" : "保存资料"}
+              </button>
+            </form>
           </section>
 
           <section className={styles.card}>

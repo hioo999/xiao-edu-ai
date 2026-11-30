@@ -340,10 +340,10 @@ P2-2 验收闭环（2026-11-06 中午，真实库副本生产预演 + 全角色 
 | 退班事务 + class_id 回填 | **已落地（2026-11-22）**：`POST /classrooms/{id}/members/{sid}/withdraw` 一处关成员关系、清账号班级，失败回滚；启动时给「账号有班、无成员关系」的存量学生补记录 | `apps/api/app/classrooms/routes.py`（withdraw）、`assistance.py:withdraw_student/reopen_membership/append_memberships/forget_presence`、`classrooms/backfill.py`、`main.py` 启动回填、`apps/web/app/admin/classrooms/members-panel.tsx` | 待估 | 已定：退班只清班级归属，作品与积分不动；班级不存在的学生只报不补（见 8.3） |
 | 成员任教后台入口 | **已落地**：`staff-lifecycle-panel.tsx` + E2E；入班/退班端点也齐（`classrooms/routes.py:252,266`） | `apps/web/app/admin/users/staff-lifecycle-panel.tsx`、`apps/web/e2e/staff-lifecycle.spec.ts` | — | 已定 |
 | 在途生成任务处置 | **已落地（保守版，2026-11-22）**：排队中的任务在账号停用/到期后取消并退回积分；已提交供应商的任务放它跑完 | `apps/api/app/media/account_gate.py`、`worker.py:_cancel_unusable_owners`、`routes.py:owner_unavailable_reason`、`tests/media/test_worker_account_guard.py` | 待估 | 已定：排队退费、在途跑完（钱已花出去，掐断是双输）；详见下方订正 |
-| 个人自助改密 / 改资料 | 改密已完成，改资料未做 | 2026-11-23：`/settings`（`apps/web/app/settings/page.tsx`）+ 老师侧栏「账号设置」；`/auth/me` 增 `username`。改资料（昵称/头像）仍未做，且无对应字段 | 待估 | 见 8.4 小节 |
-| 五类意图路由接线 | 部分实现（润色已接、dispatch 未接） | 已有调用点 `apps/api/app/polishing/routes.py:12,91`（`apps/api/app/main.py:197` 注册路由）；`packages/agent_runtime/src/intent.py:infer_capability`、`packages/agent_runtime/src/capabilities.py`；生产枚举调用点 `apps/api/app/media/routes.py:25,84-87`、`apps/api/app/agents/routes.py:14,20-25`；dispatch 仍由前端指定 agentId `apps/api/app/agents/routes.py:28-37,149-176` | 待估 | 11-03 PRD 待评审；是否按 PRD 把意图路由接入 `POST /agents/dispatch`，需待评审后决定 |
+| 个人自助改密 / 改资料 | **已落地（2026-11-30）**：改密走 `/settings` + `POST /auth/password`；资料（昵称 + 内置头像）走 `PATCH /auth/profile`，`platform_users` 加 `display_name` / `avatar` 两列 | `apps/api/app/auth/service.py`（update_profile）、`apps/api/app/auth/routes.py`、`apps/web/app/settings/page.tsx`；详见 8.14 | — | 已定：头像只给 8 个内置图案，不做上传（未成年人照片要过内容审核且占存储） |
+| 五类意图路由接线 | **已接线（2026-11-30）**：`POST /agents/dispatch` 的 `agentId` 可空，留空则用 `infer_capability(prompt)` 选能力、在同机构已发布智能体里按 `sort_order` 稳定挑选，匹配不到回落 TEXT；响应带 `routedBy` / `capability` | `apps/api/app/agents/routes.py:resolve_dispatch_agent`、`packages/agent_runtime/src/intent.py`；详见 8.14 | — | 已定：显式 `agentId` 永远优先，老调用方零变化 |
 
-11-03 智能体能力对齐 PRD 仍「待评审、不得作为依据」（见 `docs/index.md` 第二节）。`infer_capability` 已在提示词润色端点生产调用；`POST /agents/dispatch` 五类意图路由仍未接线，是否按 11-03 PRD 接线需待该 PRD 评审后决定；`JobState` 仍只有 4 值，缺 PRD 的 `retrying`/`cancelled`。
+11-03 智能体能力对齐 PRD 仍「待评审、不得作为依据」（见 `docs/index.md` 第二节）。`infer_capability` 已在提示词润色端点与 `POST /agents/dispatch` 生产调用；`JobState` 已于 2026-11-30 补齐 `retrying` / `cancelled` 六态（见 8.14）。
 
 ### 8.1 「在途生成任务处置」订正（2026-11-22 落地）
 
@@ -917,3 +917,46 @@ Postgres 用 `add column if not exists`）。老库同 id 的旧记录没有提�
 **仍缺人工观感**：生产管理员账号只有海鸥本人持有，本轮未在生产造临时管理员，
 四张实拍来自副本库真链路（同一份源码 + 同一 Next 配置）。建议海鸥登录后看四眼：
 工作台「需要处理」、作品库「回收站」tab、灵感卡「列表/发布」双 tab、账号管理「分发记录」。
+
+### 8.14 遗留三项收口：账号资料、意图路由、任务六态（2026-11-30）
+
+**背景**：海鸥「全部完成」。第八节表里还剩三项纯代码欠账（其余要 key / 预算 / 真实 PG，做不了），
+一次做完。另有一个真链路里才暴露的 CORS 漏配，顺手修掉。
+
+| 事项 | 之前 | 现在 |
+| --- | --- | --- |
+| 个人资料（昵称 / 头像） | 无字段、无接口，`/settings` 只能改密码 | `platform_users` 加 `display_name` / `avatar`（SQLite pragma 迁移、PG `add column if not exists`）；`PATCH /auth/profile`；设置页新增「个人资料」卡片，8 个内置图案 |
+| 五类意图路由接线 | `dispatch` 只认显式 `agentId` | `agentId` 可空 → `infer_capability(prompt)` → 同能力已发布智能体（按 `sort_order` 稳定）→ 无同能力回落 TEXT；响应带 `routedBy` / `capability` |
+| `JobState` 四值 | queued / running / succeeded / failed | 补 `retrying`（失败后等重试，**仍可认领**）与 `cancelled`（主人不可用/人工取消，积分已退）；`CLAIMABLE_STATES` / `LIVE_STATES` 作单一来源 |
+
+#### 落地口径
+
+1. **头像刻意不做上传**。未成年人的真人照片要过内容审核、还占存储，这一版只给 8 个内置图案
+   （sprout / star / cloud / wave / flame / leaf / moon / mountain），库里只存 key，前端按 key 画 SVG。
+   以后要做上传，加的是「存 URL」而不是换这套 key。
+2. **改资料不吊销会话**。改个名字把人踢下线是过度反应；改密码才吊销全部会话。
+3. **昵称 24 字上限、内部连续空白压成一个空格**；空串表示没设过，各处回落到登录名/首字。
+4. **显式 `agentId` 永远优先**。老调用方（含测试）行为一字不变，`routedBy: "explicit"` 可验证。
+5. **取消 ≠ 失败**。取消是主动止损，页面用灰字「已取消」，不标红；`job_verdict` 里归到 failed，
+   让孤儿预留清扫照退不误（`release_orphan_reservation` 对不存在的预留幂等，重复扫不会多退）。
+6. **取消的任务也能重新排队**。老师把账号恢复后要救得回来，所以 `retry` 接受 `FAILED` 与 `CANCELLED`。
+
+#### 顺手修的两处
+
+- **CORS 漏了 PATCH**：`allow_methods` 里只有 GET/HEAD/POST/PUT/DELETE/OPTIONS。生产走同源
+  `/api` 反代（浏览器不预检）所以线上正常，本地 next + uvicorn 分端口时预检直接 400 —— 真链路里
+  第一次就撞上了。已补 `PATCH` 并加 `tests/auth/test_cors_preflight.py` 锁住四种写方法。
+- **六张指标卡按 4 列排会剩两张孤零零在第二行**：新增 `.admin-metrics--triple` 走 3×2，
+  规则放在 1180px 媒体查询之前，窄屏照常降成 2 列 / 1 列。
+
+#### 验证
+
+| 层 | 结果 |
+| --- | --- |
+| 后端 | **1174 passed / 0 failed**（基线 1157，+17：资料 6、意图路由 5、六态 5、CORS 预检 1） |
+| 前端 | **235 passed / 0 fail**（+3 契约：资料表单、`agentId` 可空、六态标签与筛选）；`tsc` 干净；`next build` 通过 |
+| 真链路（生产库副本 = 旧 schema + 真 uvicorn + next start + Playwright，零伪造） | **19/19**：启动自动补两列、`PATCH` 写库、`/auth/me` 回读、非法头像 422、设置页保存后刷新仍在、身份块显示昵称与图案、后台六卡与「已取消」筛选、零 JS 错误、零 5xx |
+| 视觉 | 资料卡（8 图案选中态、44px 触控下限、窄屏 4×2）与任务六卡逐张核对；六卡由 4 列孤行改 3×2 后重拍确认 |
+
+**仍未完成（需外部资源，非代码）**：视频/音乐供应商 key、真实供应商 V1–V8 与单价预算、
+真实 PostgreSQL 验收、备份演练四项边界、压测，以及海鸥本人对真实设备观感的人工复核。

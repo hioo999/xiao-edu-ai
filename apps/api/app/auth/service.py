@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 from pathlib import Path
@@ -15,6 +15,11 @@ from .provisioning import ProvisionedStudent, provision_students
 
 Role = Literal["platform_admin", "organization_admin", "teacher", "student"]
 password_hasher = PasswordHasher()
+
+# 头像只允许内置图案。未成年人上传真人照片要过内容审核、还要占存储，
+# 这一版刻意不做上传：库里只存一个图案 key，前端按 key 画 SVG，空串表示用昵称首字。
+AVATAR_KEYS = ("sprout", "star", "cloud", "wave", "flame", "leaf", "moon", "mountain")
+DISPLAY_NAME_MAX = 24
 
 
 def hash_password(password: str) -> str:
@@ -37,6 +42,10 @@ class UserRecord:
     enabled: bool = True
     expires_at: datetime | None = None
     class_id: str | None = None
+    # 昵称是给人看的，登录名不变；空串表示还没设过，各处回落到 登录名/首字。
+    display_name: str = ""
+    # 内置头像 key，取值见 AVATAR_KEYS；空串表示不选图案。
+    avatar: str = ""
 
 
 @dataclass(frozen=True)
@@ -78,19 +87,23 @@ class AuthService:
                 connection.execute("alter table platform_users add column expires_at text")
             if "class_id" not in columns:
                 connection.execute("alter table platform_users add column class_id text")
+            if "display_name" not in columns:
+                connection.execute("alter table platform_users add column display_name text not null default ''")
+            if "avatar" not in columns:
+                connection.execute("alter table platform_users add column avatar text not null default ''")
             connection.execute("create table if not exists access_sessions (token_hash text primary key, user_id text not null, organization_id text not null, role text not null, expires_at text not null)")
             for username, user in self._users.items():
-                connection.execute("insert or ignore into platform_users (username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id) values (?, ?, ?, ?, ?, ?, ?, ?)", (username, user.user_id, user.organization_id, user.role, user.password_hash, int(user.enabled), self._serialize_expiry(user.expires_at), user.class_id))
+                connection.execute("insert or ignore into platform_users (username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id, display_name, avatar) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (username, user.user_id, user.organization_id, user.role, user.password_hash, int(user.enabled), self._serialize_expiry(user.expires_at), user.class_id, user.display_name, user.avatar))
 
     def _load_users(self) -> None:
         with self._connect() as connection:
-            rows = connection.execute("select username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id from platform_users").fetchall()
-        self._users.update({row[0]: UserRecord(row[1], row[2], row[3], row[4], bool(row[5]), self._parse_expiry(row[6]), row[7]) for row in rows})
+            rows = connection.execute("select username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id, display_name, avatar from platform_users").fetchall()
+        self._users.update({row[0]: UserRecord(row[1], row[2], row[3], row[4], bool(row[5]), self._parse_expiry(row[6]), row[7], row[8] or "", row[9] or "") for row in rows})
 
     def _persist_user(self, username: str, user: UserRecord) -> None:
         if self._storage_path:
             with self._connect() as connection:
-                connection.execute("insert into platform_users (username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id) values (?, ?, ?, ?, ?, ?, ?, ?) on conflict(username) do update set user_id=excluded.user_id, organization_id=excluded.organization_id, role=excluded.role, password_hash=excluded.password_hash, enabled=excluded.enabled, expires_at=excluded.expires_at, class_id=excluded.class_id", (username, user.user_id, user.organization_id, user.role, user.password_hash, int(user.enabled), self._serialize_expiry(user.expires_at), user.class_id))
+                connection.execute("insert into platform_users (username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id, display_name, avatar) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict(username) do update set user_id=excluded.user_id, organization_id=excluded.organization_id, role=excluded.role, password_hash=excluded.password_hash, enabled=excluded.enabled, expires_at=excluded.expires_at, class_id=excluded.class_id, display_name=excluded.display_name, avatar=excluded.avatar", (username, user.user_id, user.organization_id, user.role, user.password_hash, int(user.enabled), self._serialize_expiry(user.expires_at), user.class_id, user.display_name, user.avatar))
 
     def login(self, username: str, password: str) -> SessionContext:
         user = self._users.get(username)
@@ -289,7 +302,7 @@ class AuthService:
     def set_class(self, user_id: str, organization_id: str, class_id: str | None) -> UserRecord:
         for username, user in self._users.items():
             if user.user_id == user_id and user.organization_id == organization_id:
-                updated = UserRecord(user.user_id, user.organization_id, user.role, user.password_hash, user.enabled, user.expires_at, class_id)
+                updated = replace(user, class_id=class_id)
                 self._users[username] = updated
                 self._persist_user(username, updated)
                 return updated
@@ -321,7 +334,7 @@ class AuthService:
         user = self._users.get(username)
         if user is None or user.organization_id != organization_id:
             raise KeyError(username)
-        updated = UserRecord(user.user_id, user.organization_id, user.role, hash_password(password), user.enabled, user.expires_at, user.class_id)
+        updated = replace(user, password_hash=hash_password(password))
         self._replace_user_and_revoke_sessions(username, updated)
 
     def change_password(self, user_id: str, current_password: str, new_password: str) -> None:
@@ -341,6 +354,25 @@ class AuthService:
             raise KeyError(user_id)
         self.reset_password(username, user.organization_id, new_password)
 
+    def update_profile(self, user_id: str, *, display_name: str, avatar: str) -> UserRecord:
+        """本人改昵称与头像。
+
+        昵称只影响展示，登录名不变；也不吊销会话 —— 改个名字不该把人踢下线。
+        头像只接受 ``AVATAR_KEYS`` 里的图案，空串表示不选（前端回落到昵称首字）。
+        """
+        user = self._user_for_id(user_id)
+        username = next((name for name, item in self._users.items() if item.user_id == user_id), None)
+        if user is None or username is None:
+            raise KeyError(user_id)
+        normalized_name = " ".join(display_name.split())[:DISPLAY_NAME_MAX]
+        normalized_avatar = avatar.strip()
+        if normalized_avatar and normalized_avatar not in AVATAR_KEYS:
+            raise ValueError("unsupported avatar")
+        updated = replace(user, display_name=normalized_name, avatar=normalized_avatar)
+        self._users[username] = updated
+        self._persist_user(username, updated)
+        return updated
+
     def _replace_user_and_revoke_sessions(self, username: str, user: UserRecord) -> None:
         if self._storage_path:
             with self._connect() as connection:
@@ -357,7 +389,7 @@ class AuthService:
         user = self._users.get(username)
         if user is None or user.organization_id != organization_id:
             raise KeyError(username)
-        updated = UserRecord(user.user_id, user.organization_id, user.role, user.password_hash, enabled, user.expires_at, user.class_id)
+        updated = replace(user, enabled=enabled)
         if not enabled:
             self._replace_user_and_revoke_sessions(username, updated)
         else:
@@ -368,7 +400,7 @@ class AuthService:
         user = self._users.get(username)
         if user is None or user.organization_id != organization_id:
             raise KeyError(username)
-        updated = UserRecord(user.user_id, user.organization_id, user.role, user.password_hash, user.enabled, expires_at, user.class_id)
+        updated = replace(user, expires_at=expires_at)
         if expires_at is not None and expires_at <= datetime.now(timezone.utc):
             self._replace_user_and_revoke_sessions(username, updated)
         else:
@@ -439,6 +471,8 @@ class PostgresAuthService(AuthService):
                 username text primary key, user_id text not null unique, organization_id text not null,
                 role text not null, password_hash text not null, enabled boolean not null default true,
                 expires_at text, class_id text)""")
+            cursor.execute("alter table platform_users add column if not exists display_name text not null default ''")
+            cursor.execute("alter table platform_users add column if not exists avatar text not null default ''")
             cursor.execute("""create table if not exists access_sessions (
                 token_hash text primary key, user_id text not null, organization_id text not null,
                 role text not null, expires_at text not null)""")
@@ -451,25 +485,26 @@ class PostgresAuthService(AuthService):
 
     @staticmethod
     def _record(row: tuple[object, ...]) -> UserRecord:
-        return UserRecord(str(row[1]), str(row[2]), row[3], str(row[4]), bool(row[5]), AuthService._parse_expiry(row[6]), row[7])
+        return UserRecord(str(row[1]), str(row[2]), row[3], str(row[4]), bool(row[5]), AuthService._parse_expiry(row[6]), row[7], str(row[8] or ""), str(row[9] or ""))
 
     def _refresh_users(self) -> None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id from platform_users")
+            cursor.execute("select username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id, display_name, avatar from platform_users")
             rows = cursor.fetchall()
         self._users = {str(row[0]): self._record(row) for row in rows}
 
     def _persist_user(self, username: str, user: UserRecord) -> None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("""insert into platform_users (username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id)
-                values (%s, %s, %s, %s, %s, %s, %s, %s)
+            cursor.execute("""insert into platform_users (username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id, display_name, avatar)
+                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 on conflict(username) do update set user_id=excluded.user_id, organization_id=excluded.organization_id,
                 role=excluded.role, password_hash=excluded.password_hash, enabled=excluded.enabled,
-                expires_at=excluded.expires_at, class_id=excluded.class_id""", (username, user.user_id, user.organization_id, user.role, user.password_hash, user.enabled, self._serialize_expiry(user.expires_at), user.class_id))
+                expires_at=excluded.expires_at, class_id=excluded.class_id,
+                display_name=excluded.display_name, avatar=excluded.avatar""", (username, user.user_id, user.organization_id, user.role, user.password_hash, user.enabled, self._serialize_expiry(user.expires_at), user.class_id, user.display_name, user.avatar))
 
     def _user_by_username(self, username: str) -> UserRecord | None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id from platform_users where username = %s", (username,))
+            cursor.execute("select username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id, display_name, avatar from platform_users where username = %s", (username,))
             row = cursor.fetchone()
         if row is None:
             return None
@@ -505,7 +540,7 @@ class PostgresAuthService(AuthService):
 
     def _user_for_id(self, user_id: str) -> UserRecord | None:
         with self._connect_postgres() as connection, connection.cursor() as cursor:
-            cursor.execute("select username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id from platform_users where user_id = %s", (user_id,))
+            cursor.execute("select username, user_id, organization_id, role, password_hash, enabled, expires_at, class_id, display_name, avatar from platform_users where user_id = %s", (user_id,))
             row = cursor.fetchone()
         return self._record(row) if row else None
 

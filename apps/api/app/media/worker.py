@@ -18,7 +18,7 @@ from apps.api.app.usage.service import PostgresUsageLedger, UsageLedger
 
 from .account_gate import ACTIVE, INACTIVE, MediaOwnerGate
 from .gateway import MediaProviderGateway
-from .jobs import JobState, MediaJob, MediaJobLedger, PostgresMediaJobLedger
+from .jobs import CLAIMABLE_STATES, JobState, MediaJob, MediaJobLedger, PostgresMediaJobLedger
 from .queue import MediaJobQueue, build_media_job_queue
 from .storage import AssetStore, build_asset_store
 
@@ -68,7 +68,7 @@ class MediaGenerationWorker:
         jobs = self._cancel_unusable_owners(jobs)
         for job in jobs[: self._max_concurrency]:
             try:
-                if job.state is JobState.QUEUED:
+                if job.state in CLAIMABLE_STATES:
                     self._submit(job)
                 elif job.external_task_id:
                     self._poll(job)
@@ -93,7 +93,7 @@ class MediaGenerationWorker:
         """
         if self._owner_gate is None:
             return jobs
-        queued = [job for job in jobs if job.state is JobState.QUEUED]
+        queued = [job for job in jobs if job.state in CLAIMABLE_STATES]
         if not queued:
             return jobs
         try:
@@ -111,9 +111,13 @@ class MediaGenerationWorker:
         return [job for job in jobs if job.job_id not in cancelled]
 
     def _cancel_before_start(self, job: MediaJob, reason: str) -> bool:
-        """Fail a job that never reached a provider and give the credits back."""
+        """Cancel a job that never reached a provider and give the credits back.
+
+        用 ``cancel`` 而不是 ``fail_after_queue``：积分照样退，但状态落在 CANCELLED，
+        教师那边看到的是「已取消」而不是「失败」——后者会让人以为系统坏了。
+        """
         try:
-            self._ledger.fail_after_queue(job.job_id, reason)
+            self._ledger.cancel(job.job_id, reason)
         except (KeyError, ValueError):
             # 另一个 worker 已经把它 start 了，或者状态已被改走；交给正常流程。
             return False
@@ -188,7 +192,7 @@ class MediaGenerationWorker:
     def _fail(self, job: MediaJob, error: str) -> None:
         current = self._ledger.get(job.job_id)
         was_running = current.state is JobState.RUNNING
-        if current.state is JobState.QUEUED:
+        if current.state in CLAIMABLE_STATES:
             self._ledger.fail_after_queue(job.job_id, error)
         elif current.state is JobState.RUNNING:
             self._ledger.fail(job.job_id, error)

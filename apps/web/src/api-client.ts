@@ -114,7 +114,26 @@ export async function changePassword(accessToken: string, currentPassword: strin
   }
 }
 
-export interface CurrentUser { userId: string; username: string | null; organizationId: string; role: PlatformRole; classId: string | null; }
+export interface CurrentUser { userId: string; username: string | null; organizationId: string; role: PlatformRole; classId: string | null; displayName?: string; avatar?: string; }
+
+/** 内置头像图案。后端只认这几个 key，前端按 key 画 SVG，不上传图片。 */
+export const AVATAR_KEYS = ["sprout", "star", "cloud", "wave", "flame", "leaf", "moon", "mountain"] as const;
+export type AvatarKey = (typeof AVATAR_KEYS)[number];
+
+/** 本人改昵称与头像。不吊销会话：改个名字不该把人踢下线。 */
+export async function updateProfile(accessToken: string, displayName: string, avatar: string): Promise<{ username: string | null; displayName: string; avatar: string }> {
+  const response = await fetch(apiUrl("/auth/profile"), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ displayName, avatar }),
+  });
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("登录状态已失效，请重新登录后再改资料。");
+    if (response.status === 422) throw new Error("头像只能从内置图案里选，昵称最多 24 个字。");
+    throw new Error("保存资料失败，请稍后再试。");
+  }
+  return await response.json() as { username: string | null; displayName: string; avatar: string };
+}
 
 export async function currentUser(accessToken: string): Promise<CurrentUser> {
   const response = await fetch(apiUrl("/auth/me"), { headers: { Authorization: `Bearer ${accessToken}` } });
@@ -468,7 +487,8 @@ export interface EnrichmentAccepted {
 }
 
 export type EnrichmentMode = "cover" | "summary" | "both" | "title";
-export type EnrichmentJobState = "queued" | "running" | "succeeded" | "failed";
+/** 六态：retrying = 失败后等下一次重试（仍会被认领），cancelled = 账号不可用/人工取消且已退积分。 */
+export type EnrichmentJobState = "queued" | "retrying" | "running" | "succeeded" | "failed" | "cancelled";
 
 export interface EnrichmentScope {
   kind?: string;
@@ -825,7 +845,8 @@ export async function getAgent(accessToken: string, agentId: string): Promise<Ma
   if (!response.ok) throw new Error(response.status === 404 ? "这位智能体已经下线了。" : "智能体暂时打不开。");
   return await response.json() as ManagedAgent;
 }
-export async function dispatchAgent(accessToken: string, payload: { agentId: string; prompt: string }): Promise<{ agentId: string; status: string; message: string }> { return await platformRequest<{ agentId: string; status: string; message: string }>("/agents/dispatch", accessToken, { ...payload, classroomOpen: true, featureEnabled: true, quotaAvailable: true, modelAvailable: true, modelRegion: "domestic", mcpApproved: true }); }
+/** 派发一次生成。``agentId`` 留空 = 让服务端按 prompt 推断能力后自动挑一个智能体。 */
+export async function dispatchAgent(accessToken: string, payload: { agentId?: string; prompt: string }): Promise<{ agentId: string; capability?: string; routedBy?: "explicit" | "inferred"; status: string; message: string }> { return await platformRequest<{ agentId: string; capability?: string; routedBy?: "explicit" | "inferred"; status: string; message: string }>("/agents/dispatch", accessToken, { agentId: payload.agentId ?? "", prompt: payload.prompt, classroomOpen: true, featureEnabled: true, quotaAvailable: true, modelAvailable: true, modelRegion: "domestic", mcpApproved: true }); }
 export async function saveAgent(accessToken: string, agent: ManagedAgent): Promise<ManagedAgent> { return await platformRequest<ManagedAgent>("/agents", accessToken, agent); }
 export async function deleteAgent(accessToken: string, agentId: string): Promise<void> { const response = await fetch(apiUrl(`/agents/${encodeURIComponent(agentId)}`), { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }); if (!response.ok) throw new Error("删除智能体失败"); }
 

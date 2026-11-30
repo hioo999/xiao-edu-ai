@@ -15,6 +15,13 @@ class PasswordChangeRequest(BaseModel):
     newPassword: str = Field(min_length=8, max_length=256)
 
 
+class ProfileUpdateRequest(BaseModel):
+    """昵称 + 内置头像。avatar 传空串表示不选图案，前端回落到昵称首字。"""
+
+    displayName: str = Field(default="", max_length=64)
+    avatar: str = Field(default="", max_length=32)
+
+
 class BootstrapAdminRequest(BaseModel):
     username: str
     password: str
@@ -76,6 +83,23 @@ def create_auth_router(service: AuthService) -> APIRouter:
             "organizationId": session.organization_id,
             "role": session.role,
             "classId": user.class_id if user else None,
+            "displayName": user.display_name if user else "",
+            "avatar": user.avatar if user else "",
+        }
+
+    @router.patch("/profile")
+    def update_profile(request: ProfileUpdateRequest, session: SessionContext = Depends(require_session(service))) -> dict[str, str | None]:
+        """本人改昵称与头像。不吊销会话：改个名字不该把人踢下线。"""
+        try:
+            user = service.update_profile(session.user_id, display_name=request.displayName, avatar=request.avatar)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="头像只能用内置图案") from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="账号不存在") from exc
+        return {
+            "username": service.username_for_id(session.user_id),
+            "displayName": user.display_name,
+            "avatar": user.avatar,
         }
 
     @router.post("/password")

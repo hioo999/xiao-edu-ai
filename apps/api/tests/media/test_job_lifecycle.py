@@ -25,7 +25,7 @@ def test_failed_job_can_retry_but_cannot_succeed_before_running() -> None:
     ledger.fail(job.job_id, "provider timeout")
     ledger.retry(job.job_id)
 
-    assert ledger.get(job.job_id).state is JobState.QUEUED
+    assert ledger.get(job.job_id).state is JobState.RETRYING
 
 
 def test_sqlite_ledger_refreshes_state_across_process_instances(tmp_path) -> None:
@@ -87,7 +87,7 @@ def test_sqlite_ledger_tracks_dead_letters_and_worker_heartbeat(tmp_path) -> Non
 
     assert ledger.retry_dead_letter(job.job_id) is True
     assert ledger.list_dead_letters() == []
-    assert ledger.get(job.job_id).state is JobState.QUEUED
+    assert ledger.get(job.job_id).state is JobState.RETRYING
 
 
 def test_sqlite_ledger_clear_dead_letters(tmp_path) -> None:

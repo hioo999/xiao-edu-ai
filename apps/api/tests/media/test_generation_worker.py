@@ -80,7 +80,8 @@ def test_worker_requeues_transient_provider_failure() -> None:
 
     MediaGenerationWorker(ledger, registry, CreativeAssetCatalog(), FailingMediaGateway(), queue=queue).process_once()
 
-    assert ledger.get(job.job_id).state is JobState.QUEUED
+    # 失败后自动重排进的是「重试中」：它仍可被认领，但页面上要能和首次排队分开。
+    assert ledger.get(job.job_id).state is JobState.RETRYING
     assert queue.enqueued == [job.job_id]
     assert queue.dead_letters == []
 
@@ -94,7 +95,7 @@ def test_worker_does_not_mark_empty_media_as_succeeded() -> None:
 
     MediaGenerationWorker(ledger, registry, CreativeAssetCatalog(), EmptyMediaGateway(), call_log=calls).process_once()
 
-    assert ledger.get(job.job_id).state is JobState.QUEUED
+    assert ledger.get(job.job_id).state is JobState.RETRYING
     assert calls.recent("org-001")[0].outcome == "failed"
 
 
