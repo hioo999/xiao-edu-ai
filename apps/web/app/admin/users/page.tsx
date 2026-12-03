@@ -254,7 +254,7 @@ export default function UsersAdminPage() {
     {
       key: "actions",
       header: "操作",
-      size: "auto",
+      size: "80px",
       render: (row) => (
         <>
           {row.roleKey === "student"
@@ -268,7 +268,7 @@ export default function UsersAdminPage() {
   return (
     <>
       <AdminPageLayout eyebrow="ACCOUNT DIRECTORY" title="账号管理" description="统一查看学生与老师账号，批量启停、设置有效期和重置密码。">
-        <Tabs<"directory" | "batch">
+        <Tabs<"directory" | "batch"> variant="nav"
           tabs={[
             { value: "directory", label: "账号目录", count: filtered.length },
             { value: "batch", label: "批量创建" },

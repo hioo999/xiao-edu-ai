@@ -63,7 +63,7 @@ export default function ModerationAdminPage() {
   return (
     <>
       <AdminPageLayout eyebrow="CONTENT SAFETY" title="内容安全" description="配置敏感词黑名单与审核开关，在线验证拦截效果，并查看管理员操作审计。">
-        <Tabs<"policy" | "audit">
+        <Tabs<"policy" | "audit"> variant="nav"
           tabs={[{ value: "policy", label: "策略与检测" }, { value: "audit", label: "审计日志" }]}
           value={tab}
           onChange={setTab}

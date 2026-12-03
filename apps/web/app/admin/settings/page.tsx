@@ -68,7 +68,7 @@ export default function SettingsPage() {
   return (
     <>
       <AdminPageLayout eyebrow="PLATFORM SETTINGS" title="系统" description="平台显示、学生端入口、会话安全与 AI 提示词模板。">
-        <Tabs<"basic" | "prompts">
+        <Tabs<"basic" | "prompts"> variant="nav"
           tabs={[{ value: "basic", label: "基础设置" }, { value: "prompts", label: "提示词模板" }]}
           value={tab}
           onChange={setTab}

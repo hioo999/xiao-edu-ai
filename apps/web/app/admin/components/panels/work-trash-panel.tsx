@@ -104,7 +104,7 @@ export function WorkTrashPanel({ onChanged }: { onChanged?: () => void }) {
     {
       key: "actions",
       header: "操作",
-      size: "auto",
+      size: "128px",
       render: (work) => (
         <>
           <button type="button" onClick={() => restore(work)}>恢复</button>

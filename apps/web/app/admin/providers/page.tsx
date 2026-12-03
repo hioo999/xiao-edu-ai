@@ -366,7 +366,7 @@ export default function ProvidersAdminPage() {
       description="按能力配置模型与调用顺序，并统一查看额度、生成任务和运行时状态。"
       actions={<a className="admin-secondary-button" href="#model-call-log">查看调用记录</a>}
     >
-      <Tabs<"suppliers" | "quota" | "jobs" | "runtime">
+      <Tabs<"suppliers" | "quota" | "jobs" | "runtime"> variant="nav"
         tabs={[
           { value: "suppliers", label: "供应商与模型" },
           { value: "quota", label: "额度与积分" },

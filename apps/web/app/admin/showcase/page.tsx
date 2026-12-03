@@ -250,7 +250,7 @@ export default function ShowcaseAdminPage() {
     {
       key: "actions",
       header: "操作",
-      size: "auto",
+      size: "184px",
       render: (work) => (
         <>
           <button type="button" onClick={() => setEditing(work)}>编辑资料</button>
@@ -278,7 +278,7 @@ export default function ShowcaseAdminPage() {
         description="管理员加入和维护平台作品，设置分类、展示范围与发布状态。"
         actions={<><button className="admin-primary-button" type="button" onClick={() => setTab("import")}>添加作品</button><a className="admin-button--quiet" href="/showcase">查看作品墙</a></>}
       >
-        <Tabs<"library" | "import" | "trash">
+        <Tabs<"library" | "import" | "trash"> variant="nav"
           tabs={[{ value: "library", label: "作品列表", count: works.length }, { value: "import", label: "批量导入" }, { value: "trash", label: "回收站" }]}
           value={tab}
           onChange={setTab}

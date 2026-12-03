@@ -15,14 +15,20 @@ export function Tabs<T extends string>({
   value,
   onChange,
   ariaLabel = "页面分区",
+  variant = "inline",
 }: {
   tabs: Array<{ value: T; label: string; count?: number }>;
   value: T;
   onChange: (value: T) => void;
   ariaLabel?: string;
+  /**
+   * `nav` = 页内主导航（侧栏里已有同名子项，宽屏隐藏，窄屏抽屉关着时才有用）；
+   * `inline` = 页面内部的次级切换（如配置方式），任何宽度都显示。
+   */
+  variant?: "nav" | "inline";
 }) {
   return (
-    <div className="admin-tabs" role="tablist" aria-label={ariaLabel}>
+    <div className={`admin-tabs admin-tabs--${variant}`} role="tablist" aria-label={ariaLabel}>
       {tabs.map((tab) => (
         <button
           key={tab.value}

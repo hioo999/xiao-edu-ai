@@ -212,7 +212,7 @@ export default function InspirationAdminPage() {
     {
       key: "actions",
       header: "操作",
-      size: "auto",
+      size: "104px",
       render: (row) => (
         <>
           <button type="button" onClick={() => openEditor(row)}>编辑</button>
@@ -231,7 +231,7 @@ export default function InspirationAdminPage() {
         description="把案例、参考素材和提示词打包成学生可以直接开始的灵感卡。发布后按年级与兴趣标签推荐给学生。"
         actions={<button className="admin-primary-button" type="button" onClick={() => { setTab("create"); setStatus(""); }}>发布灵感卡</button>}
       >
-        <Tabs<"list" | "create">
+        <Tabs<"list" | "create"> variant="nav"
           tabs={[{ value: "list", label: "灵感卡列表", count: cases.length }, { value: "create", label: "发布灵感卡" }]}
           value={tab}
           onChange={setTab}

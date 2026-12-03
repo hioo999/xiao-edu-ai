@@ -2,9 +2,8 @@
 
 import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  Activity,
   Bot,
   ChevronLeft,
   ChevronRight,
@@ -38,7 +37,10 @@ import {
 import { Drawer } from "./admin-ui-kit";
 import { useAdminTheme } from "./admin-theme";
 
-type AdminNavItem = { href: string; label: string; icon: LucideIcon };
+/** 模块内的分区，对应页面原来的横向 tab（`?tab=`）。 */
+type AdminNavChild = { tab: string; label: string };
+
+type AdminNavItem = { href: string; label: string; icon: LucideIcon; children?: AdminNavChild[] };
 
 type AdminBadges = { works: number; courses: number };
 
@@ -55,39 +57,102 @@ function navBadgeCount(badges: AdminBadges, href: string): number {
 }
 
 /**
- * 后台导航：5 组 10 项。
+ * 后台导航：5 组 10 项，当前项展开它的分区。
  * 合并规则见 docs/admin-refactor.md —— 作品与添加作品合一、额度/任务/运维并入 AI 能力中心、
  * 审核与审计合并为内容安全、提示词配置并入系统设置。
+ *
+ * `children` 的 tab 值与页面里 `useTabFromQuery` 的白名单一一对应：
+ * 侧栏点的是 `?tab=xxx`，页面照旧只认 query，两边不需要额外同步。
  */
 export const adminNavGroups: Array<{ label: string; items: AdminNavItem[] }> = [
   { label: "概览", items: [{ href: "/admin", label: "工作台", icon: LayoutDashboard }] },
   {
     label: "用户与班级",
     items: [
-      { href: "/admin/users", label: "账号管理", icon: UsersRound },
+      {
+        href: "/admin/users",
+        label: "账号管理",
+        icon: UsersRound,
+        children: [
+          { tab: "directory", label: "账号目录" },
+          { tab: "batch", label: "批量创建" },
+        ],
+      },
       { href: "/admin/classrooms", label: "课堂与排课", icon: School },
     ],
   },
   {
     label: "内容",
     items: [
-      { href: "/admin/showcase", label: "作品库", icon: Palette },
-      { href: "/admin/courses", label: "课件与课程", icon: GraduationCap },
-      { href: "/admin/inspiration", label: "灵感卡", icon: Lightbulb },
+      {
+        href: "/admin/showcase",
+        label: "作品库",
+        icon: Palette,
+        children: [
+          { tab: "library", label: "作品列表" },
+          { tab: "import", label: "批量导入" },
+          { tab: "trash", label: "回收站" },
+        ],
+      },
+      {
+        href: "/admin/courses",
+        label: "课件与课程",
+        icon: GraduationCap,
+        children: [
+          { tab: "materials", label: "课件管理" },
+          { tab: "courses", label: "课程管理" },
+          { tab: "review", label: "待审课程" },
+        ],
+      },
+      {
+        href: "/admin/inspiration",
+        label: "灵感卡",
+        icon: Lightbulb,
+        children: [
+          { tab: "list", label: "灵感卡列表" },
+          { tab: "create", label: "发布灵感卡" },
+        ],
+      },
     ],
   },
   {
     label: "AI",
     items: [
-      { href: "/admin/providers", label: "AI 能力中心", icon: Cpu },
+      {
+        href: "/admin/providers",
+        label: "AI 能力中心",
+        icon: Cpu,
+        children: [
+          { tab: "suppliers", label: "供应商与模型" },
+          { tab: "quota", label: "额度与积分" },
+          { tab: "jobs", label: "生成任务" },
+          { tab: "runtime", label: "系统运行时" },
+        ],
+      },
       { href: "/admin/agents", label: "智能体", icon: Bot },
     ],
   },
   {
     label: "治理与系统",
     items: [
-      { href: "/admin/moderation", label: "内容安全", icon: ShieldCheck },
-      { href: "/admin/settings", label: "系统", icon: Settings },
+      {
+        href: "/admin/moderation",
+        label: "内容安全",
+        icon: ShieldCheck,
+        children: [
+          { tab: "policy", label: "审核策略" },
+          { tab: "audit", label: "审计日志" },
+        ],
+      },
+      {
+        href: "/admin/settings",
+        label: "系统",
+        icon: Settings,
+        children: [
+          { tab: "basic", label: "基础设置" },
+          { tab: "prompts", label: "提示词配置" },
+        ],
+      },
     ],
   },
 ];
@@ -143,6 +208,8 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
   const [badges, setBadges] = useState<AdminBadges>({ works: 0, courses: 0 });
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams?.get("tab") ?? null;
 
   useEffect(() => {
     const current = currentSession();
@@ -253,7 +320,17 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
   const activeHref = resolveActiveHref(pathname);
   const roleLabel = session.role === "platform_admin" ? "平台管理员" : "机构管理员";
   const avatarLabel = session.role === "platform_admin" ? "管" : "机";
-  const activeLabel = adminNavGroups.flatMap((group) => group.items).find((item) => item.href === activeHref)?.label ?? "工作台";
+  const activeItem = adminNavGroups.flatMap((group) => group.items).find((item) => item.href === activeHref);
+  const activeLabel = activeItem?.label ?? "工作台";
+  /**
+   * 当前分区：URL 里的 ?tab= 优先，缺省时算第一个 —— 与页面 `useTabFromQuery` 的兜底值一致，
+   * 否则点进模块时侧栏会一个子项都不高亮。
+   */
+  const activeTab = activeItem?.children
+    ? (activeItem.children.some((child) => child.tab === tabParam) ? tabParam! : activeItem.children[0].tab)
+    : null;
+  const activeChildLabel = activeItem?.children?.find((child) => child.tab === activeTab)?.label ?? "";
+  const healthLabel = isHealthy === null ? "正在检查服务状态" : isHealthy ? "服务运行正常" : "服务连接异常";
 
   return (
     <div
@@ -278,23 +355,42 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
                 const isActive = activeHref === item.href;
                 const badge = navBadgeCount(badges, item.href);
                 return (
-                  <Link
-                    className={isActive ? "is-active" : ""}
-                    href={item.href}
-                    key={item.href}
-                    title={badge > 0 ? `${item.label}（${badge} 项待办）` : item.label}
-                    aria-current={isActive ? "page" : undefined}
-                  >
-                    <i><Icon size={17} strokeWidth={1.9} aria-hidden="true" /></i>
-                    {!collapsed && (
-                      <span>
-                        <b>{item.label}</b>
-                        {badge > 0 && <em className="admin-nav-badge" aria-label={`${badge} 项待办`}>{badge > 99 ? "99+" : badge}</em>}
-                      </span>
+                  <div className="admin-nav-item" key={item.href}>
+                    <Link
+                      className={isActive ? "is-active" : ""}
+                      href={item.href}
+                      title={badge > 0 ? `${item.label}（${badge} 项待办）` : item.label}
+                      aria-current={isActive && !activeTab ? "page" : undefined}
+                    >
+                      <i><Icon size={16} strokeWidth={1.9} aria-hidden="true" /></i>
+                      {!collapsed && (
+                        <span>
+                          <b>{item.label}</b>
+                          {badge > 0 && <em className="admin-nav-badge" aria-label={`${badge} 项待办`}>{badge > 99 ? "99+" : badge}</em>}
+                        </span>
+                      )}
+                      {/* 收起态只剩图标，用一个小圆点提示「这里有待办」，点开侧栏才看数字。 */}
+                      {collapsed && badge > 0 && <em className="admin-nav-dot" aria-hidden="true" />}
+                    </Link>
+                    {/* 模块内的分区直接铺在侧栏里：省掉页面顶部那条 tab，少一次点击也少一层遮挡。 */}
+                    {isActive && item.children && !collapsed && (
+                      <div className="admin-subnav">
+                        {item.children.map((child) => {
+                          const childActive = activeTab === child.tab;
+                          return (
+                            <Link
+                              key={child.tab}
+                              href={`${item.href}?tab=${child.tab}`}
+                              className={childActive ? "is-active" : ""}
+                              aria-current={childActive ? "page" : undefined}
+                            >
+                              {child.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
                     )}
-                    {/* 收起态只剩图标，用一个小圆点提示「这里有待办」，点开侧栏才看数字。 */}
-                    {collapsed && badge > 0 && <em className="admin-nav-dot" aria-hidden="true" />}
-                  </Link>
+                  </div>
                 );
               })}
             </div>
@@ -324,8 +420,10 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
             >
               <Menu size={17} aria-hidden="true" />
             </button>
-            <strong>星芽 AI 创作岛</strong>
-            <span className="admin-breadcrumb">{activeLabel}</span>
+            <span className="admin-breadcrumb">
+              <b>{activeLabel}</b>
+              {activeChildLabel && <><i aria-hidden="true">›</i><em>{activeChildLabel}</em></>}
+            </span>
           </div>
           <div className="admin-topbar__actions">
             <button
@@ -338,10 +436,7 @@ export function AdminShell({ children, active }: { children: ReactNode; active?:
               {theme === "light" ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
               <span>{theme === "light" ? "暗色" : "明亮"}</span>
             </button>
-            <span className={`admin-live-dot ${isHealthy === false ? "is-degraded" : ""}`} role="status">
-              <Activity size={12} aria-hidden="true" />
-              {isHealthy === null ? "检查中" : isHealthy ? "运行正常" : "连接异常"}
-            </span>
+            <span className={`admin-live-dot ${isHealthy === false ? "is-degraded" : ""}`} role="status" title={healthLabel} aria-label={healthLabel} />
             <button
               className="admin-user-label admin-password-trigger"
               type="button"

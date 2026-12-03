@@ -389,7 +389,7 @@ export function AssetsImportPanel() {
     {
       key: "actions",
       header: "发布",
-      size: "auto",
+      size: "504px",
       render: (row) => (
         <>
           <small className={`status-chip ${row.state === "published" ? "status-chip--good" : "status-chip--warn"}`}>
@@ -452,7 +452,7 @@ export function AssetsImportPanel() {
     {
       key: "actions",
       header: "操作",
-      size: "auto",
+      size: "448px",
       render: (work) => (
         <>
           <Link href="/admin/showcase">作品管理</Link>

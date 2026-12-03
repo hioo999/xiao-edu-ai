@@ -55,27 +55,29 @@
   --adm-sage: #a9c4b2;
   --adm-warm: #c98a5f;
 
-  --adm-fs-caption2: 12px;
-  --adm-fs-caption1: 12px;
-  --adm-fs-footnote: 13px;
-  --adm-fs-subhead: 15px;
-  --adm-fs-body: 17px;
-  --adm-fs-title3: 20px;
-  --adm-fs-title2: 24px;
+  /* 字号：后台是读表的地方，不是读文章。12–14 是中文表格的可读下限，
+     再往上每加 1px 就要用一屏少看两行来换。 */
+  --adm-fs-caption2: 11px;
+  --adm-fs-caption1: 11.5px;
+  --adm-fs-footnote: 12.5px;
+  --adm-fs-subhead: 13.5px;
+  --adm-fs-body: 14px;
+  --adm-fs-title3: 16px;
+  --adm-fs-title2: 20px;
 
-  --adm-r-sm: 8px;
-  --adm-r-md: 12px;
-  --adm-r-lg: 18px;
-  --adm-r-xl: 22px;
+  --adm-r-sm: 7px;
+  --adm-r-md: 9px;
+  --adm-r-lg: 12px;
+  --adm-r-xl: 16px;
 
-  --adm-sidebar: 248px;
-  --adm-sidebar-collapsed: 68px;
-  --adm-topbar: 60px;
+  --adm-sidebar: 208px;
+  --adm-sidebar-collapsed: 56px;
+  --adm-topbar: 44px;
   --adm-shadow-1: 0 2px 8px rgba(36, 61, 52, 0.06);
   --adm-shadow-2: 0 20px 48px rgba(36, 61, 52, 0.16);
 
   /* 外壳留白：让侧栏、顶栏、内容都浮在渐变上 */
-  --adm-gutter: 18px;
+  --adm-gutter: 10px;
 
   --adm-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
     "Helvetica Neue", "Microsoft YaHei", sans-serif;
@@ -127,7 +129,7 @@
   height: calc(100dvh - var(--adm-gutter) * 2);
   flex: 0 0 var(--adm-sidebar);
   flex-direction: column;
-  padding: 16px 12px 12px;
+  padding: 10px 8px 8px;
   border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-xl);
   background: var(--adm-glass);
@@ -141,25 +143,25 @@
 .admin-shell--collapsed .admin-sidebar {
   width: var(--adm-sidebar-collapsed);
   flex-basis: var(--adm-sidebar-collapsed);
-  padding-inline: 8px;
+  padding-inline: 6px;
 }
 
 /* 品牌区 */
 .admin-brand {
   display: flex;
-  min-height: 44px;
+  min-height: 36px;
   align-items: center;
-  gap: 10px;
-  padding: 2px 8px 16px;
+  gap: 8px;
+  padding: 0 6px 8px;
 }
 
 .admin-brand > span {
   display: grid;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
   place-items: center;
-  border-radius: 11px;
+  border-radius: 8px;
   color: #fff;
   background: linear-gradient(145deg, #2f6a50, #1f4d3a);
   box-shadow: 0 6px 16px rgba(31, 77, 58, 0.28);
@@ -184,8 +186,8 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 18px;
-  padding: 4px 0 10px;
+  gap: 10px;
+  padding: 2px 0 8px;
 }
 
 .admin-nav-group {
@@ -196,7 +198,7 @@
 
 .admin-nav-group > p {
   margin: 0;
-  padding: 0 10px 6px;
+  padding: 0 8px 4px;
   color: var(--adm-label-2);
   font-size: var(--adm-fs-caption2);
   font-weight: 600;
@@ -205,10 +207,10 @@
 
 .admin-nav a {
   display: flex;
-  min-height: 34px;
+  min-height: 28px;
   align-items: center;
-  gap: 9px;
-  padding: 6px 10px;
+  gap: 8px;
+  padding: 4px 8px;
   border: 1px solid transparent;
   border-radius: var(--adm-r-md);
   color: var(--adm-label-2);
@@ -233,9 +235,9 @@
 
 .admin-nav a i {
   display: grid;
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   place-items: center;
   color: inherit;
 }
@@ -318,14 +320,56 @@
   display: none;
 }
 
+/* 模块分区：贴在当前项下方，缩进 + 一条细引线，从属关系不用猜。
+   点的是 ?tab=xxx，页面照旧只认 query —— 侧栏与页内 tab 天然同步。 */
+.admin-nav-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-nav .admin-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 1px 0 2px 11px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(60, 80, 70, 0.16);
+}
+
+.admin-nav .admin-subnav a {
+  min-height: 23px;
+  padding: 2px 8px;
+  border-radius: var(--adm-r-sm);
+  color: var(--adm-label-2);
+  font-size: var(--adm-fs-caption1);
+}
+
+.admin-nav .admin-subnav a:hover {
+  color: var(--adm-label);
+  background: rgba(255, 255, 255, 0.42);
+}
+
+/* 子项选中不给白胶囊：父项已经是白的，再叠一层会看着像两个同级选中项。 */
+.admin-nav .admin-subnav a.is-active {
+  border-color: transparent;
+  background: var(--adm-blue-tint);
+  box-shadow: none;
+  color: var(--adm-blue);
+  font-weight: 600;
+}
+
+.admin-shell--collapsed .admin-subnav {
+  display: none;
+}
+
 /* 收起按钮 */
 .admin-collapse {
   display: flex;
-  height: 32px;
+  height: 26px;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 4px;
   border: 1px solid rgba(60, 80, 70, 0.1);
   border-radius: var(--adm-r-md);
   color: var(--adm-label-2);
@@ -358,8 +402,8 @@
   min-height: var(--adm-topbar);
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 0 14px 0 20px;
+  gap: 10px;
+  padding: 0 10px 0 12px;
   border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-xl);
   background: var(--adm-glass-flat);
@@ -387,7 +431,7 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .admin-topbar__title > strong {
@@ -405,24 +449,37 @@
   white-space: nowrap;
 }
 
-.admin-breadcrumb::before {
-  content: "/";
-  margin-right: 6px;
+.admin-breadcrumb b {
+  color: var(--adm-label);
+  font-weight: 600;
+}
+
+.admin-breadcrumb i {
   color: var(--adm-label-3);
+  font-style: normal;
+}
+
+.admin-breadcrumb em {
+  color: var(--adm-label-2);
+  font-style: normal;
 }
 
 .admin-topbar__actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
+/* 健康状态收成一枚圆点：顶栏是常驻装饰，不值得占 90px 写「运行正常」。
+   文字移到 title/aria-label，鼠标停一下照样看得到。 */
 .admin-live-dot {
   display: inline-flex;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   align-items: center;
-  gap: 7px;
-  padding: 0 12px;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 999px;
   color: var(--adm-green);
@@ -453,10 +510,10 @@
 
 .admin-user-label {
   display: inline-flex;
-  min-height: 32px;
+  min-height: 26px;
   align-items: center;
   gap: 5px;
-  padding: 0 8px;
+  padding: 0 6px;
   border: 0;
   border-radius: 999px;
   color: var(--adm-label-2);
@@ -469,9 +526,9 @@
 
 .admin-avatar {
   display: grid;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
   place-items: center;
   border-radius: 50%;
   color: #fff;
@@ -482,10 +539,10 @@
 
 .admin-logout {
   display: inline-flex;
-  height: 32px;
+  height: 26px;
   align-items: center;
   gap: 5px;
-  padding: 0 12px;
+  padding: 0 9px;
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 999px;
   color: var(--adm-label-2);
@@ -505,10 +562,10 @@
 /* 主题开关：默认明亮，点一下切暗；窄屏只留图标 */
 .admin-theme-toggle {
   display: inline-flex;
-  height: 32px;
+  height: 26px;
   align-items: center;
   gap: 5px;
-  padding: 0 12px;
+  padding: 0 9px;
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 999px;
   color: var(--adm-label-2);
@@ -532,7 +589,7 @@
 
 @media (max-width: 560px) {
   .admin-theme-toggle {
-    width: 32px;
+    width: 26px;
     justify-content: center;
     padding: 0;
   }
@@ -545,14 +602,14 @@
 .admin-content {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 2px 6px 24px;
+  padding: 0 2px 16px;
 }
 
 /* 窄屏汉堡与遮罩 */
 .admin-nav-toggle {
   display: none;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   align-items: center;
   justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.8);
@@ -586,19 +643,24 @@
 .admin-page-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 10px;
 }
 
+/* 页头只占一行：标题和说明并排，动作贴右。之前是 eyebrow + 32px 大标题 + 两行说明，
+   净高 100px，一屏 900 上等于先交出去九分之一。 */
 .admin-page-layout__header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 10px 4px 2px;
+  gap: 16px;
+  padding: 0 2px 2px;
 }
 
 .admin-page-layout__copy {
+  display: flex;
   min-width: 0;
+  align-items: baseline;
+  gap: 10px;
 }
 
 .admin-eyebrow {
@@ -611,20 +673,25 @@
 }
 
 .admin-page-layout__copy h1 {
-  margin: 8px 0 8px;
+  margin: 0;
   color: var(--adm-label);
-  font-size: 32px;
+  font-size: 19px;
   font-weight: 600;
-  letter-spacing: -0.032em;
-  line-height: 1.12;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .admin-page-layout__copy > p:last-child {
-  max-width: 720px;
+  min-width: 0;
   margin: 0;
   color: var(--adm-label-2);
-  font-size: var(--adm-fs-footnote);
-  line-height: 1.55;
+  font-size: var(--adm-fs-caption1);
+  line-height: 1.4;
+  /* 说清一句就够，长解释 hover 看全文，别让它换行把表格往下推。 */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .admin-page-layout__actions {
@@ -633,14 +700,14 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  padding-top: 4px;
+  gap: 6px;
+  padding-top: 0;
 }
 
 .admin-page-layout__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -664,8 +731,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 18px 12px;
+  gap: 12px;
+  padding: 10px 14px 8px;
 }
 
 .admin-section__header h2,
@@ -679,7 +746,7 @@
 
 .admin-section__header p,
 .admin-panel-heading p {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
   color: var(--adm-label-2);
   font-size: var(--adm-fs-caption1);
   line-height: 1.5;
@@ -702,7 +769,7 @@
 }
 
 .admin-section__content {
-  padding: 0 18px 18px;
+  padding: 0 14px 12px;
   min-width: 0;
 }
 
@@ -737,11 +804,11 @@
 .admin-secondary-button,
 .admin-button--quiet {
   display: inline-flex;
-  height: 34px;
+  height: 29px;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 14px;
+  padding: 0 11px;
   border: 1px solid transparent;
   border-radius: var(--adm-r-md);
   font: inherit;
@@ -819,8 +886,8 @@
 .admin-metrics article {
   display: grid;
   min-width: 0;
-  gap: 4px;
-  padding: 16px 18px;
+  gap: 2px;
+  padding: 10px 13px;
   border: 1px solid var(--adm-glass-stroke);
   border-radius: var(--adm-r-lg);
   background: var(--adm-glass);
@@ -836,11 +903,11 @@
 
 .admin-metrics strong {
   color: var(--adm-label);
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
-  line-height: 1.12;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
 }
 
 .admin-metrics p {
@@ -1122,13 +1189,13 @@
 .admin-log-table > div:not(.admin-log-head) {
   display: grid;
   grid-template-columns: var(--log-cols);
-  gap: 12px;
+  gap: 10px;
   align-items: center;
-  padding-inline: 14px;
+  padding-inline: 12px;
 }
 
 .admin-log-head {
-  min-height: 36px;
+  min-height: 30px;
   border-bottom: 1px solid var(--adm-sep);
   color: var(--adm-label-2);
   background: rgba(255, 255, 255, 0.4);
@@ -1138,7 +1205,7 @@
 }
 
 .admin-log-table > div:not(.admin-log-head) {
-  min-height: 50px;
+  min-height: 42px;
   border-bottom: 1px solid var(--adm-sep);
   color: var(--adm-label);
   font-size: var(--adm-fs-footnote);
@@ -1562,8 +1629,8 @@
   max-width: 100%;
   min-width: 0;
   gap: 2px;
-  margin-bottom: 16px;
-  padding: 3px;
+  margin-bottom: 10px;
+  padding: 2px;
   border: 1px solid var(--adm-glass-stroke);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.52);
@@ -1571,10 +1638,18 @@
   overflow-x: auto;
 }
 
+/* 宽屏下分区已经在侧栏里，这条 tab 是同一份导航的第二份拷贝，让位给表格。
+   窄屏（≤900 侧栏转抽屉）仍然显示，否则抽屉关着就进不去子页。 */
+@media (min-width: 901px) {
+  .admin-tabs--nav {
+    display: none;
+  }
+}
+
 .admin-tabs button {
   position: relative;
-  height: 32px;
-  padding: 0 15px;
+  height: 27px;
+  padding: 0 12px;
   border: 0;
   border-radius: 999px;
   color: var(--adm-label-2);
@@ -1851,7 +1926,7 @@
 .admin-embedded {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -1986,9 +2061,25 @@
     display: none;
   }
 
+  /* 纵向堆叠时必须左对齐：留着宽屏的 align-items:center，标题会被
+     「说明文字有多宽」决定落点，同一套版式在不同页面上左右乱跳。 */
   .admin-page-layout__header {
     flex-direction: column;
-    gap: 12px;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  /* 窄屏标题与说明必须允许换行：宽屏是「标题 + 一句灰字」并排，
+     390px 上并排只会把两边都截成省略号。 */
+  .admin-page-layout__copy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .admin-page-layout__copy > p:last-child {
+    white-space: normal;
+    overflow: visible;
   }
 
   .admin-page-layout__actions {

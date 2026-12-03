@@ -73,7 +73,7 @@ export function JobsPanel() {
     {
       key: "actions",
       header: "操作",
-      size: "auto",
+      size: "72px",
       render: (row) => (
         <span>
           {(row.state === "failed" || row.state === "cancelled") && <button type="button" onClick={() => void retry(row)}>重新排队</button>}

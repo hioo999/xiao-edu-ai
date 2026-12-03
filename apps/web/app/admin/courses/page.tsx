@@ -517,7 +517,7 @@ export default function CoursesAdminPage() {
     {
       key: "actions",
       header: "操作",
-      size: "auto",
+      size: "432px",
       render: (course) => (
         <>
           <button type="button" onClick={() => openEditor(course)}>编辑</button>
@@ -551,7 +551,7 @@ export default function CoursesAdminPage() {
     {
       key: "actions",
       header: "审核",
-      size: "auto",
+      size: "296px",
       render: (course) => (
         <>
           <button type="button" onClick={() => void approve(course)}>通过</button>
@@ -574,7 +574,7 @@ export default function CoursesAdminPage() {
           </button>
         }
       >
-        <Tabs<Tab>
+        <Tabs<Tab> variant="nav"
           tabs={[{ value: "materials", label: "课件" }, { value: "courses", label: "课程管理", count: courses.length }, { value: "review", label: "待审核", count: pendingCount }]}
           value={tab}
           onChange={setTab}

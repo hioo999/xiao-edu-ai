@@ -92,7 +92,7 @@ export function OperationsPanel() {
     {
       key: "actions",
       header: "操作",
-      size: "auto",
+      size: "72px",
       render: (row) => <button type="button" onClick={() => void retry(row.jobId)}>重试</button>,
     },
   ];
